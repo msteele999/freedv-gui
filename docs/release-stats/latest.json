@@ -1,11 +1,11 @@
 {
-  "last_attempt_at": "2026-11-30T19:27:48Z",
-  "last_successful_collection_at": "2026-11-30T19:27:48Z",
-  "observed_at": "2026-11-30T19:27:48Z",
+  "last_attempt_at": "2026-11-30T19:48:47Z",
+  "last_successful_collection_at": "2026-11-30T19:48:47Z",
+  "observed_at": "2026-11-30T19:48:47Z",
   "release_collection": {
     "error": null,
-    "last_attempt_at": "2026-11-30T19:27:48Z",
-    "observed_at": "2026-11-30T19:27:48Z",
+    "last_attempt_at": "2026-11-30T19:48:47Z",
+    "observed_at": "2026-11-30T19:48:47Z",
     "status": "fresh"
   },
   "releases": [
@@ -1361,7 +1361,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 1,
+          "download_count": 2,
           "filename": "FreeDV-W2MWS-RADEV2.11-linux-x86_64.AppImage",
           "id": 813819153,
           "is_zip": false,
@@ -1385,7 +1385,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 2,
+          "download_count": 4,
           "filename": "FreeDV-W2MWS-RADEV2.11-windows-x86_64.exe",
           "id": 813819149,
           "is_zip": false,
@@ -1393,7 +1393,7 @@
         }
       ],
       "classification": "experimental",
-      "download_count": 6,
+      "download_count": 9,
       "id": 463748537,
       "is_w2mws": true,
       "name": "FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-radev2.11",
@@ -1405,7 +1405,7 @@
       "assets": [
         {
           "asset_type": "installer",
-          "download_count": 0,
+          "download_count": 1,
           "filename": "FreeDV-W2MWS.21-linux-arm64.AppImage",
           "id": 814058422,
           "is_zip": false,
@@ -1413,7 +1413,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 0,
+          "download_count": 1,
           "filename": "FreeDV-W2MWS.21-linux-x86_64.AppImage",
           "id": 814058418,
           "is_zip": false,
@@ -1421,7 +1421,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 0,
+          "download_count": 1,
           "filename": "FreeDV-W2MWS.21-macos.dmg",
           "id": 814058417,
           "is_zip": false,
@@ -1429,7 +1429,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 0,
+          "download_count": 1,
           "filename": "FreeDV-W2MWS.21-windows-arm64.exe",
           "id": 814058421,
           "is_zip": false,
@@ -1437,7 +1437,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 0,
+          "download_count": 1,
           "filename": "FreeDV-W2MWS.21-windows-x86_64.exe",
           "id": 814058420,
           "is_zip": false,
@@ -1445,7 +1445,7 @@
         }
       ],
       "classification": "stable",
-      "download_count": 0,
+      "download_count": 5,
       "id": 463824975,
       "is_w2mws": true,
       "name": "FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release 21",
@@ -1462,8 +1462,8 @@
       "subscribers": 0
     },
     "error": null,
-    "last_attempt_at": "2026-11-30T19:27:48Z",
-    "observed_at": "2026-11-30T19:27:48Z",
+    "last_attempt_at": "2026-11-30T19:48:47Z",
+    "observed_at": "2026-11-30T19:48:47Z",
     "status": "fresh"
   },
   "schema_version": 2,
@@ -1472,23 +1472,23 @@
     "assets": 134,
     "by_asset_type": {
       "archive": 260,
-      "installer": 1359,
+      "installer": 1367,
       "other": 0
     },
     "by_classification": {
-      "experimental": 1005,
+      "experimental": 1008,
       "other": 0,
-      "stable": 614
+      "stable": 619
     },
     "by_platform": {
-      "Linux ARM64": 60,
-      "Linux x64": 256,
+      "Linux ARM64": 61,
+      "Linux x64": 258,
       "Other / Unknown": 33,
-      "Windows ARM64": 105,
-      "Windows x64": 1073,
-      "macOS": 92
+      "Windows ARM64": 106,
+      "Windows x64": 1076,
+      "macOS": 93
     },
-    "downloads": 1619,
+    "downloads": 1627,
     "releases": 31,
     "zip_downloads": 260
   },
@@ -1773,8 +1773,8 @@
       "window_days": 14
     },
     "error": null,
-    "last_attempt_at": "2026-11-30T19:27:48Z",
-    "observed_at": "2026-11-30T19:27:48Z",
+    "last_attempt_at": "2026-11-30T19:48:47Z",
+    "observed_at": "2026-11-30T19:48:47Z",
     "status": "fresh"
   }
 }
