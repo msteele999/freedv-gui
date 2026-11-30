@@ -2,19 +2,19 @@
 
 [msteele999/freedv-gui](https://github.com/msteele999/freedv-gui/releases) · downloads, engagement and repository traffic
 
-**Most recent successful collection: 2026-11-29T15:41:33Z UTC.**
+**Most recent successful collection: 2026-11-30T19:24:43Z UTC.**
 
 | Release downloads (cumulative) | Published releases | Stars |
 | ---: | ---: | ---: |
-| **1,578** | **29** | **2** |
+| **1,619** | **31** | **2** |
 
 | Subscribers / watchers | Forks | Unique visitors (14 days) |
 | ---: | ---: | ---: |
-| **0** | **0** | **390** |
+| **0** | **0** | **411** |
 
-Stable W2MWS: **605** · Experimental RADEV2: **973** · Other: **0** downloads.
+Stable W2MWS: **614** · Experimental RADEV2: **1,005** · Other: **0** downloads.
 
-Releases: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC. Engagement: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC. Traffic: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC.
+Releases: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC. Engagement: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC. Traffic: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC.
 
 ## Downloads by release
 
@@ -25,12 +25,14 @@ Releases: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC. Engage
 
 | Release | Name | Family | Published (UTC) | Downloads |
 | --- | --- | --- | --- | ---: |
-| [v3\.0\-dev\-W2MWS\-radev2\.10](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.10) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.10 | Experimental | 2026\-11\-23 | 293 |
-| [v3\.0\-dev\-W2MWS\.20](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.20) | FreeDV GUI v3\.0\-dev — W2MWS Enhanced Client Release 20 | Stable | 2026\-11\-22 | 183 |
+| [v3\.0\-dev\-W2MWS\.21](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.21) | FreeDV GUI v3\.0\-dev — W2MWS Enhanced Client Release 21 | Stable | 2026\-11\-30 | 0 |
+| [v3\.0\-dev\-W2MWS\-radev2\.11](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.11) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.11 | Experimental | 2026\-11\-30 | 6 |
+| [v3\.0\-dev\-W2MWS\-radev2\.10](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.10) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.10 | Experimental | 2026\-11\-23 | 313 |
+| [v3\.0\-dev\-W2MWS\.20](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.20) | FreeDV GUI v3\.0\-dev — W2MWS Enhanced Client Release 20 | Stable | 2026\-11\-22 | 192 |
 | [v3\.0\-dev\-W2MWS\-radev2\.9](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.9) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.9 | Experimental | 2026\-11\-21 | 149 |
-| [v3\.0\-dev\-W2MWS\-radev2\.8](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.8) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.8 | Experimental | 2026\-11\-17 | 201 |
+| [v3\.0\-dev\-W2MWS\-radev2\.8](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.8) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.8 | Experimental | 2026\-11\-17 | 206 |
 | [v3\.0\-dev\-W2MWS\.19](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.19) | FreeDV GUI v3\.0\-dev — W2MWS Enhanced Client Release 19 | Stable | 2026\-11\-17 | 118 |
-| [v3\.0\-dev\-W2MWS\-radev2\.7](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.7) | FreeDV W2MWS RADEV2\.7 \(Experimental\) | Experimental | 2026\-11\-12 | 216 |
+| [v3\.0\-dev\-W2MWS\-radev2\.7](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.7) | FreeDV W2MWS RADEV2\.7 \(Experimental\) | Experimental | 2026\-11\-12 | 217 |
 | [v3\.0\-dev\-W2MWS\.18](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.18) | FreeDV GUI v3\.0\-dev — W2MWS Enhanced Client Release 18 | Stable | 2026\-11\-12 | 108 |
 | [v3\.0\-dev\-W2MWS\-radev2\.6](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.6) | FreeDV W2MWS RADEV2\.6 \(Experimental\) | Experimental | 2026\-11\-06 | 30 |
 | [v3\.0\-dev\-W2MWS\.17](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.17) | FreeDV GUI v3\.0\-dev — W2MWS Enhanced Client Release 17 | Stable | 2026\-11\-06 | 18 |
@@ -66,17 +68,17 @@ Releases: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC. Engage
 
 | Platform | Downloads | Share |
 | --- | ---: | ---: |
-| Windows x64 | 1,040 | 65.9% |
-| Windows ARM64 | 102 | 6.5% |
-| Linux x64 | 254 | 16.1% |
-| Linux ARM64 | 59 | 3.7% |
-| macOS | 90 | 5.7% |
-| Other / Unknown | 33 | 2.1% |
+| Windows x64 | 1,073 | 66.3% |
+| Windows ARM64 | 105 | 6.5% |
+| Linux x64 | 256 | 15.8% |
+| Linux ARM64 | 60 | 3.7% |
+| macOS | 92 | 5.7% |
+| Other / Unknown | 33 | 2.0% |
 
 | Asset format | Downloads |
 | --- | ---: |
-| Installers / distributions | 1,319 |
-| ZIP archives | 259 |
+| Installers / distributions | 1,359 |
+| ZIP archives | 260 |
 | Other archives | 0 |
 | Other files | 0 |
 
@@ -86,11 +88,11 @@ Releases: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC. Engage
 
 **Rolling 14-day window; these are repository visits and clones, not release downloads.**
 
-Traffic snapshot: Fresh · last successful collection 2026\-11\-29T15:41:33Z UTC.
+Traffic snapshot: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC.
 
 | Views | Unique visitors | Clones | Unique cloners |
 | ---: | ---: | ---: | ---: |
-| 3,676 | 390 | 747 | 123 |
+| 3,718 | 411 | 762 | 129 |
 
 ![Daily repository views and unique visitors](docs/release-stats/traffic-trend.svg)
 
@@ -100,22 +102,22 @@ Top external referring websites in the traffic snapshot. Referrals do **not** es
 
 | Referrer | Views | Unique visitors |
 | --- | ---: | ---: |
-| ja4joe\.livedoor\.blog | 236 | 66 |
-| jh3eca\.sakura\.ne\.jp | 177 | 35 |
-| groups\.io | 75 | 26 |
-| hamradio\.my | 71 | 36 |
-| tonaru\.net | 44 | 12 |
+| ja4joe\.livedoor\.blog | 238 | 67 |
+| jh3eca\.sakura\.ne\.jp | 192 | 36 |
+| groups\.io | 84 | 28 |
+| hamradio\.my | 73 | 36 |
 | blog\.livedoor\.jp | 42 | 18 |
-| reddit\.com | 34 | 23 |
-| mail3\.spectrum\.net | 27 | 1 |
-| qso\.freedv\.org | 26 | 18 |
+| reddit\.com | 34 | 24 |
+| tonaru\.net | 34 | 8 |
+| qso\.freedv\.org | 27 | 19 |
+| mail3\.spectrum\.net | 26 | 1 |
 
 <details>
 <summary>GitHub self-referrals (excluded above)</summary>
 
 | Referrer | Views | Unique visitors |
 | --- | ---: | ---: |
-| github\.com | 25 | 22 |
+| github\.com | 21 | 21 |
 
 </details>
 
@@ -125,16 +127,16 @@ Top repository pages in the same traffic snapshot.
 
 | Repository page | Views | Unique visitors |
 | --- | ---: | ---: |
-| [/releases](https://github.com/msteele999/freedv-gui/releases) | 972 | 207 |
-| [Overview](https://github.com/msteele999/freedv-gui) | 494 | 143 |
-| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.10](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.10) | 405 | 145 |
-| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.9](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.9) | 238 | 92 |
-| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.8](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.8) | 228 | 90 |
-| [/releases/tag/v3\.0\-dev\-W2MWS\.20](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.20) | 222 | 70 |
-| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.7](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.7) | 210 | 84 |
-| [/actions](https://github.com/msteele999/freedv-gui/actions) | 179 | 17 |
+| [/releases](https://github.com/msteele999/freedv-gui/releases) | 964 | 210 |
+| [Overview](https://github.com/msteele999/freedv-gui) | 496 | 149 |
+| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.10](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.10) | 470 | 163 |
+| [/releases/tag/v3\.0\-dev\-W2MWS\.20](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.20) | 251 | 80 |
+| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.9](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.9) | 241 | 93 |
+| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.8](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.8) | 234 | 92 |
+| [/releases/tag/v3\.0\-dev\-W2MWS\-radev2\.7](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.7) | 188 | 75 |
+| [/actions](https://github.com/msteele999/freedv-gui/actions) | 186 | 20 |
 | [/releases/tag/v3\.0\-dev\-W2MWS\.19](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.19) | 158 | 60 |
-| [/releases/tag/v3\.0\-dev\-W2MWS\.18](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.18) | 37 | 22 |
+| [/tree/v3\.0\-dev\-W2MWS\-radev2\.10](https://github.com/msteele999/freedv-gui/tree/v3.0-dev-W2MWS-radev2.10) | 38 | 19 |
 
 ## Data notes
 
