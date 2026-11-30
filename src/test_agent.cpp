@@ -798,6 +798,25 @@ yyjson_mut_val* TestAgent::describeWindow_(yyjson_mut_doc* doc, wxWindow* window
     yyjson_mut_obj_add_val(doc, obj, "rect", rectangle);
     yyjson_mut_obj_add_bool(doc, obj, "enabled", window->IsEnabled());
     yyjson_mut_obj_add_bool(doc, obj, "shown", window->IsShownOnScreen());
+    // (What a control says about itself on hovering, e.g. why a grid square
+    // box is showing what it holds won't be saved. Left out when there's none.)
+    if (window->GetToolTip() != nullptr)
+    {
+        AddString_(doc, obj, "tooltip", window->GetToolTipText());
+    }
+    // (A text colour FreeDV gave the control, e.g. the red of a grid square
+    // box holding what won't be saved, as "#RRGGBB". Left out when it's the
+    // usual one. wxWidgets 3.0, as packaged by older distributions, can't
+    // say whether one was given, so there it's whether it's the default.)
+#if wxCHECK_VERSION(3, 2, 0)
+    bool hasForeground = window->UseForegroundColour();
+#else
+    bool hasForeground = window->GetForegroundColour() != window->GetDefaultAttributes().colFg;
+#endif
+    if (hasForeground)
+    {
+        AddString_(doc, obj, "foreground", window->GetForegroundColour().GetAsString(wxC2S_HTML_SYNTAX));
+    }
     wxSize clientSize = window->GetClientSize();
     yyjson_mut_val* sizeArray = yyjson_mut_arr(doc);
     yyjson_mut_arr_add_int(doc, sizeArray, clientSize.GetWidth());
