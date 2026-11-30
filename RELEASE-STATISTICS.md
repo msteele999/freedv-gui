@@ -2,7 +2,7 @@
 
 [msteele999/freedv-gui](https://github.com/msteele999/freedv-gui/releases) · downloads, engagement and repository traffic
 
-**Most recent successful collection: 2026-11-30T19:24:43Z UTC.**
+**Most recent successful collection: 2026-11-30T19:27:48Z UTC.**
 
 | Release downloads (cumulative) | Published releases | Stars |
 | ---: | ---: | ---: |
@@ -14,7 +14,7 @@
 
 Stable W2MWS: **614** · Experimental RADEV2: **1,005** · Other: **0** downloads.
 
-Releases: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC. Engagement: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC. Traffic: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC.
+Releases: Fresh · last successful collection 2026\-11\-30T19:27:48Z UTC. Engagement: Fresh · last successful collection 2026\-11\-30T19:27:48Z UTC. Traffic: Fresh · last successful collection 2026\-11\-30T19:27:48Z UTC.
 
 ## Downloads by release
 
@@ -88,7 +88,7 @@ Releases: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC. Engage
 
 **Rolling 14-day window; these are repository visits and clones, not release downloads.**
 
-Traffic snapshot: Fresh · last successful collection 2026\-11\-30T19:24:43Z UTC.
+Traffic snapshot: Fresh · last successful collection 2026\-11\-30T19:27:48Z UTC.
 
 | Views | Unique visitors | Clones | Unique cloners |
 | ---: | ---: | ---: | ---: |
