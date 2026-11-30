@@ -162,6 +162,18 @@ else()
         VERBATIM)
 endif(APPLE)
 
+if(WIN32)
+    # Run even when freedv does not relink; only changed or missing DLLs are copied.
+    # Windows single-config builds place freedv.exe in this binary directory.
+    add_custom_target(freedv_runtime_dependencies
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${rade_BINARY_DIR}/src/librade${CMAKE_SHARED_LIBRARY_SUFFIX}"
+            "${CMAKE_CURRENT_BINARY_DIR}"
+        VERBATIM)
+    add_dependencies(freedv_runtime_dependencies build_rade)
+    add_dependencies(freedv freedv_runtime_dependencies)
+endif(WIN32)
+
 if(UNITTEST)
     if(APPLE)
         target_compile_definitions(FreeDV PRIVATE ENABLE_TEST_AGENT)
