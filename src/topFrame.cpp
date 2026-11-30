@@ -1035,7 +1035,10 @@ TopFrame::TopFrame(wxWindow* parent, wxWindowID id, const wxString& title, const
 
     m_panel->SetSizerAndFit(bSizer1);
     m_panel->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& event) {
-        UpdateControlMinimumSize();
+        // Descendant updates propagate here; avoid recalculating the entire
+        // Independent Workspace minimum size once per child control.
+        if (event.GetEventObject() == m_panel)
+            UpdateControlMinimumSize();
         event.Skip();
     });
     this->Layout();
