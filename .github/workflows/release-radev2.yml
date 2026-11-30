@@ -16,7 +16,7 @@ on:
         required: true
         type: string
       macos_run_id:
-        description: 'cmake-macos.yml run ID with successful dist-pgo-build (e.g. 44125731584)'
+        description: 'Standard macOS CI run with successful dist-pgo-build, or successful cmake-macos-intel-fallback.yml run'
         required: true
         type: string
 
@@ -63,6 +63,7 @@ jobs:
 
           REPO = "msteele999/freedv-gui"
           TAG = os.environ["RELEASE_TAG"]
+          MACOS_FALLBACK = "cmake-macos-intel-fallback.yml"
 
           def require(condition, message):
               if not condition:
@@ -118,16 +119,34 @@ jobs:
               require(str(run["id"]) == run_id, f"Wrong {platform} run returned")
               require(run["repository"]["full_name"] == REPO, f"Wrong {platform} repository")
               require(run["head_repository"]["full_name"] == REPO, f"Fork source in {platform} run")
-              expected = api(f"actions/workflows/{workflow}")
+              allowed = (workflow,) if isinstance(workflow, str) else workflow
+              require(run["path"] in {f".github/workflows/{name}" for name in allowed},
+                      f"Wrong workflow for {platform} run {run_id}")
+              producer = run["path"].rsplit("/", 1)[-1]
+              expected = api(f"actions/workflows/{producer}")
               require(run["workflow_id"] == expected["id"] and
-                      run["path"] == f".github/workflows/{workflow}",
+                      run["path"] == f".github/workflows/{producer}",
                       f"Wrong workflow for {platform} run {run_id}")
               require(run["status"] == "completed", f"{platform} run is not complete")
               if platform == "macos":
                   jobs = list_all(f"actions/runs/{run_id}/jobs?filter=latest", "jobs")
-                  require(any(job["name"] == "dist-pgo-build" and
-                              job["status"] == "completed" and job["conclusion"] == "success"
-                              for job in jobs), "macOS dist-pgo-build did not succeed")
+                  if producer == MACOS_FALLBACK:
+                      require(run["conclusion"] == "success" and run["event"] == "workflow_dispatch",
+                              "macOS Intel fallback workflow did not succeed")
+                      validation = [job for job in jobs if job["name"] == "build-universal"]
+                      require(len(validation) == 1 and validation[0]["status"] == "completed" and
+                              validation[0]["conclusion"] == "success" and
+                              "macos-26-intel" in validation[0]["labels"],
+                              "macOS Intel fallback validation job did not succeed on the Intel runner")
+                      for name in ("Validate application and packaged DMG", "Ensure validation image is detached",
+                                   "Stash validated disk image", "Stash validation manifest"):
+                          require(any(step["name"] == name and step["status"] == "completed" and
+                                      step["conclusion"] == "success" for step in validation[0]["steps"]),
+                                  f"macOS Intel fallback step did not succeed: {name}")
+                  else:
+                      require(any(job["name"] == "dist-pgo-build" and
+                                  job["status"] == "completed" and job["conclusion"] == "success"
+                                  for job in jobs), "macOS dist-pgo-build did not succeed")
               else:
                   require(run["conclusion"] == "success", f"{platform} run did not succeed")
               return run
@@ -177,7 +196,7 @@ jobs:
                       stream.seek(-512, os.SEEK_END)
                       require(stream.read(4) == b"koly", f"Invalid UDIF DMG: {path.name}")
 
-          def collect(artifact, run, slot, downloads, assets):
+          def collect(artifact, run, slot, downloads, assets, payload_name=None):
               # Read fresh metadata immediately before downloading, not just the list.
               current = api(f"actions/artifacts/{artifact['id']}")
               validate_artifact(current, run)
@@ -194,7 +213,8 @@ jobs:
               require("sha256:" + sha256(download) == artifact["digest"],
                       f"Download digest mismatch: {artifact['name']}")
 
-              target = assets / artifact["name"]
+              payload_name = payload_name or artifact["name"]
+              target = assets / payload_name
               # archive:false uploads can be raw installers even though the API
               # endpoint ends in /zip. Older uploads really are ZIP containers.
               with download.open("rb") as stream:
@@ -208,7 +228,7 @@ jobs:
                       require(not member.is_dir() and member.file_size > 0 and
                               not member_path.is_absolute() and ".." not in member_path.parts and
                               "\\" not in member.filename and
-                              member_path.name == artifact["name"] and
+                              member_path.name == payload_name and
                               not stat.S_ISLNK(member.external_attr >> 16),
                               f"Unexpected ZIP payload: {member.filename!r}")
                       require(archive.testzip() is None, f"ZIP CRC failure: {artifact['name']}")
@@ -228,15 +248,82 @@ jobs:
               # AppImage is executable without altering existing executable modes.
               if slot.startswith("linux-") and not (target.stat().st_mode & 0o111):
                   target.chmod(stat.S_IMODE(target.stat().st_mode) | 0o111)
-              validate_installer(target, slot)
+              if slot != "manifest":
+                  validate_installer(target, slot)
               return target
+
+          def validate_fallback_manifest(manifest, run, artifact, dmg):
+              require(manifest["schema_version"] == 1 and manifest["status"] == "passed",
+                      "Unsupported or unsuccessful macOS Intel fallback manifest")
+              require(manifest["repository"] == REPO and manifest["source_commit"] == run["head_sha"] and
+                      manifest["workflow_sha"] == run["head_sha"] and
+                      manifest["run_id"] == str(run["id"]) and
+                      manifest["run_attempt"] == str(run["run_attempt"]) and
+                      manifest["event"] == run["event"], "Fallback manifest run identity mismatch")
+              require(manifest["source_ref"] in (f"refs/heads/{run['head_branch']}",
+                                                 f"refs/tags/{run['head_branch']}") and
+                      manifest["workflow_ref"] == f"{REPO}/{run['path']}@{manifest['source_ref']}",
+                      "Fallback manifest workflow/source ref mismatch")
+              require(manifest["runner_architecture"] == "X64" and
+                      manifest["host_architecture"] == "x86_64", "Fallback manifest is not from an Intel host")
+              expected_build = {
+                  "BUILD_TYPE": "Release", "UT_ENABLE": "0", "UNIV_BUILD": "1", "BUILD_DEPS": "1",
+                  "ENABLE_LTO": "0", "PGO_INSTRUMENT": "0", "PGO_USE_PROFILE": "",
+                  "WITH_ASAN": "0", "WITH_RTSAN": "0", "WITH_TSAN": "0", "WITH_UBSAN": "0",
+                  "CODESIGN_IDENTITY": "-", "CODESIGN_KEYCHAIN_PROFILE": "", "USE_CCACHE": "0",
+                  "USE_NATIVE_AUDIO": "1", "ENABLE_AUDIO_DIAG_LOGGING": "0",
+              }
+              require(all(manifest["build_configuration"].get(key) == value
+                          for key, value in expected_build.items()), "Unexpected fallback build configuration")
+              verified = manifest["verified_cmake_configuration"]
+              require(all(verified.get(key) == value for key, value in {
+                  "CMAKE_BUILD_TYPE": "Release", "PGO_USE_PROFILE": "", "MACOS_CODESIGN_IDENTITY": "-",
+              }.items()), "Unexpected verified fallback CMake configuration")
+              expected_booleans = {
+                  "UNITTEST": False, "BUILD_OSX_UNIVERSAL": True, "ENABLE_LTO": False,
+                  "PGO_INSTRUMENT": False, "ENABLE_ASAN": False, "ENABLE_RTSAN": False,
+                  "ENABLE_TSAN": False, "ENABLE_UBSAN": False, "BOOTSTRAP_WXWIDGETS": True,
+                  "USE_STATIC_SNDFILE": True, "USE_STATIC_LIBRESSL": True,
+                  "USE_STATIC_SAMPLERATE": True, "W2MWS_PACKAGE": True,
+              }
+              for key, value in expected_booleans.items():
+                  require(manifest["normalized_cmake_booleans"].get(key) is value and
+                          str(verified[key]).upper() in (("ON", "YES", "TRUE", "Y", "1") if value else
+                                                        ("OFF", "NO", "FALSE", "N", "0", "")),
+                          f"Unexpected fallback CMake boolean: {key}")
+              bundles = []
+              for key in ("generated_application", "packaged_application"):
+                  bundle = manifest[key]
+                  require(bundle["status"] == "passed" and bundle["signature"]["status"] == "passed" and
+                          bundle["signature"]["verification"] and
+                          "Signature=adhoc" in bundle["signature"]["details"],
+                          f"Fallback {key} validation/signature did not pass")
+                  files = bundle["mach_o_files"]
+                  require(files and len({item["path"] for item in files}) == len(files),
+                          f"Empty or duplicate fallback Mach-O inventory: {key}")
+                  for item in files:
+                      path = PurePosixPath(item["path"])
+                      require(not path.is_absolute() and ".." not in path.parts and "\\" not in item["path"] and
+                              len(item["architectures"]) == 2 and
+                              set(item["architectures"]) == {"x86_64", "arm64"} and
+                              set(item["slices"]) == {"x86_64", "arm64"} and
+                              re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) and item["signature_verification"],
+                              f"Invalid fallback universal Mach-O validation: {item['path']}")
+                  require(bundle["dependency_edges"] and bundle["rpath_contexts"] and
+                          {entry["architecture"] for entry in bundle["rpath_contexts"]} == {"x86_64", "arm64"},
+                          f"Missing fallback architecture dependency validation: {key}")
+                  bundles.append({item["path"]: item["sha256"] for item in files})
+              require(bundles[0] == bundles[1], "Fallback generated/packaged Mach-O hashes differ")
+              require(manifest["dmg_integrity"] and manifest["dmg"]["filename"] == artifact["name"] and
+                      manifest["dmg"]["size"] == dmg.stat().st_size and
+                      manifest["dmg"]["sha256"] == sha256(dmg), "Fallback DMG manifest/checksum mismatch")
 
           require(os.environ["GITHUB_REPOSITORY"] == REPO, "Run this workflow in msteele999/freedv-gui")
           require(re.fullmatch(r"v3\.0-dev-W2MWS-radev2\.[0-9]+", TAG), "Invalid RADEV2 release tag")
           specifications = (
               ("windows", os.environ["WINDOWS_RUN_ID"], "cmake-windows.yml"),
               ("linux", os.environ["LINUX_RUN_ID"], "cmake-linux.yml"),
-              ("macos", os.environ["MACOS_RUN_ID"], "cmake-macos.yml"),
+              ("macos", os.environ["MACOS_RUN_ID"], ("cmake-macos.yml", MACOS_FALLBACK)),
           )
           require(all(re.fullmatch(r"[1-9][0-9]*", run_id) for _, run_id, _ in specifications),
                   "Run IDs must be positive decimal integers")
@@ -245,6 +332,7 @@ jobs:
           reference = application_tree(release_sha)
           runs = {}
           chosen = {}
+          fallback_artifact = None
           safe_version = r"[A-Za-z0-9][A-Za-z0-9._+-]*"
           patterns = {
               "windows": re.compile(rf"FreeDV-{safe_version}-windows-(x86_64|aarch64|arm64)\.exe"),
@@ -267,7 +355,14 @@ jobs:
                                    if reference.get(path) != source.get(path))
               require(not differences,
                       f"{platform} application source differs from release tag: {differences[:20]}")
-              for artifact in list_all(f"actions/runs/{run_id}/artifacts", "artifacts"):
+              artifacts = list_all(f"actions/runs/{run_id}/artifacts", "artifacts")
+              if platform == "macos" and run["path"] == f".github/workflows/{MACOS_FALLBACK}":
+                  manifest_name = f"macos-intel-fallback-validation-{run_id}-{run['run_attempt']}"
+                  manifests = [artifact for artifact in artifacts if artifact["name"] == manifest_name]
+                  require(len(manifests) == 1, "Expected exactly one fallback validation manifest for this run attempt")
+                  fallback_artifact = manifests[0]
+                  validate_artifact(fallback_artifact, run)
+              for artifact in artifacts:
                   name = artifact["name"]
                   # Exclude logs, reports and prefixed instrumented/sanitizer packages.
                   if not name.startswith("FreeDV-") or not name.endswith((".exe", ".AppImage", ".dmg")):
@@ -289,6 +384,13 @@ jobs:
           assets = work / "installers"
           downloads.mkdir()
           assets.mkdir()
+          fallback_manifest = None
+          if fallback_artifact is not None:
+              validation = work / "validation"
+              validation.mkdir()
+              path = collect(fallback_artifact, runs["macos"], "manifest", downloads, validation,
+                             "macos-intel-fallback-validation.json")
+              fallback_manifest = json.loads(path.read_text(encoding="utf-8"))
           payloads = []
           notes = [f"Experimental FreeDV RADEV2 prerelease `{TAG}`.", "",
                    f"Release tag commit: `{release_sha}`.",
@@ -297,10 +399,16 @@ jobs:
           for platform, run_id, _ in specifications:
               notes.append(f"- {platform}: https://github.com/{REPO}/actions/runs/{run_id} "
                            f"(commit `{runs[platform]['head_sha']}`)")
+          if fallback_manifest is not None:
+              notes.extend(["", "macOS: Intel fallback build; universal x86_64 + arm64, non-PGO, LTO disabled, "
+                            "ad hoc signed (no Developer ID signing or notarization). "
+                            "Native ARM64 runtime testing was not performed."])
           notes.extend(["", "Installer SHA-256 checksums:", "", "```text"])
           for slot in sorted(chosen):
               platform = slot.split("-", 1)[0]
               payload = collect(chosen[slot], runs[platform], slot, downloads, assets)
+              if slot == "macos" and fallback_manifest is not None:
+                  validate_fallback_manifest(fallback_manifest, runs["macos"], chosen[slot], payload)
               # Keep CI names intact through download and validation. Rename only
               # the validated payload, on the same filesystem, preserving its mode.
               published = assets / release_names[slot]
@@ -327,13 +435,20 @@ jobs:
           for platform, run_id, workflow in specifications:
               current = validate_run(platform, run_id, workflow)
               require(current["head_sha"] == runs[platform]["head_sha"] and
-                      current["run_attempt"] == runs[platform]["run_attempt"],
+                      current["run_attempt"] == runs[platform]["run_attempt"] and
+                      current["workflow_id"] == runs[platform]["workflow_id"] and
+                      current["path"] == runs[platform]["path"],
                       f"{platform} run changed during validation")
           for slot, artifact in chosen.items():
               current = api(f"actions/artifacts/{artifact['id']}")
               validate_artifact(current, runs[slot.split("-", 1)[0]])
               require(all(current[key] == artifact[key] for key in ("name", "digest", "size_in_bytes")),
                       "Artifact changed after download")
+          if fallback_artifact is not None:
+              current = api(f"actions/artifacts/{fallback_artifact['id']}")
+              validate_artifact(current, runs["macos"])
+              require(all(current[key] == fallback_artifact[key] for key in ("name", "digest", "size_in_bytes")),
+                      "Fallback manifest artifact changed after download")
           notes_file = work / "release-notes.md"
           notes_file.write_text("\n".join(notes) + "\n", encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
