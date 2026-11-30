@@ -522,6 +522,7 @@ Mode | Min SNR | Fading | Latency | Speech Bandwidth | Speech Quality
 --- | :---: | :---: | :---: | :---: | :---:
 SSB | 0 | 8/10 | low | 2600 | 5/10
 RADEV1 | -2 | 8/10 | medium | 8000 | 7/10
+RADEV2 | -2 | 8/10 | medium | 8000 | 7/10
 Skype | - |- | medium | 8000 | 8/10
 
 The Min SNR is roughly the SNR where you cannot converse without
@@ -530,13 +531,24 @@ repeating yourself.  The numbers above are on channels without fading
 is a few dB higher. The Fading column shows how robust the mode is to
 HF Fading channels, higher is more robust.
 
-## FreeDV RADEV1
+## FreeDV RADEV1 and RADEV2
+
+The W2MWS experimental client retains both modes. Select RADEV1 or RADEV2
+while the modem is stopped; the selection is saved for the next session.
+The modes use separate FreeDV Reporter servers and are not compatible over
+the air. RADEV1 carries up to eight callsign characters at end of over;
+RADEV2 streams compound callsigns alongside the voice.
+
+In RADEV2, the spectrum and waterfall can show tuning arrows when a signal
+is outside the receiver's acquisition range. These indicators do not apply
+to RADEV1. Plot tuning controls and persisted workspace layouts remain
+available in both modes.
 
 RADE is a new mode with state-of-the-art performance, it is a contraction of Radio AutoencoDEr so-named because the modulation encoding uses a Machine-Learning method where the modulation and demodulation are achieved by training on a large number of speech samples over a modelled radio channel with typical propagation disturbances in phase and amplitude as found in HF radio. The speech is synthesised using the FARGAN neural vocoder (Frame-wise Auto-Regressive GAN) where GAN is a Generative Adversarial Network).
 
-Unlike the previous FreeDV modes which all use QPSK modulation, the RADEV1 modulation produces an analog phase-amplitude output without defined constellation points. It has been chosen as it offers a combination of high speech quality together with reduced RF bandwidth and good resistance to fading and multipath HF radio channels.
+Unlike the previous FreeDV modes which all use QPSK modulation, the RADEV2 modulation produces an analog phase-amplitude output without defined constellation points. It has been chosen as it offers a combination of high speech quality together with reduced RF bandwidth and good resistance to fading and multipath HF radio channels.
 
-When using RADEV1, the squelch settings in the main window are ignored. Instead, FreeDV only passes decoded audio if it's able to synchronize with the incoming signal.
+When using RADEV1 or RADEV2, the squelch settings in the main window are ignored. Instead, FreeDV only passes decoded audio if it's able to synchronize with the incoming signal.
 
 # Tools Menu
 
@@ -699,7 +711,6 @@ an experimental feature is causing problems, please file a bug report!)
 # Tips
 
 1. The space bar can be used to toggle PTT.
-1. For modes other than RADEV1, you can left click on the main window to adjust tuning. The vertical red line on the frequency scale will show the current center frequency and FreeDV will automatically track any drift once it syncs.
 
 # Common Problems
 

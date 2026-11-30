@@ -202,6 +202,9 @@ run_rade_loss_attempt () {
     else
         sox --buffer 128000 -t wav "$playback_file" -t $SOX_DRIVER "$PLAY_DEVICE" >/dev/null 2>&1 &
     fi
+    # (So that the cleanup stops it however the test ends: see
+    # virtual_audio_common.sh.)
+    PLAY_PID=$!
 
     wait $FDV_PID
     FREEDV_EXIT_CODE=$?

@@ -48,6 +48,7 @@ extern "C"
 }
 
 #include "IPipelineStep.h"
+#include "pipeline/RADEFeatureExpander.h"
 #include "rade_v2_text.h"
 #include "util/GenericFIFO.h"
 #include "util/Semaphore.h"
@@ -70,6 +71,8 @@ public:
     virtual short* execute(short* inputSamples, int numInputSamples, int* numOutputSamples) FREEDV_NONBLOCKING override;
     virtual void reset() FREEDV_NONBLOCKING override;
 
+    void setNarrowbandInput(bool narrowband) { narrowbandInput_.store(narrowband, std::memory_order_release); }
+
     // For triggering EOO
     void restartVocoder() FREEDV_NONBLOCKING;
 
@@ -86,6 +89,9 @@ private:
     float* featureList_;
     int featureListIdx_;
     int arch_;
+    std::atomic<bool> narrowbandInput_{false};
+    bool expanderActive_ = false;
+    std::unique_ptr<RADEFeatureExpander> featureExpander_;
 
     FILE* featuresFile_;
 

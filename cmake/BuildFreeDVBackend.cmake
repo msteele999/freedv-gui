@@ -49,11 +49,11 @@ freedv_require_backend_sideband_api()
 set(_freedv_build_rade "${freedv_backend_SOURCE_DIR}/cmake/BuildRADE.cmake")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_freedv_build_rade}")
 file(READ "${_freedv_build_rade}" _freedv_build_rade_contents)
-if(NOT _freedv_build_rade_contents MATCHES "GIT_TAG a225de306ed016b508111e8d51b32ae141c012ea")
+if(NOT _freedv_build_rade_contents MATCHES "GIT_TAG 77980d6eb02f16e3f59a60243b4d7578b364b67e")
     message(FATAL_ERROR
         "The backend at ${freedv_backend_SOURCE_DIR} has not had PinRADE.cmake applied. "
         "Refresh/repopulate this dependency with FETCHCONTENT_FULLY_DISCONNECTED=OFF "
-        "so its PATCH_COMMAND pins the validated dual-mode RADE revision.")
+        "so its PATCH_COMMAND pins the required dual-mode RADE 2.4 revision.")
 endif()
 unset(_freedv_build_rade)
 unset(_freedv_build_rade_contents)

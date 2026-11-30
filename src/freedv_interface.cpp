@@ -59,6 +59,7 @@ FreeDVInterface::FreeDVInterface() :
     radeV2TxStep_(nullptr),
     activeMode_(RadeMode::RADEV1),
     sync_(0),
+    mistuneState_(0),
     radeSnr_(0),
     rxFreqOffset_(0.0f),
     radeTextPtr_(nullptr),
@@ -122,6 +123,7 @@ bool FreeDVInterface::start(int, bool usingReliableText, bool verbose, RadeMode 
     if (isRunning() || !RadeModes::CanStart(mode)) return false;
 
     sync_.store(0, std::memory_order_release);
+    mistuneState_.store(UNKNOWN, std::memory_order_release);
     radeSnr_.store(0, std::memory_order_release);
     rxFreqOffset_.store(0.0f, std::memory_order_release);
     resetReliableText();
@@ -261,6 +263,7 @@ void FreeDVInterface::stop()
     lpcnetEncState_ = nullptr;
     radeTxStep_ = nullptr;
     radeV2TxStep_ = nullptr;
+    mistuneState_.store(UNKNOWN, std::memory_order_release);
 }
 
 int FreeDVInterface::getTotalBits()
@@ -294,6 +297,11 @@ const char* FreeDVInterface::getCurrentTxModeStr() const
 int FreeDVInterface::getSync() const
 {
     return sync_.load(std::memory_order_acquire);
+}
+
+FreeDVInterface::MistuneState FreeDVInterface::getMistuneState() const
+{
+    return (FreeDVInterface::MistuneState)mistuneState_.load(std::memory_order_acquire);
 }
 
 int FreeDVInterface::getTxModemSampleRate() const FREEDV_NONBLOCKING
@@ -384,6 +392,7 @@ IPipelineStep* FreeDVInterface::createTransmitPipeline(
     if (activeMode_.load(std::memory_order_acquire) == RadeMode::RADEV2)
     {
         radeV2TxStep_ = new RADEV2TransmitStep(rade_.load(), lpcnetEncState_, radeV2TextPtr_);
+        radeV2TxStep_->setNarrowbandInput(inputSampleRate <= 8000);
         pipeline->appendPipelineStep(radeV2TxStep_);
     }
     else
@@ -460,6 +469,10 @@ void FreeDVInterface::publishRxState_(int sync, int snr) FREEDV_NONBLOCKING
     radeSnr_.store(snr, std::memory_order_release);
     // rade_freq_offset() dispatches to a simple getter for either mode.
     FREEDV_BEGIN_VERIFIED_SAFE
-    rxFreqOffset_.store(rade_freq_offset(rade_.load()), std::memory_order_release);
+    auto rade = rade_.load();
+    rxFreqOffset_.store(rade_freq_offset(rade), std::memory_order_release);
+    // The pinned RADE 2.4 API adds this getter; V1 retains its tuning path.
+    mistuneState_.store(activeMode_.load(std::memory_order_acquire) == RadeMode::RADEV2
+        ? rade_mistune(rade) : UNKNOWN, std::memory_order_release);
     FREEDV_END_VERIFIED_SAFE
 }

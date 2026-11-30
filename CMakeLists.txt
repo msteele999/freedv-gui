@@ -932,10 +932,9 @@ freedv_set_test_pass_criteria(ut_file_recording "PASS: file input and output")
 add_test(NAME rade_loss
          COMMAND sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_loss.sh")
 
-# For sanitizers, we're just seeing if there are any errors from the sanitizer.
-if(NOT SANITIZERS_ENABLED)
+# (With sanitizers, this only checks that none of them reported anything:
+# see freedv_set_test_pass_criteria().)
 freedv_set_test_pass_criteria(rade_loss "PASS")
-endif(NOT SANITIZERS_ENABLED)
 
 add_test(NAME rade_reporting_clean COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh)
 freedv_set_test_pass_criteria(rade_reporting_clean "Reporting callsign ZZ0ZZZ @ SNR")
@@ -1057,7 +1056,7 @@ foreach(scenario missing_device low_sample_rate no_devices partly_configured rec
     freedv_set_test_pass_criteria(gui_audio_errors_${scenario})
 endforeach(scenario)
 
-foreach(scenario tuning tuned_away drawing waterfall_colours spectrum_averaging sized_plots translated_layout)
+foreach(scenario tuning tuned_away tuned_away_v2 drawing waterfall_colours spectrum_averaging sized_plots translated_layout)
     add_test(NAME gui_plots_${scenario}
              COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/gui/test_plots.py ${scenario})
     set_tests_properties(gui_plots_${scenario} PROPERTIES LABELS gui RUN_SERIAL TRUE SKIP_RETURN_CODE 77)

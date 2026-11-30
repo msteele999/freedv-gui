@@ -755,12 +755,14 @@ double featureLoss(std::vector<float> const& sent, std::vector<float> const& rec
     return best;
 }
 
-// RADE V2 on its own, with no TX/RX threads, sound cards or FIFOs: the
+// RADE V1 (the default used by these thread tests) on its own, without
+// TX/RX threads, sound cards or FIFOs: the
 // speech as the encoder gets it at sampleRate (resampled to 16 kHz, as FreeDV
 // does), encoded, modulated, demodulated and decoded, and the loss between
 // the features sent and received measured as the rade_loss test does. That
 // test's software-only baseline (rade_tx_wav/rade_rx_wav --v2), done
-// in-process. Worked out once for each sample rate and length.
+// in-process, using V1 rather than --v2 to match the thread pipeline.
+// Worked out once for each sample rate and length.
 double radeBaselineLoss(int sampleRate, double seconds)
 {
     static std::map<std::pair<int, double>, double> baselines;

@@ -183,10 +183,10 @@ def test_tuning():
             quit_and_check_log(app)
 
 
-def test_tuned_away():
-    """Tuning away from a signal loses it, and tuning back finds it again."""
+def test_tuned_away(mode=1):
+    """V1 tracks an offset signal; V2 rejects it until tuned back."""
     with audio_devices(), Loopback(RADIO_TX, RADIO_RX):
-        with freedvtest.start(settings=settings(Rig__HalfDuplex=False)) as app:
+        with freedvtest.start(settings=settings(Rig__HalfDuplex=False, Modem__SelectedRadeMode=mode)) as app:
             app.wait_for_window("main")
             start_modem(app)
             app.click("main.btnPTT")
@@ -194,15 +194,23 @@ def test_tuned_away():
             app.wait_until(lambda: app.state()["sync"] == 1, timeout=20, description="FreeDV to sync")
             show(app, "Waterfall")  # (transmitting shows what's coming from the microphone instead)
 
-            # Transmit moves with receive, so FreeDV still hears itself in
-            # the same place after tuning both.
+            # Only receive moves (what's transmitted stays at the centre), so
+            # FreeDV now hears itself well off frequency. RADE V2 only syncs
+            # to a signal within about 31 Hz, and treats anything further off
+            # as a false sync, so it loses it.
             app.mouse(PLOTS["Waterfall"], "left_dclick", x=0.7, y=0.5)
             check(tuned_to(app) > CENTRE + 100, "Double-clicking the waterfall tuned to %d" % tuned_to(app))
-            time.sleep(4)
-            app.wait_until(lambda: app.state()["sync"] == 1, timeout=20,
-                           description="FreeDV to sync having tuned transmit and receive together")
+            if mode == 2:
+                app.wait_until(lambda: app.state()["sync"] == 0, timeout=20,
+                               description="RADEV2 to lose sync having tuned away")
+            else:
+                time.sleep(4)
+                app.wait_until(lambda: app.state()["sync"] == 1, timeout=20,
+                               description="RADEV1 to retain sync after tuning")
 
+            # Tuning back to the middle finds it again.
             app.mouse(PLOTS["Waterfall"], "middle_down")
+            check_equal(tuned_to(app), CENTRE, "Tuned to after middle-clicking the waterfall")
             time.sleep(4)
             app.wait_until(lambda: app.state()["sync"] == 1, timeout=20, description="FreeDV to sync back at the middle")
 
@@ -210,6 +218,10 @@ def test_tuned_away():
             wait_for_transmit(app, False)
             stop_modem(app)
             quit_and_check_log(app)
+
+
+def test_tuned_away_v2():
+    test_tuned_away(2)
 
 
 def test_drawing():
@@ -469,6 +481,7 @@ SCENARIOS = {
     "tuning": test_tuning,
     "waterfall_colours": test_waterfall_colours,
     "tuned_away": test_tuned_away,
+    "tuned_away_v2": test_tuned_away_v2,
     "spectrum_averaging": test_spectrum_averaging,
     "translated_layout": test_translated_layout,
     "sized_plots": test_sized_plots,

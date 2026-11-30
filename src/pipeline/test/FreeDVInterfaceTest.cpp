@@ -297,6 +297,7 @@ bool v2UsesItsOwnFrameSizesAndRestartsAsV1()
     const int v1Modem = dv.getTxNNomModemSamples();
     dv.stop();
     if (!dv.start(100, true, false, RadeMode::RADEV2)) return false;
+    if (!check("V2 starts without stale mistune", dv.getMistuneState(), FreeDVInterface::UNKNOWN)) return false;
     bool result = checkText("V2 receive identity", dv.getCurrentModeStr(), "RADEV2") &&
         checkText("V2 transmit identity", dv.getCurrentTxModeStr(), "RADEV2") &&
         checkTrue("V2 speech frame differs", dv.getTxNumSpeechSamples() != v1Speech) &&
@@ -305,6 +306,7 @@ bool v2UsesItsOwnFrameSizesAndRestartsAsV1()
     dv.stop();
     dv.stop(); // Failed-start cleanup and normal cleanup may both call stop().
     result &= checkTrue("V1 restart", dv.start(100, true));
+    result &= check("V1 has no V2 mistune", dv.getMistuneState(), FreeDVInterface::UNKNOWN);
     result &= checkText("V1 identity restored", dv.getCurrentModeStr(), "RADEV1");
     result &= check("V1 speech frame restored", dv.getTxNumSpeechSamples(), v1Speech);
     dv.stop();

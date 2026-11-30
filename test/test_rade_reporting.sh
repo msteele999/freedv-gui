@@ -155,7 +155,5 @@ if [ $FREEDV_EXIT_CODE -eq 0 ]; then
     #cat tmp.log
 fi
 
-# End radio process as it's no longer needed
-kill $RADIO_PID
-
+# The EXIT trap in virtual_audio_common.sh owns process/cable cleanup.
 exit $FREEDV_EXIT_CODE
