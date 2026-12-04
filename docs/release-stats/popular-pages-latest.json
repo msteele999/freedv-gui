@@ -1,69 +1,69 @@
 {
   "data": [
     {
-      "count": 1088,
+      "count": 1095,
       "path": "/msteele999/freedv-gui/releases",
       "title": "/releases",
-      "uniques": 243
+      "uniques": 241
     },
     {
-      "count": 554,
+      "count": 566,
       "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.10",
       "title": "/releases/tag/v3.0-dev-W2MWS-radev2.10",
-      "uniques": 180
+      "uniques": 184
     },
     {
-      "count": 507,
+      "count": 482,
       "path": "/msteele999/freedv-gui",
       "title": "Overview",
-      "uniques": 158
+      "uniques": 155
     },
     {
-      "count": 263,
+      "count": 267,
       "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.20",
       "title": "/releases/tag/v3.0-dev-W2MWS.20",
-      "uniques": 84
+      "uniques": 85
     },
     {
-      "count": 256,
+      "count": 264,
       "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.9",
       "title": "/releases/tag/v3.0-dev-W2MWS-radev2.9",
-      "uniques": 98
+      "uniques": 100
     },
     {
-      "count": 213,
+      "count": 159,
       "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.8",
       "title": "/releases/tag/v3.0-dev-W2MWS-radev2.8",
-      "uniques": 81
+      "uniques": 68
     },
     {
-      "count": 146,
+      "count": 143,
       "path": "/msteele999/freedv-gui/actions",
       "title": "/actions",
       "uniques": 19
     },
     {
       "count": 108,
-      "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.19",
-      "title": "/releases/tag/v3.0-dev-W2MWS.19",
-      "uniques": 41
-    },
-    {
-      "count": 84,
       "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.11",
       "title": "/releases/tag/v3.0-dev-W2MWS-radev2.11",
-      "uniques": 49
+      "uniques": 56
     },
     {
-      "count": 82,
+      "count": 76,
+      "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.21",
+      "title": "/releases/tag/v3.0-dev-W2MWS.21",
+      "uniques": 43
+    },
+    {
+      "count": 63,
       "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.7",
       "title": "/releases/tag/v3.0-dev-W2MWS-radev2.7",
-      "uniques": 42
+      "uniques": 34
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-03T07:45:27Z",
-  "observed_at": "2026-12-03T07:45:27Z",
+  "last_attempt_at": "2026-12-04T15:00:05Z",
+  "observed_at": "2026-12-04T15:00:05Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
