@@ -492,11 +492,6 @@ if(libressl_POPULATED)
     freedv_release_build_of_dependency("${libressl_SOURCE_DIR}")
 endif()
 
-#
-# Build whisper.cpp for decoded-speech transcription
-#
-include(cmake/BuildWhisper.cmake)
-
 if (NOT USE_NATIVE_AUDIO AND LINUX)
     message(WARNING "Use of PortAudio on Linux has been deprecated and may be explicitly disallowed in a future release. It is highly recommended that you use FreeDV's built-in PulseAudio support instead as this generally gives better results, especially on distributions that now use pipewire for audio.")
 endif(NOT USE_NATIVE_AUDIO AND LINUX)

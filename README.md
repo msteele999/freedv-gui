@@ -16,7 +16,7 @@ View [release download statistics](RELEASE-STATISTICS.md).
 
 ## What's Different in This Fork?
 
-The integrated version combines two major areas of development: a modernized user interface and real-time decoded speech transcription.
+This experimental branch retains the modernized user interface and digital voice operation.
 
 ## Screenshots
 
@@ -68,32 +68,17 @@ The goal is to make FreeDV more comfortable to use on modern desktops without fu
 
 The `wav` directory contains test files of modulated audio that you can use to test FreeDV (see the [USER_MANUAL](USER_MANUAL.md)).
 
-### Decoded Speech Transcription
+### Temporary performance investigation
 
-This fork adds an experimental decoded-speech transcription pipeline using [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+The `experimental/no-decoded-speech` branch starts at commit `4a94745b`
+(release `v3.0-dev-W2MWS-radev2.11`) and removes Decoded Speech transcription,
+Whisper/GGML, Silero VAD, and their model downloads and packaging requirements.
+This is an isolated CPU, memory, and Linux instruction-set compatibility experiment,
+not a permanent product decision. Native RADE text/callsigns and both RADE modes
+remain available. Existing speech configuration keys are ignored; existing user
+data and locally downloaded models are not deleted or migrated.
 
-The transcription system includes:
-
-- Real-time processing of decoded speech audio
-- Asynchronous audio handling to avoid blocking the primary FreeDV audio path
-- Voice Activity Detection (VAD)
-- Whisper-based speech-to-text transcription
-- Integration of transcription into the FreeDV client
-- Cross-platform Whisper build support for Windows, Linux, and macOS
-
-Speech transcription is intended as an additional operating aid. It does not replace the decoded audio output and, like any speech-recognition system, may produce incorrect or incomplete text depending on signal quality, noise, speech characteristics, and decoder performance.
-
-## Integrated Development Branch
-
-The `personal/integrated` branch combines the completed UI modernization and decoded-speech development work into a single version.
-
-Development was performed in separate feature branches and then integrated after local testing and CI validation.
-
-The integrated build is currently validated by GitHub Actions on:
-
-- Windows
-- Linux
-- macOS
+Build and runtime validation of this experiment must be performed locally.
 
 ## Relationship to FreeDV
 
@@ -117,9 +102,7 @@ The original FreeDV GUI build instructions have been retained in:
 
 Those instructions cover Linux, Windows cross-compilation, macOS, audio driver selection, installation, and profile-guided optimization.
 
-Because this fork includes additional dependencies for decoded-speech transcription, build requirements may evolve as the feature is developed.
-
-Upstream localization also requires gettext to compile translation catalogs. Install `gettext` with the build dependencies on Linux and macOS (using apt, dnf, MacPorts, or Homebrew), and include it in Windows cross-compilation environments. macOS application bundles package translations alongside the speech models.
+Upstream localization also requires gettext to compile translation catalogs. Install `gettext` with the build dependencies on Linux and macOS (using apt, dnf, MacPorts, or Homebrew), and include it in Windows cross-compilation environments. macOS application bundles package translations in their Resources directory.
 
 ## Testing
 
@@ -150,7 +133,7 @@ Release notes will identify the integrated features and the upstream development
 
 This fork is under active development and should be considered experimental.
 
-The integrated branch has been built and tested locally and through the repository's Windows, Linux, and macOS CI workflows. Additional real-world testing of the user-interface and speech-transcription features is ongoing.
+The baseline documentation describes local and CI validation. This temporary experiment has only received static source inspection; local builds and runtime testing remain outstanding.
 
 ## License and Attribution
 

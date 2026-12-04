@@ -106,16 +106,12 @@ endif(UNITTEST)
 
 # WIN32 is needed for Windows GUI apps and is ignored for UNIX like systems.
 # In addition, there are some required OSX-specific code files for platform specific handling.
-include(${CMAKE_SOURCE_DIR}/cmake/BuildSpeechModels.cmake)
 if(APPLE)
     # The icon: Assets.car for macOS 11 and later (CFBundleIconName), and
     # freedv.icns for whatever only reads CFBundleIconFile. Both are made
     # from contrib/icon/FreeDV.icon by contrib/icon/update-icons.sh.
     set(RES_FILES freedv.icns Assets.car)
     set_source_files_properties(freedv.icns Assets.car PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
-    list(APPEND RES_FILES ${FREEDV_SPEECH_MODELS})
-    set_source_files_properties(${FREEDV_SPEECH_MODELS} PROPERTIES
-        MACOSX_PACKAGE_LOCATION "Resources/models" HEADER_FILE_ONLY TRUE)
 
     # Translations go in Contents/Resources/<lang>.lproj, where wxWidgets
     # looks for them by default.
@@ -155,11 +151,6 @@ if(APPLE)
     )
 else()
     add_executable(freedv WIN32 ${FREEDV_SOURCES} ${RES_FILES})
-    add_custom_command(TARGET freedv POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:freedv>/models"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FREEDV_SPEECH_MODELS}
-            "$<TARGET_FILE_DIR:freedv>/models"
-        VERBATIM)
 endif(APPLE)
 
 if(WIN32)
@@ -340,11 +331,6 @@ else(APPLE)
 install(TARGETS freedv
     RUNTIME DESTINATION bin
 )
-if(WIN32)
-    install(FILES ${FREEDV_SPEECH_MODELS} DESTINATION bin/models)
-else()
-    install(FILES ${FREEDV_SPEECH_MODELS} DESTINATION share/freedv-gui/models)
-endif()
 endif(APPLE)
 
 # Custom commands to build OSX images.

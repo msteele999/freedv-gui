@@ -1278,16 +1278,6 @@ void MainFrame::loadConfiguration_()
     updateRadioSidebandSelection_();
     watchlistWindow_->RestoreGeometry();
     watchlistWindow_->RefreshAppearance();
-    applyDecodedSpeechFontSize_();
-
-    if (decodedSpeechViewer_->IsIconized() || decodedSpeechViewer_->IsMaximized())
-        decodedSpeechViewer_->Restore();
-    auto& decodedSpeechConfig = wxGetApp().appConfiguration;
-    decodedSpeechNormalGeometry_ = RestoreWindowGeometry(decodedSpeechViewer_,
-        wxRect(decodedSpeechConfig.decodedSpeechWindowLeft, decodedSpeechConfig.decodedSpeechWindowTop,
-               decodedSpeechConfig.decodedSpeechWindowWidth, decodedSpeechConfig.decodedSpeechWindowHeight),
-        decodedSpeechViewer_->GetMinSize());
-
     // restore frame position and size
     int x = wxGetApp().appConfiguration.mainWindowLeft;
     int y = wxGetApp().appConfiguration.mainWindowTop;
@@ -1687,69 +1677,6 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, GetFreeDVApp
 
     watchlistWindow_ = new CallsignWatchlistWindow(this, wxGetApp().appConfiguration);
     displayWorkspace_.RegisterSnapWindow(*watchlistWindow_);
-
-    // Modeless, session-only transcript history. Like the Reporter, closing
-    // this owned window hides it rather than stopping its data source.
-    decodedSpeechViewer_ = new wxFrame(this, wxID_ANY, _("Decoded Speech Transcription [Experimental]"),
-                                      wxDefaultPosition, wxSize(640, 360));
-    decodedSpeechViewer_->SetName("decodedSpeech");
-    decodedSpeechText_ = new wxTextCtrl(decodedSpeechViewer_, wxID_ANY, wxEmptyString,
-        wxDefaultPosition, wxDefaultSize, wxTE_MULTILINE | wxTE_READONLY);
-    decodedSpeechText_->SetName("decodedSpeech.text");
-    auto* transcriptSizer = new wxBoxSizer(wxVERTICAL);
-    decodedSpeechNativeFont_ = decodedSpeechText_->GetFont();
-    auto* transcriptFontSizer = new wxBoxSizer(wxHORIZONTAL);
-    decodedSpeechFontSmaller_ = new wxButton(decodedSpeechViewer_, wxID_ANY,
-        wxString::FromUTF8("A\xE2\x88\x92"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
-    decodedSpeechFontLarger_ = new wxButton(decodedSpeechViewer_, wxID_ANY, _("A+"),
-        wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
-    decodedSpeechFontSmaller_->SetToolTip(_("Decrease transcript font size by 1 pt (minimum 8 pt)"));
-    decodedSpeechFontLarger_->SetToolTip(_("Increase transcript font size by 1 pt (maximum 32 pt)"));
-    decodedSpeechFontSmaller_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-        changeDecodedSpeechFontSize_(-1);
-    });
-    decodedSpeechFontLarger_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-        changeDecodedSpeechFontSize_(1);
-    });
-    transcriptFontSizer->Add(decodedSpeechFontSmaller_, 0, wxRIGHT, 2);
-    transcriptFontSizer->Add(decodedSpeechFontLarger_, 0);
-    transcriptSizer->Add(transcriptFontSizer, wxSizerFlags(0).Right().Border(wxALL, 2));
-    transcriptSizer->Add(decodedSpeechText_, 1, wxEXPAND);
-    decodedSpeechViewer_->SetSizer(transcriptSizer);
-    decodedSpeechViewer_->Bind(wxEVT_MOVE, [this](wxMoveEvent& event) {
-        captureDecodedSpeechGeometry_();
-        event.Skip();
-    });
-    decodedSpeechViewer_->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
-        captureDecodedSpeechGeometry_();
-        event.Skip();
-    });
-    displayWorkspace_.RegisterSnapWindow(*decodedSpeechViewer_);
-    decodedSpeechViewer_->Bind(wxEVT_SHOW, [this](wxShowEvent& event) {
-        if (!auxiliaryWindowsShuttingDown_)
-            wxGetApp().appConfiguration.decodedSpeechWindowVisible = event.IsShown();
-        event.Skip();
-    });
-    decodedSpeechViewer_->Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent& event) {
-        if (auxiliaryWindowsShuttingDown_)
-        {
-            // The owner destroys this frame after saving configuration.
-            if (event.CanVeto()) event.Veto();
-            return;
-        }
-        captureDecodedSpeechGeometry_();
-        wxGetApp().appConfiguration.decodedSpeechWindowVisible = false;
-        decodedSpeechViewer_->Hide();
-        if (event.CanVeto())
-            event.Veto();
-    });
-    auto* transcriptMenuItem = tools->Append(wxID_ANY, _("Decoded Speech Transcription [Experimental]"));
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) {
-        if (auxiliaryWindowsShuttingDown_) return;
-        wxGetApp().appConfiguration.decodedSpeechWindowVisible = true;
-        decodedSpeechViewer_->Show();
-        decodedSpeechViewer_->Raise();
-    }, transcriptMenuItem->GetId());
 
     // Add Waterfall Plot window
     m_panelWaterfall = new PlotWaterfall(m_auiNbookCtrl, g_avmag_waterfall, false, 0);
@@ -2154,13 +2081,11 @@ void MainFrame::setConfiguration_(wxConfigBase* config)
 void MainFrame::restoreAuxiliaryWindowVisibility_()
 {
     if (auxiliaryWindowsShuttingDown_ || IsBeingDeleted()) return;
-    // Showing these owned frames only presents existing UI. It does not start
-    // the modem or create a transcription pipeline. Avoid raising either frame.
+    // Showing the owned watchlist only presents existing UI and does not start
+    // the modem. Avoid raising the frame.
     auto& config = wxGetApp().appConfiguration;
     if (config.watchlistWindowVisible) watchlistWindow_->Open(false);
     else watchlistWindow_->Hide();
-    if (config.decodedSpeechWindowVisible) decodedSpeechViewer_->ShowWithoutActivating();
-    else decodedSpeechViewer_->Hide();
     // Notebook startup need not switch workspaces. Enable snapping in either
     // presentation once the restored auxiliary frames have been placed.
     displayWorkspace_.SetSnappingEnabled(true);
@@ -2171,39 +2096,14 @@ void MainFrame::prepareAuxiliaryWindowsForShutdown_()
     if (auxiliaryWindowsShuttingDown_) return;
     // Snapshot before yielding, asynchronous modem shutdown, or owned-window
     // destruction can deliver hide/close events. Those events must not save false.
-    captureDecodedSpeechGeometry_();
-    wxGetApp().appConfiguration.decodedSpeechWindowVisible = decodedSpeechViewer_->IsShown();
     watchlistWindow_->PrepareForShutdown();
     auxiliaryWindowsShuttingDown_ = true;
-}
-
-void MainFrame::captureDecodedSpeechGeometry_()
-{
-    // Hidden frames and native minimize/maximize transitions must not replace
-    // the last usable ordinary rectangle.
-    if (auxiliaryWindowsShuttingDown_ || decodedSpeechViewer_ == nullptr || decodedSpeechViewer_->IsBeingDeleted() ||
-        !decodedSpeechViewer_->IsShown() || decodedSpeechViewer_->IsIconized() ||
-        decodedSpeechViewer_->IsMaximized())
-        return;
-    const wxRect rect = decodedSpeechViewer_->GetRect();
-    if (!rect.IsEmpty())
-        decodedSpeechNormalGeometry_ = rect;
 }
 
 void MainFrame::exportConfiguration_(wxConfigBase* config)
 {
     watchlistWindow_->CaptureGeometry();
     captureWorkspace_();
-    captureDecodedSpeechGeometry_();
-    if (!decodedSpeechNormalGeometry_.IsEmpty())
-    {
-        auto& configuration = wxGetApp().appConfiguration;
-        configuration.decodedSpeechWindowLeft = decodedSpeechNormalGeometry_.x;
-        configuration.decodedSpeechWindowTop = decodedSpeechNormalGeometry_.y;
-        configuration.decodedSpeechWindowWidth = decodedSpeechNormalGeometry_.width;
-        configuration.decodedSpeechWindowHeight = decodedSpeechNormalGeometry_.height;
-    }
-
     if (tabLayoutPersistenceEnabledAtStartup_)
     {
         wxGetApp().appConfiguration.tabLayout = displayWorkspace_.GetNotebookLayout();
@@ -2355,113 +2255,6 @@ void MainFrame::updateDisplayVisibilityControls_()
         const auto id = static_cast<DisplayId>(index);
         SetDisplayVisibilityChecked(id, displayWorkspace_.IsDisplayVisible(id));
     }
-}
-
-void MainFrame::applyDecodedSpeechFontSize_()
-{
-    const int savedSize = wxGetApp().appConfiguration.decodedSpeechFontSize;
-    auto font = decodedSpeechNativeFont_;
-    if (savedSize != 0)
-    {
-        const int pointSize = std::max(8, std::min(32, savedSize));
-        font.SetPointSize(pointSize);
-        wxGetApp().appConfiguration.decodedSpeechFontSize = pointSize;
-    }
-    decodedSpeechText_->SetFont(font);
-    decodedSpeechFontSmaller_->Enable(font.GetPointSize() > 8);
-    decodedSpeechFontLarger_->Enable(font.GetPointSize() < 32);
-}
-
-void MainFrame::changeDecodedSpeechFontSize_(int delta)
-{
-    const int pointSize = std::max(8, std::min(32,
-        decodedSpeechText_->GetFont().GetPointSize() + delta));
-    wxGetApp().appConfiguration.decodedSpeechFontSize = pointSize;
-    applyDecodedSpeechFontSize_();
-
-    // Persist only this preference; leave unrelated configuration untouched.
-    if (auto* config = wxConfigBase::Get(false))
-    {
-        config->Write("/Windows/DecodedSpeech/fontSize", static_cast<long>(pointSize));
-        config->Flush();
-    }
-}
-
-namespace
-{
-wxString sanitizeDecodedSpeechForDisplay(const std::string& text)
-{
-    // Keep this explicit list narrow: strong profanity and common variants only.
-    // Whole-word matching requires listing inflections separately.
-    static const char* const profaneWords[] = {
-        "fuck", "fucks", "fucked", "fucking", "fucker", "fuckers",
-        "motherfucker", "motherfuckers", "motherfucking",
-        "shit", "shits", "shitted", "shitting", "shitty",
-        "bullshit", "bullshits", "bullshitted", "bullshitting",
-        "asshole", "assholes", "arsehole", "arseholes",
-        "bastard", "bastards", "bitch", "bitches", "bitched", "bitching",
-        "cunt", "cunts", "cocksucker", "cocksuckers", "cocksucking",
-        "dickhead", "dickheads"
-    };
-
-    // Sanitize only a GUI-owned copy; never change or log the recognition result.
-    wxString displayText = wxString::FromUTF8(text.c_str());
-    const auto isWordCharacter = [](const wxUniChar& character) {
-        return wxIsalnum(character) || character == '_';
-    };
-    size_t position = 0;
-    while (position < displayText.length())
-    {
-        if (!isWordCharacter(displayText[position]))
-        {
-            ++position;
-            continue;
-        }
-
-        const size_t start = position;
-        while (position < displayText.length() &&
-               isWordCharacter(displayText[position]))
-        {
-            ++position;
-        }
-
-        // Digits/underscores belong to words too, protecting callsigns and names.
-        const wxString word = displayText.Mid(start, position - start).Lower();
-        for (const auto* profaneWord : profaneWords)
-        {
-            if (word == profaneWord)
-            {
-                for (size_t index = start; index < position; ++index)
-                    displayText[index] = '*';
-                break;
-            }
-        }
-    }
-    return displayText;
-}
-}
-
-//-------------------------------------------------------------------------
-// appendDecodedSpeech_() -- GUI thread only
-//-------------------------------------------------------------------------
-void MainFrame::appendDecodedSpeech_(const std::string& text)
-{
-    // CallAfter owns the copied text; widgets are touched only on the GUI thread.
-    if (terminating_)
-        return;
-    if (!text.empty())
-    {
-        auto bucketTime = wxDateTime::Now(); // Local wall-clock time at append.
-        bucketTime.SetMinute((bucketTime.GetMinute() / 5) * 5);
-        const auto bucket = bucketTime.Format("%m/%d/%Y %H:%M");
-        if (bucket != lastDecodedSpeechBucket_)
-        {
-            decodedSpeechText_->AppendText("---------- " + bucket + " ----------\n");
-            lastDecodedSpeechBucket_ = bucket;
-        }
-    }
-    decodedSpeechText_->AppendText(sanitizeDecodedSpeechForDisplay(text) + "\n");
-    decodedSpeechText_->ShowPosition(decodedSpeechText_->GetLastPosition());
 }
 
 //-------------------------------------------------------------------------
@@ -4604,23 +4397,12 @@ void MainFrame::destroy_fifos(void)
 // from processing workers; CallAfter() defers the UI work to the main
 // thread, and the tone getters read MainApp's atomics directly.
 //-------------------------------------------------------------------------
-static TxRxThreadUiHooks MakeTxRxUiHooks(
-    void (MainFrame::*appendDecodedSpeech)(const std::string&))
+static TxRxThreadUiHooks MakeTxRxUiHooks()
 {
     TxRxThreadUiHooks hooks;
     hooks.playFileToMicInFinished = []() { g_parent->CallAfter(&MainFrame::StopPlayFileToMicIn); };
     hooks.recFileFromRadioFinished = []() { g_parent->CallAfter(&MainFrame::StopRecFileFromRadio); };
     hooks.playFileFromRadioFinished = []() { g_parent->CallAfter(&MainFrame::StopPlaybackFileFromRadio); };
-    // MainFrame outlives the RX pipeline and its joined transcription worker.
-    auto* transcriptOwner = static_cast<MainFrame*>(g_parent);
-    if (testName.IsEmpty())
-    {
-        hooks.decodedSpeechReceived = [transcriptOwner, appendDecodedSpeech](const std::string& text) {
-            transcriptOwner->CallAfter([transcriptOwner, appendDecodedSpeech, text]() {
-                (transcriptOwner->*appendDecodedSpeech)(text);
-            });
-        };
-    }
     hooks.toneFreqHz = +[]() FREEDV_NONBLOCKING -> float {
         FREEDV_BEGIN_VERIFIED_SAFE
         auto value = (float)wxGetApp().m_tone_freq_hz.load(std::memory_order_acquire);
@@ -5107,7 +4889,7 @@ void MainFrame::startRxStream()
         // start tx/rx processing thread
         if (txInSoundDevice && txOutSoundDevice)
         {
-            m_txThread = std::make_shared<TxRxThread>(true, txInSoundDevice->getSampleRate(), txOutSoundDevice->getSampleRate(), wxGetApp().linkStep, txInSoundDevice, MakeTxRxUiHooks(&MainFrame::appendDecodedSpeech_));
+            m_txThread = std::make_shared<TxRxThread>(true, txInSoundDevice->getSampleRate(), txOutSoundDevice->getSampleRate(), wxGetApp().linkStep, txInSoundDevice, MakeTxRxUiHooks());
 
             if (!txInSoundDevice->isRunning())
             {
@@ -5128,7 +4910,7 @@ void MainFrame::startRxStream()
             }
         }
 
-        m_rxThread = std::make_shared<TxRxThread>(false, rxInSoundDevice->getSampleRate(), rxOutSoundDevice->getSampleRate(), wxGetApp().linkStep, rxInSoundDevice, MakeTxRxUiHooks(&MainFrame::appendDecodedSpeech_));
+        m_rxThread = std::make_shared<TxRxThread>(false, rxInSoundDevice->getSampleRate(), rxOutSoundDevice->getSampleRate(), wxGetApp().linkStep, rxInSoundDevice, MakeTxRxUiHooks());
 
         rxInSoundDevice->start();
         if (!rxInSoundDevice->isRunning())

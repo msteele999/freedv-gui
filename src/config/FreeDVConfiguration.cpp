@@ -38,12 +38,6 @@ FreeDVConfiguration::FreeDVConfiguration()
     , mainWindowHeight("/MainFrame/height", -1)
 
     , appearanceMode("/Appearance/Mode", static_cast<long>(FreeDVTheme::AppearanceMode::System))
-    , decodedSpeechFontSize("/Windows/DecodedSpeech/fontSize", 0)
-    , decodedSpeechWindowLeft("/Windows/DecodedSpeech/left", 20)
-    , decodedSpeechWindowTop("/Windows/DecodedSpeech/top", 20)
-    , decodedSpeechWindowWidth("/Windows/DecodedSpeech/width", 640)
-    , decodedSpeechWindowHeight("/Windows/DecodedSpeech/height", 360)
-    , decodedSpeechWindowVisible("/Windows/DecodedSpeech/visible", false)
     , watchlistWindowLeft("/Windows/CallsignWatchlist/left", 40)
     , watchlistWindowTop("/Windows/CallsignWatchlist/top", 40)
     , watchlistWindowWidth("/Windows/CallsignWatchlist/width", 760)
@@ -235,12 +229,6 @@ void FreeDVConfiguration::load(wxConfigBase* config)
                            : FreeDVTheme::AppearanceMode::Light);
     }
 
-    load_(config, decodedSpeechFontSize);
-    load_(config, decodedSpeechWindowLeft);
-    load_(config, decodedSpeechWindowTop);
-    load_(config, decodedSpeechWindowWidth);
-    load_(config, decodedSpeechWindowHeight);
-    load_(config, decodedSpeechWindowVisible);
     load_(config, watchlistWindowLeft);
     load_(config, watchlistWindowTop);
     load_(config, watchlistWindowWidth);
@@ -391,12 +379,6 @@ void FreeDVConfiguration::save(wxConfigBase* config)
     save_(config, mainWindowHeight);
 
     save_(config, appearanceMode);
-    save_(config, decodedSpeechFontSize);
-    save_(config, decodedSpeechWindowLeft);
-    save_(config, decodedSpeechWindowTop);
-    save_(config, decodedSpeechWindowWidth);
-    save_(config, decodedSpeechWindowHeight);
-    save_(config, decodedSpeechWindowVisible);
     save_(config, watchlistWindowLeft);
     save_(config, watchlistWindowTop);
     save_(config, watchlistWindowWidth);

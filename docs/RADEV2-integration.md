@@ -70,7 +70,7 @@ RADEV2 still emits EOO for modem shutdown, but carries no text in that frame.
 Only the V2 receive step passes a null EOO data buffer to `rade_rx()`. RADEV1
 always keeps the backend's allocated EOO buffer, including when reporting is
 disabled. The existing W2MWS short-PTT/VOX drain logic, resampling, audio
-routing, Reporter endpoints, and decoded-speech hooks are unchanged.
+routing and Reporter endpoints are unchanged.
 
 ## Local validation to perform
 
@@ -104,7 +104,7 @@ After compiling locally:
    during TX. Confirm PTT releases and no EOO samples or audio are stranded.
 6. Switch V1/V2 between sessions repeatedly in Notebook and Independent
    workspaces. Check snapping, saved geometry/appearance, auxiliary windows,
-   Decoded Speech/Whisper, and unchanged experimental title/About identity.
+   and unchanged experimental title/About version identity.
 
 Compatibility and performance remain subject to these local checks. There
 is no throwaway inference warm-up instance; check cold-start TX/RX latency
