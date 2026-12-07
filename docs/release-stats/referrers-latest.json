@@ -1,69 +1,69 @@
 {
   "data": [
     {
-      "count": 311,
+      "count": 317,
       "referrer": "jh3eca.sakura.ne.jp",
       "self_referral": false,
-      "uniques": 47
+      "uniques": 44
     },
     {
-      "count": 258,
+      "count": 280,
       "referrer": "ja4joe.livedoor.blog",
       "self_referral": false,
-      "uniques": 76
+      "uniques": 81
     },
     {
-      "count": 109,
+      "count": 107,
       "referrer": "groups.io",
-      "self_referral": false,
-      "uniques": 29
-    },
-    {
-      "count": 52,
-      "referrer": "hamradio.my",
       "self_referral": false,
       "uniques": 28
     },
     {
-      "count": 36,
+      "count": 53,
+      "referrer": "hamradio.my",
+      "self_referral": false,
+      "uniques": 29
+    },
+    {
+      "count": 32,
       "referrer": "blog.livedoor.jp",
       "self_referral": false,
       "uniques": 14
     },
     {
-      "count": 36,
-      "referrer": "qso.freedv.org",
-      "self_referral": false,
-      "uniques": 25
+      "count": 32,
+      "referrer": "github.com",
+      "self_referral": true,
+      "uniques": 23
     },
     {
-      "count": 30,
+      "count": 28,
+      "referrer": "qso.freedv.org",
+      "self_referral": false,
+      "uniques": 21
+    },
+    {
+      "count": 27,
       "referrer": "tonaru.net",
       "self_referral": false,
       "uniques": 5
     },
     {
-      "count": 28,
-      "referrer": "github.com",
-      "self_referral": true,
-      "uniques": 24
-    },
-    {
-      "count": 26,
+      "count": 25,
       "referrer": "reddit.com",
       "self_referral": false,
-      "uniques": 21
+      "uniques": 22
     },
     {
-      "count": 11,
+      "count": 14,
       "referrer": "Google",
       "self_referral": false,
-      "uniques": 10
+      "uniques": 12
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-06T15:46:51Z",
-  "observed_at": "2026-12-06T15:46:51Z",
+  "last_attempt_at": "2026-12-07T19:53:01Z",
+  "observed_at": "2026-12-07T19:53:01Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
