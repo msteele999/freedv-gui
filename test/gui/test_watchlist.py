@@ -262,43 +262,36 @@ def indicators():
 
 
 def visibility_and_footer():
-    """Normal exits retain independent visibility, without starting reception."""
+    """Normal exits retain watchlist visibility, without starting reception."""
     legend = "Green: Listed/recent | Yellow: 1–12h | Red: >12h | Gray: Unknown/never seen"
-    transcript = "/Windows/DecodedSpeech/"
 
     def check_idle(app):
         state = app.state()
         check(not state["running"] and not state["modemRunning"] and not state["transmitting"]
               and not state["receiveWorkerActive"],
               "Restoring auxiliary windows activated the modem")
-        check_equal(app.get("decodedSpeech.text")["value"], "", "No automatic transcription")
 
     def check_snap(app, name):
         app.wait_until(lambda: app.get(name)["snapEnabled"], description="snapping to be enabled")
         check(app.get(name)["snapRegistered"], name + " lost its snapping registration")
 
-    def check_saved(config, watchlist, decoded):
+    def check_saved(config, watchlist):
         saved = freedvtest.read_config(config)
         check_equal(saved[GEOMETRY + "visible"], "1" if watchlist else "0", "Saved watchlist visibility")
-        check_equal(saved[transcript + "visible"], "1" if decoded else "0", "Saved transcript visibility")
 
     with ReporterServer() as server, tempfile.TemporaryDirectory(prefix="freedv-visibility-") as directory:
         config = os.path.join(directory, "freedv.conf")
         settings = reporter_settings(server.hostname)
         settings["/Modem/autoStartOnLaunch"] = False
         # An older configuration with geometry but no visibility preferences.
-        settings.update({GEOMETRY + "width": 760, GEOMETRY + "height": 400,
-                         transcript + "width": 640, transcript + "height": 360})
+        settings.update({GEOMETRY + "width": 760, GEOMETRY + "height": 400})
         freedvtest.write_config(config, settings)
         with freedvtest.start(config=config) as app:
             app.wait_for_window("main")
             check(not app.window_exists("watchlist"), "First-launch watchlist should be closed")
-            check(not app.window_exists("decodedSpeech"), "First-launch transcript should be closed")
             check_idle(app)
             open_watchlist(app)
             app.close("reporter")  # Do not restore another activating window in this scenario.
-            app.menu("Tools/Decoded Speech Transcription [Experimental]")
-            app.wait_for_window("decodedSpeech")
             footer = app.get("watchlist.legend")
             check_equal(footer["label"], legend, "Compact single-line footer")
             check("1\u201312 hours" in footer["tooltip"], "Unicode en dash in footer help")
@@ -308,8 +301,7 @@ def visibility_and_footer():
             check(footer["background"] != footer["foreground"], "Footer text has no contrast")
             time.sleep(2.5)  # Wait out native initial placement before simulating user geometry.
             geometry = {}
-            for name, rect in (("watchlist", [80, 90, 760, 420]),
-                               ("decodedSpeech", [110, 120, 640, 360])):
+            for name, rect in (("watchlist", [80, 90, 760, 420]),):
                 check_snap(app, name)
                 app.command("window_geometry", name=name, rect=rect)
                 time.sleep(0.5)
@@ -318,17 +310,17 @@ def visibility_and_footer():
             # wxWidgets moves wxID_EXIT into the application menu on macOS.
             exit_menu = "FreeDV/Quit FreeDV" if freedvtest.audio.MACOS else "File/Exit"
             check_equal(app.message_boxes(), [], "Errors before application exit")
-            app.menu(exit_menu)  # Both auxiliary windows are still open.
+            app.menu(exit_menu)  # The watchlist is still open.
             check_equal(app.wait_for_exit(), 0, "Exit/Quit menu status")
             check_equal([line for line in app.log().splitlines() if " ERROR " in line or " FATAL " in line],
                         [], "Errors during application exit")
-        check_saved(config, True, True)
+        check_saved(config, True)
 
         # Each normal restart uses exactly what the preceding shutdown saved.
-        for watchlist, decoded in ((True, True), (False, True), (True, False), (False, False)):
+        for watchlist in (True, False, True, False):
             with freedvtest.start(config=config) as app:
                 app.wait_for_window("main")
-                for name, visible in (("watchlist", watchlist), ("decodedSpeech", decoded)):
+                for name, visible in (("watchlist", watchlist),):
                     if visible:
                         app.wait_for_window(name)
                     else:
@@ -336,29 +328,23 @@ def visibility_and_footer():
                     check_snap(app, name)
                 check_idle(app)
                 time.sleep(2.5)
-                for name, visible in (("watchlist", watchlist), ("decodedSpeech", decoded)):
+                for name, visible in (("watchlist", watchlist),):
                     check_equal(app.window_exists(name), visible, name + " settled startup visibility")
                     if visible:
                         check_equal(app.get(name)["rect"], geometry[name], name + " restart geometry")
                         check(not app.get(name)["active"], name + " stole startup focus")
-                if watchlist and decoded:
+                if watchlist:
                     app.close("watchlist")
-                    saved_visibility = (False, True)
-                elif decoded:
-                    app.close("decodedSpeech")
+                    saved_visibility = False
+                else:
                     open_watchlist(app)
                     app.close("reporter")
                     time.sleep(2.5)
                     check_equal(app.get("watchlist")["rect"], geometry["watchlist"], "Reopened geometry")
                     check_snap(app, "watchlist")
-                    saved_visibility = (True, False)
-                elif watchlist:
-                    app.close("watchlist")
-                    saved_visibility = (False, False)
-                else:
-                    saved_visibility = (False, False)
+                    saved_visibility = True
                 quit_and_check_log(app)
-            check_saved(config, *saved_visibility)
+            check_saved(config, saved_visibility)
 
 
 SCENARIOS = {"management": management, "history": history, "indicators": indicators,

@@ -55,12 +55,6 @@ public:
     ConfigurationDataElement<long> mainWindowHeight;
 
     ConfigurationDataElement<long> appearanceMode;
-    ConfigurationDataElement<int> decodedSpeechFontSize;
-    ConfigurationDataElement<long> decodedSpeechWindowLeft;
-    ConfigurationDataElement<long> decodedSpeechWindowTop;
-    ConfigurationDataElement<long> decodedSpeechWindowWidth;
-    ConfigurationDataElement<long> decodedSpeechWindowHeight;
-    ConfigurationDataElement<bool> decodedSpeechWindowVisible;
     ConfigurationDataElement<long> watchlistWindowLeft;
     ConfigurationDataElement<long> watchlistWindowTop;
     ConfigurationDataElement<long> watchlistWindowWidth;

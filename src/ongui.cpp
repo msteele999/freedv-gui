@@ -405,7 +405,7 @@ void MainFrame::OnHelpAbout(wxCommandEvent& event)
     // commit hash and the fourth is the Hamlib version.
     msg.Printf( _("FreeDV GUI %s\n\n"
                 "W2MWS Enhanced Client\n"
-                "UI modernization and decoded-speech transcription enhancements\n"
+                "UI modernization enhancements\n"
                 "Mark Steele W2MWS\n"
                 "https://github.com/msteele999/freedv-gui\n\n"
 

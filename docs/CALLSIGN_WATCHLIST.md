@@ -74,7 +74,7 @@ FreeDV is running and connected to Reporter; activity missed while offline
 cannot be reconstructed beyond the snapshot supplied on reconnect.
 
 Geometry uses `/Windows/CallsignWatchlist/{left,top,width,height}`. The window
-shares MainFrame's existing WindowSnapManager with Reporter, Decoded Speech and
+shares MainFrame's existing WindowSnapManager with Reporter and
 the detached displays. RestoreWindowGeometry handles missing monitors and
 changed work areas. Hidden/minimized/maximized transitions do not overwrite its
 last ordinary rectangle. Light/Dark selections refresh the Watchlist immediately;
@@ -119,17 +119,16 @@ if the UI thread is busy or the machine is asleep.
 
 ## Auxiliary window visibility and compact legend
 
-Watchlist and Decoded Speech visibility are independent configuration booleans:
-`/Windows/CallsignWatchlist/visible` and `/Windows/DecodedSpeech/visible`.
-Both default to closed for first launch and configurations without these keys.
+Watchlist visibility is stored in `/Windows/CallsignWatchlist/visible`.
+It defaults to closed for first launch and configurations without this key.
 User opening/closing updates the in-memory preference. Normal application exit
-snapshots both windows before teardown and saves through the usual configuration
+snapshots the Watchlist window before teardown and saves through the usual configuration
 export. Destruction-time hide/close events cannot replace that snapshot.
 
 A deferred callback after configuration, appearance and workspace initialization
-restores open windows with `ShowWithoutActivating()`. Existing geometry recovery,
-ownership and snapping registrations are retained. Merely showing either window
-does not start reception or transcription; the existing explicit auto-start
+restores the open Watchlist window with `ShowWithoutActivating()`. Existing geometry recovery,
+ownership and snapping registrations are retained. Merely showing the window
+does not start reception; the existing explicit auto-start
 modem preference continues to work independently.
 
 The single-line legend reads:
@@ -137,11 +136,11 @@ The single-line legend reads:
 Hover over it for explanations of Reporter presence, recency, Unknown, local
 timestamps and history retention. It uses the existing theme-aware text styling.
 
-`ConfigMigrationTest` adds defaults, all four independent visibility combinations,
+`ConfigMigrationTest` adds defaults, both Watchlist visibility states,
 save/reload, legacy profile reload and geometry checks. The new
 `gui_watchlist_visibility_and_footer` scenario exercises normal shutdown/restart,
-both user close actions, restored geometry, retained and enabled snap registration,
-startup focus, no active receive worker/modem or transcript content, and the legend
+user close and reopen actions, restored geometry, retained and enabled snap registration,
+startup focus, no active receive worker/modem, and the legend
 and tooltip. These additions have not been executed. Actual native dragging and
 resize snapping, OS shutdown/session-end behavior, focus policy and tooltip
 presentation still require local testing on each supported platform. Abrupt

@@ -58,12 +58,6 @@ done
   --custom-apprun "AppRun.sh" \
   --desktop-file "$DESKTOP_FILE"
 
-# Use the same verified models staged beside the development executable.
-mkdir -p "$APPDIR/usr/share/freedv-gui/models"
-cp "$(dirname "$APPEXEC")/models/ggml-base.en.bin" \
-   "$(dirname "$APPEXEC")/models/ggml-silero-v6.2.0.bin" \
-   "$APPDIR/usr/share/freedv-gui/models/"
-
 # Fail rather than ship an AppImage without its icon in every size.
 for size in 16 24 32 48 64 96 128 256 512; do
     cmp icons/$size/freedv.png "$APPDIR/usr/share/icons/hicolor/${size}x${size}/apps/freedv.png" || \

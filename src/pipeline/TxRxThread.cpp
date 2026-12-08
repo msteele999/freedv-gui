@@ -35,9 +35,6 @@
 #include <chrono>
 #include <cstring>
 #include <sstream>
-#include <wx/filename.h>
-#include <wx/stdpaths.h>
-#include <wx/utils.h>
 using namespace std::chrono_literals;
 
 #include "freedv_sanitizers.h"
@@ -62,7 +59,6 @@ using namespace std::chrono_literals;
 #include "RecordStep.h"
 #include "ToneInterfererStep.h"
 #include "ComputeRfSpectrumStep.h"
-#include "DecodedSpeechStep.h"
 #include "MuteStep.h"
 #include "LinkStep.h"
 #include "BeepStep.h"
@@ -71,36 +67,6 @@ using namespace std::chrono_literals;
 #include "util/DiagnosticCsvLogger.h"
 #include "util/logging/ulog.h"
 #include "os/os_interface.h"
-
-namespace
-{
-std::string decodedSpeechModelPath(const wxString& modelName)
-{
-    const auto& paths = wxStandardPaths::Get();
-#if defined(__WXOSX__)
-    wxFileName model(paths.GetResourcesDir() + "/models", modelName);
-#else
-    const wxString executableDir = wxFileName(paths.GetExecutablePath()).GetPath();
-    wxFileName model(executableDir + "/models", modelName);
-#if !defined(__WXMSW__)
-    wxString appDir;
-    if (wxGetEnv("APPDIR", &appDir) && wxFileName::IsDirReadable(appDir) &&
-        wxFileName(appDir, wxEmptyString).IsAbsolute())
-    {
-        model = wxFileName(appDir + "/usr/share/freedv-gui/models", modelName);
-    }
-    else
-    {
-        wxFileName installedModel(executableDir + "/../share/freedv-gui/models", modelName);
-        if (installedModel.FileExists())
-            model = installedModel;
-    }
-#endif
-#endif
-    model.Normalize(wxPATH_NORM_DOTS | wxPATH_NORM_ABSOLUTE);
-    return model.GetFullPath().ToStdString();
-}
-}
 
 // Experimental options for potential future release:
 //
@@ -461,28 +427,6 @@ void TxRxThread::initializePipeline_()
             +[]() FREEDV_NONBLOCKING { return &g_sig_pwr_av; }
         );
         rfDemodulationPipeline->appendPipelineStep(rfDemodulationStep);
-
-        // Decoded speech is optional for callers without a transcription UI.
-        if (uiHooks_.decodedSpeechReceived)
-        {
-            // Decoded speech tap for speech-to-text processing. Keep transcription
-            // work off the real-time RX audio path; its bounded queue may drop
-            // transcription samples rather than block normal received audio.
-            constexpr int DECODED_SPEECH_SAMPLE_RATE = 16000;
-            const auto decodedSpeechReceived = uiHooks_.decodedSpeechReceived;
-            auto decodedSpeechStep = new DecodedSpeechStep(
-                DECODED_SPEECH_SAMPLE_RATE, decodedSpeechModelPath("ggml-base.en.bin"),
-                decodedSpeechModelPath("ggml-silero-v6.2.0.bin"),
-                [decodedSpeechReceived](const std::string& text) {
-                    decodedSpeechReceived(text);
-                });
-            auto decodedSpeechPipeline = new AudioPipeline(outputSampleRate_, DECODED_SPEECH_SAMPLE_RATE);
-            auto decodedSpeechResampler = new ResampleStep(outputSampleRate_, DECODED_SPEECH_SAMPLE_RATE);
-            decodedSpeechPipeline->appendPipelineStep(decodedSpeechResampler);
-            decodedSpeechPipeline->appendPipelineStep(decodedSpeechStep);
-            auto decodedSpeechTap = new TapStep(outputSampleRate_, decodedSpeechPipeline);
-            rfDemodulationPipeline->appendPipelineStep(decodedSpeechTap);
-        }
 
         // Resample for plot step (speech out)
         auto resampleForPlotOutStep = new ResampleForPlotStep(&g_plotSpeechOutFifo);

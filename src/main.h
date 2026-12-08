@@ -641,21 +641,10 @@ class MainFrame : public TopFrame
         void        processTxtEvent(char event[]);
         class OptionsDlg *optionsDlg;
 
-        wxFrame* decodedSpeechViewer_ = nullptr;
         CallsignWatchlistWindow* watchlistWindow_ = nullptr;
-        wxRect decodedSpeechNormalGeometry_;
-        void captureDecodedSpeechGeometry_();
         void restoreAuxiliaryWindowVisibility_();
         void prepareAuxiliaryWindowsForShutdown_();
         bool auxiliaryWindowsShuttingDown_ = false;
-        wxTextCtrl* decodedSpeechText_ = nullptr;
-        wxFont decodedSpeechNativeFont_;
-        wxButton* decodedSpeechFontSmaller_ = nullptr;
-        wxButton* decodedSpeechFontLarger_ = nullptr;
-        void applyDecodedSpeechFontSize_();
-        void changeDecodedSpeechFontSize_(int delta);
-        wxString lastDecodedSpeechBucket_; // GUI-thread state, retained with transcript history.
-        void appendDecodedSpeech_(const std::string& text);
 
         // level Gauge
         float       m_maxLevel;      // RX: linear peak amplitude

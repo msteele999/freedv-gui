@@ -14,5 +14,5 @@ a.out
 *.AppDir
 *.AppImage
 
-# Downloaded Whisper speech-recognition models
+# Legacy downloaded speech models (preserve existing local files)
 /models/*.bin

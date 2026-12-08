@@ -66,7 +66,7 @@ class AgcStep;
 // (g_parent/MainFrame) and MainApp's tone-interferer settings. The app wires
 // these to MainFrame::CallAfter() and MainApp members; unit tests wire them
 // to counters. Completion hooks and tone getters run on the real-time
-// processing thread; decoded speech runs on the transcription worker.
+// processing thread.
 struct TxRxThreadUiHooks
 {
     std::function<void()> playFileToMicInFinished;
@@ -79,9 +79,6 @@ struct TxRxThreadUiHooks
     realtime_fp<float()> toneFreqHz;
     realtime_fp<float()> toneAmplitude;
     realtime_fp<bool()> toneEnabled;
-
-    // Optional: an empty callback disables the decoded-speech pipeline.
-    std::function<void(const std::string&)> decodedSpeechReceived;
 
     // Leveler state from the previous session and the loudness target,
     // read when the thread is created. saveLevelerState is called at the
