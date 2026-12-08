@@ -31,19 +31,19 @@ unset(REFUSAL_PATCH_WS_3)
 unset(REFUSAL_PATCH_WS_4)
 unset(_refusal_patch_tab)
 execute_process(
-    COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${_reporter_refusal_patch}"
+    COMMAND "${GIT_EXECUTABLE}" apply --ignore-space-change --reverse --check "${_reporter_refusal_patch}"
     WORKING_DIRECTORY "${freedv_backend_SOURCE_DIR}"
     RESULT_VARIABLE _refusal_already_applied OUTPUT_QUIET ERROR_QUIET)
 if(NOT _refusal_already_applied EQUAL 0)
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" apply --check "${_reporter_refusal_patch}"
+        COMMAND "${GIT_EXECUTABLE}" apply --ignore-space-change --check "${_reporter_refusal_patch}"
         WORKING_DIRECTORY "${freedv_backend_SOURCE_DIR}"
         RESULT_VARIABLE _refusal_patch_check OUTPUT_QUIET ERROR_VARIABLE _refusal_patch_error)
     if(NOT _refusal_patch_check EQUAL 0)
         message(FATAL_ERROR "Selected backend cannot accept the Reporter refusal backport: ${_refusal_patch_error}")
     endif()
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" apply "${_reporter_refusal_patch}"
+        COMMAND "${GIT_EXECUTABLE}" apply --ignore-space-change "${_reporter_refusal_patch}"
         WORKING_DIRECTORY "${freedv_backend_SOURCE_DIR}"
         RESULT_VARIABLE _refusal_patch_result OUTPUT_QUIET ERROR_VARIABLE _refusal_patch_error)
     if(NOT _refusal_patch_result EQUAL 0)
