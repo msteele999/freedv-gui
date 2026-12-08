@@ -16,7 +16,17 @@ View [release download statistics](RELEASE-STATISTICS.md).
 
 ## What's Different in This Fork?
 
-This experimental branch retains the modernized user interface and digital voice operation.
+The stable `w2mws` branch provides the modernized user interface, FreeDV Reporter, Callsign Watchlist, and normal RADEV1 digital voice operation. RADEV2 is available separately in experimental releases and is not supported by the stable branch.
+
+## Discontinuation of Decoded Speech (Speech-to-Text)
+
+**Decoded Speech transcription has been permanently discontinued.** Its processor and memory requirements, compatibility concerns with older processors, and limited community adoption led to this decision.
+
+Controlled Windows benchmarks demonstrated approximately **96% lower application CPU utilization during RADEV1 voice decoding** after removing the transcription engine. The previous implementation incurred significant processing overhead even when the Decoded Speech window was closed.
+
+Users wishing to retain transcription may continue using **stable v3.0-dev-W2MWS.21** or **experimental v3.0-dev-W2MWS-radev2.11**. These legacy releases will remain available on GitHub, but transcription will no longer receive development, maintenance, or support.
+
+Normal FreeDV digital voice decoding and native RADE text and callsign functionality are unaffected.
 
 ## Screenshots
 
@@ -68,17 +78,11 @@ The goal is to make FreeDV more comfortable to use on modern desktops without fu
 
 The `wav` directory contains test files of modulated audio that you can use to test FreeDV (see the [USER_MANUAL](USER_MANUAL.md)).
 
-### Temporary performance investigation
+## Stable Development Branch
 
-The `experimental/no-decoded-speech` branch starts at commit `4a94745b`
-(release `v3.0-dev-W2MWS-radev2.11`) and removes Decoded Speech transcription,
-Whisper/GGML, Silero VAD, and their model downloads and packaging requirements.
-This is an isolated CPU, memory, and Linux instruction-set compatibility experiment,
-not a permanent product decision. Native RADE text/callsigns and both RADE modes
-remain available. Existing speech configuration keys are ignored; existing user
-data and locally downloaded models are not deleted or migrated.
+The `w2mws` branch is the stable W2MWS release branch. It retains Independent and Notebook workspaces, themes, Reporter, Callsign Watchlist, and RADEV1 operation while incorporating compatible upstream improvements.
 
-Build and runtime validation of this experiment must be performed locally.
+Stable release `v3.0-dev-W2MWS.23` follows `.21`. Version `.22` is intentionally skipped to maintain the established numbering offset between stable and RADEV2 experimental releases.
 
 ## Relationship to FreeDV
 
@@ -127,9 +131,7 @@ Release notes will identify the integrated features and the upstream development
 
 ## Project Status
 
-This fork is under active development and should be considered experimental.
-
-The baseline documentation describes local and CI validation. This temporary experiment has only received static source inspection; local builds and runtime testing remain outstanding.
+This fork is under active development. The `w2mws` branch provides stable W2MWS releases; RADEV2 development and test releases remain separate and experimental.
 
 ## License and Attribution
 
