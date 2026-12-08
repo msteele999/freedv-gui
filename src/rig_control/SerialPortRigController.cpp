@@ -131,6 +131,15 @@ void SerialPortRigController::lowerRTS_(void)
 
 void SerialPortRigController::connectImpl_()
 {
+    // Connecting again while already connected would open the port a second
+    // time and lose the first descriptor, and for PTT input start a second
+    // polling thread on top of the running one.
+    if (serialPortHandle_ != COM_HANDLE_INVALID)
+    {
+        log_warn("Already connected to %s; ignoring the second connect", serialPort_.c_str());
+        return;
+    }
+
 #ifdef _WIN32
     {
         COMMTIMEOUTS timeouts;
@@ -268,6 +277,15 @@ error:
         LocalFree(lpMsgBuf);
         LocalFree(lpDisplayBuf);
 
+        // The port may have opened before what failed. Close it, as the
+        // POSIX version does, so that the connection doesn't look made
+        // (isConnected(), and the guard above, which would then ignore every
+        // later attempt to connect) and the port isn't held open.
+        if (serialPortHandle_ != COM_HANDLE_INVALID)
+        {
+            CloseHandle(serialPortHandle_);
+            serialPortHandle_ = COM_HANDLE_INVALID;
+        }
         return;
     }
 #else
@@ -342,12 +360,15 @@ void SerialPortRigController::disconnectImpl_()
         return;
     }
 
+    // Let go of the handle before closing it, so that isConnected() on the
+    // GUI thread can't report a port that's already closed (or, worse, one
+    // whose number has been handed to somebody else).
+    com_handle_t handle = serialPortHandle_.exchange(COM_HANDLE_INVALID);
 #ifdef _WIN32
-    CloseHandle(serialPortHandle_);
+    CloseHandle(handle);
 #else
-    close(serialPortHandle_);
+    close(handle);
 #endif
-    serialPortHandle_ = COM_HANDLE_INVALID;
 
     onDisconnected_();
     onRigDisconnected(this);

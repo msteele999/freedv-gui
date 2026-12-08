@@ -928,8 +928,11 @@ def test_frequency_list():
         set_value(app, "txtCtrlNewFrequency", "10.136")
         press_apply(app)
         check_equal(frequencies(app), ["3.6250", "7.1770", "14.2360"], "Frequencies listed")
-        # Something that isn't a frequency can't be added.
-        for text in ["abc", "0", "-5"]:
+        # Something that isn't a frequency can't be added. Nor can one too
+        # small for the list to show as a frequency: it would be listed as
+        # "0.0000", which isn't a frequency, so nothing could find it there
+        # to remove it again.
+        for text in ["abc", "0", "-5", "0.000001", "0.00004", "0.000049"]:
             set_value(app, "txtCtrlNewFrequency", text)
             check_buttons(app, False, False)
 
@@ -1032,6 +1035,19 @@ def test_frequency_list():
         check_values(app, {"waterfallColorScheme1": False, "waterfallColorScheme2": False,
                            "waterfallColorScheme3": True})
         press_cancel(app)
+        quit_and_check_log(app)
+
+    # An entry an older version left in the configuration that the list could
+    # only show as no frequency at all ("0.0000", which nothing can select to
+    # remove) isn't listed, here or in the main window, and is gone once the
+    # list is saved again.
+    with freedvtest.start(settings={"/Reporting/FrequencyList": "0.000000,0.000040,14.236000"}) as app:
+        open_settings(app, "Rig Control")
+        check_equal(frequencies(app), ["14.2360"], "Frequencies listed")
+        press_ok(app)
+        check_equal([item["label"] for item in app.get("main.lbReportFrequencies")["items"]],
+                    ["14.2360"], "Frequencies offered in the main window")
+        check_saved(app, {"/Reporting/FrequencyList": "14.236000"})
         quit_and_check_log(app)
 
 
@@ -1200,7 +1216,8 @@ def test_frequency_list_from_main_window():
 
 # What OK and Apply say when reporting is on without a callsign or a grid
 # square that is one.
-REPORTING_NEEDS = ("Reporting needs a callsign and a valid grid square/locator (e.g. FN31 or FN31pr). "
+REPORTING_NEEDS = ("Reporting needs a callsign FreeDV Reporter accepts (an amateur radio callsign, e.g. W1AW, "
+                   "2E0ABC or 3DA0RU) and a valid grid square/locator (e.g. FN31 or FN31pr). "
                    "Enter them, or turn off reporting, and try again.")
 
 
@@ -1766,6 +1783,97 @@ def test_invalid_grid_square():
             quit_and_check_log(app)
 
 
+def check_callsign_flagged(app, flagged):
+    """Checks whether the callsign box shows that what it holds won't be
+    saved (in red, with a tool tip saying why)."""
+    box = app.get(name("txt_callsign"))
+    tooltip = box.get("tooltip", "")
+    check_equal("will not be saved" in tooltip, flagged, "Callsign box flagged (tool tip %r)" % tooltip)
+    check_equal(box.get("foreground") == "#FF0000", flagged,
+                "Callsign box in red (text colour %r)" % box.get("foreground"))
+
+
+def test_invalid_callsign():
+    """The callsign box filled with what FreeDV Reporter's server won't let
+    report, with reporting on: OK and Apply save nothing. That includes 11 m
+    CB callsigns (#1662), which end in a digit: saved, the server refused
+    every connection and the FreeDV Reporter window stayed empty, with
+    nothing saying why. An amateur radio callsign, with or without a prefix
+    or suffix, is saved, without any space around it."""
+    with freedvtest.start(settings={"/Reporting/Enable": True, "/Reporting/Callsign": "AA1ZZZ",
+                                    "/Reporting/GridSquare": "DM12", "/Reporting/FreeDV/Hostname": NOWHERE,
+                                    "/Reporting/FreeDV/UseTls": False}) as app:
+        for junk in ["109HA2376", "14AT001", "W1AW1", "1234", "ABCD", "W1", "K1ABC/P/MM", "VE3/", "W1-AW"]:
+            open_settings(app, "Reporting")
+            check_values(app, {"txt_callsign": "AA1ZZZ"})
+            check_callsign_flagged(app, False)
+            set_value(app, "txt_callsign", junk)
+            # (The box says, before anything is pressed, that this won't be
+            # saved.)
+            check_callsign_flagged(app, True)
+            for button in ["sdbSizer5Apply", "sdbSizer5OK"]:
+                check_refused(app, button)
+                check_saved(app, {"/Reporting/Callsign": "AA1ZZZ"})
+                # (What was typed is left there to be corrected.)
+                check_values(app, {"txt_callsign": junk})
+            press_cancel(app)
+
+        # Compound callsigns with "/" are accepted by both the entry validator
+        # and the reporting format, independently of the selected RADE mode.
+        for callsign in ["W1AW", "2E0ABC", "3DA0RU", "k1abc", "K1ABC/P", "VE3/K1ABC", "EA8/G4ABC/P"]:
+            open_settings(app, "Reporting")
+            set_value(app, "txt_callsign", callsign)
+            check_callsign_flagged(app, False)
+            press_ok(app)
+            check_saved(app, {"/Reporting/Callsign": callsign})
+
+        # Space around a callsign (pasted, say) isn't part of it.
+        open_settings(app, "Reporting")
+        set_value(app, "txt_callsign", " AA1ZZZ ")
+        check_callsign_flagged(app, False)
+        press_ok(app)
+        check_saved(app, {"/Reporting/Callsign": "AA1ZZZ"})
+        quit_and_check_log(app)
+
+
+def test_saved_invalid_callsign():
+    """A callsign the server won't accept already in the configuration -
+    older versions saved whatever was typed - is shown as one that won't be
+    saved. With reporting on, OK saves nothing until it's replaced; with
+    reporting off it doesn't stop the rest of the Settings window being
+    saved, and stays as it was until a callsign replaces it."""
+    with freedvtest.start(settings={"/Reporting/Enable": True, "/Reporting/Callsign": "109HA2376",
+                                    "/Reporting/GridSquare": "DM12",
+                                    "/Reporting/FreeDV/Hostname": NOWHERE,
+                                    "/Reporting/FreeDV/UseTls": False}) as app:
+        open_settings(app, "Reporting")
+        check_values(app, {"txt_callsign": "109HA2376"})
+        check_callsign_flagged(app, True)
+
+        # Reporting needs a callsign the server accepts, so nothing is saved.
+        set_value(app, "txt_grid_square", "DM13")
+        check_refused(app, "sdbSizer5OK")
+        check_reporting_config(app, {"reportingCallsign": "109HA2376", "reportingGridSquare": "DM12"})
+
+        # Without reporting, something else changed is saved, and the
+        # callsign is left alone.
+        set_value(app, "ckboxReportingEnable", False)
+        check_callsign_flagged(app, True)
+        press_ok(app)
+        check_saved(app, {"/Reporting/Enable": 0, "/Reporting/Callsign": "109HA2376",
+                          "/Reporting/GridSquare": "DM13"})
+
+        # A callsign the server accepts replaces it.
+        open_settings(app, "Reporting")
+        check_callsign_flagged(app, True)
+        set_value(app, "ckboxReportingEnable", True)
+        set_value(app, "txt_callsign", "AA1ZZZ")
+        check_callsign_flagged(app, False)
+        press_ok(app)
+        check_saved(app, {"/Reporting/Enable": 1, "/Reporting/Callsign": "AA1ZZZ"})
+        quit_and_check_log(app)
+
+
 def test_out_of_range_config():
     """Numbers in the configuration file that can't be used as they stand,
     as anything can be written there: too big or small for what they're
@@ -2030,6 +2138,8 @@ SCENARIOS = {
     "invalid_numbers": test_invalid_numbers,
     "invalid_grid_square": test_invalid_grid_square,
     "saved_invalid_grid_square": test_saved_invalid_grid_square,
+    "invalid_callsign": test_invalid_callsign,
+    "saved_invalid_callsign": test_saved_invalid_callsign,
     "out_of_range_config": test_out_of_range_config,
     "ptt_key_names": test_ptt_key_names,
     "auto_start": test_auto_start,

@@ -49,6 +49,7 @@
 #include "audio/AudioEngineFactory.h"
 #include "audio/IAudioDevice.h"
 #include "samplerate.h"
+#include "../util/CallsignEntry.h"
 #include "../util/GridSquareEntry.h"
 
 using namespace std::chrono_literals;
@@ -406,11 +407,13 @@ OptionsDlg::OptionsDlg(wxWindow* parent, wxWindowID id, const wxString& title, c
     wxStaticText* labelPskCallsign = new wxStaticText(sbReporting, wxID_ANY, _("Callsign:"), wxDefaultPosition, wxDefaultSize, 0);
     sbSizerReportingGeneral->Add(labelPskCallsign, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
     
-    wxTextValidator callsignValidator(wxFILTER_INCLUDE_CHAR_LIST);
-    callsignValidator.SetCharIncludes(wxT("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/"));
-    m_txt_callsign = new wxTextCtrl(sbReporting, wxID_ANY,  wxEmptyString, wxDefaultPosition, wxSize(180,-1), 0, callsignValidator);
+    m_txt_callsign = new wxTextCtrl(sbReporting, wxID_ANY,  wxEmptyString, wxDefaultPosition, wxSize(180,-1), 0, CallsignEntry::Validator());
     m_txt_callsign->SetMaxLength(REPORTING_CALLSIGN_MAX_LENGTH);
     sbSizerReportingGeneral->Add(m_txt_callsign, 0, static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+    m_txt_callsign->Bind(wxEVT_TEXT, [this](wxCommandEvent& event) {
+        CallsignEntry::ShowValidity(m_txt_callsign);
+        event.Skip();
+    });
     
     wxStaticText* labelPskGridSquare = new wxStaticText(sbReporting, wxID_ANY, _("Grid Square/Locator:"), wxDefaultPosition, wxDefaultSize, 0);
     sbSizerReportingGeneral->Add(labelPskGridSquare, 0, static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
@@ -1922,7 +1925,13 @@ void OptionsDlg::ExchangeData(int inout, bool storePersistent)
 
         // General reporting config
         editedConfig_.reportingConfiguration.reportingEnabled = m_ckboxReportingEnable->GetValue();
-        editedConfig_.reportingConfiguration.reportingCallsign = m_txt_callsign->GetValue();
+        // (FreeDV Reporter's server refuses a callsign that isn't in the usual
+        // format, and FreeDV then can't report at all. So one like that isn't
+        // saved, and the callsign FreeDV already had is used. The box shows in
+        // red when this is about to happen.)
+        editedConfig_.reportingConfiguration.reportingCallsign =
+            Callsign::AcceptedValue(m_txt_callsign->GetValue(),
+                                    editedConfig_.reportingConfiguration.reportingCallsign);
         // (With reporting on, OK and Apply only get here with a grid square
         // that is one - see checkReportingSettings_(). With it off, a typo
         // like "DM1", or a non-locator an older version saved, isn't saved:
@@ -2112,8 +2121,8 @@ void OptionsDlg::ExchangeData(int inout, bool storePersistent)
 //-------------------------------------------------------------------------
 // checkReportingSettings_()
 //
-// Reporting needs a callsign and a grid square that is one, so with it on,
-// OK and Apply save nothing without both: the Reporting tab is shown with
+// Reporting needs a callsign FreeDV Reporter's server accepts and a grid
+// square that is one, so with it on, OK and Apply save nothing without both: the Reporting tab is shown with
 // the box that needs filling in, and a message says why. With reporting off
 // neither is used - and the boxes can't be edited - so whatever they hold,
 // perhaps a non-locator saved by an older version, doesn't stop the save
@@ -2132,7 +2141,7 @@ bool OptionsDlg::checkReportingSettings_()
     gridSquare.Trim(true).Trim(false);
 
     wxTextCtrl* needsFillingIn = nullptr;
-    if (callsign.IsEmpty())
+    if (!Callsign::IsValid(callsign))
     {
         needsFillingIn = m_txt_callsign;
     }
@@ -2148,7 +2157,8 @@ bool OptionsDlg::checkReportingSettings_()
     m_notebook->SetSelection(m_notebook->FindPage(m_reportingTab));
     needsFillingIn->SetFocus();
     wxMessageBox(
-        _("Reporting needs a callsign and a valid grid square/locator (e.g. FN31 or FN31pr). "
+        _("Reporting needs a callsign FreeDV Reporter accepts (an amateur radio callsign, e.g. W1AW, "
+          "2E0ABC or 3DA0RU) and a valid grid square/locator (e.g. FN31 or FN31pr). "
           "Enter them, or turn off reporting, and try again."),
         _("Settings"), wxOK | wxICON_WARNING, this);
     return false;
@@ -2574,12 +2584,6 @@ void OptionsDlg::DisplayFifoPACounters() {
     }
 }
 
-// A frequency written as the frequency list shows it.
-static wxString ShownFrequency(uint64_t hz, bool asKhz)
-{
-    return asKhz ? wxNumberFormatter::ToString(hz / 1000.0, 1) : wxNumberFormatter::ToString(hz / 1000000.0, 4);
-}
-
 void OptionsDlg::OnReportingFreqSelectionChange(wxCommandEvent&)
 {
     auto sel = m_freqList->GetSelection();
@@ -2595,10 +2599,10 @@ void OptionsDlg::OnReportingFreqSelectionChange(wxCommandEvent&)
 
 void OptionsDlg::OnReportingFreqTextChange(wxCommandEvent&)
 {
-    // (A frequency FreeDV can use: not just a number, but not a negative
-    // or one too big for one either.)
-    bool validFrequency = ReportingConfiguration::DisplayedFrequencyToHz(
-        m_txtCtrlNewFrequency->GetValue(), wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz) > 0;
+    // (A frequency the list can hold: not just a number, but not a negative,
+    // one too big for one, or one too small for the list to show one either.)
+    bool listable = !ReportingConfiguration::ListedFrequency(
+        m_txtCtrlNewFrequency->GetValue(), wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz).IsEmpty();
 
     auto idx = findFrequency_(m_txtCtrlNewFrequency->GetValue());
     if (idx != wxNOT_FOUND)
@@ -2606,7 +2610,7 @@ void OptionsDlg::OnReportingFreqTextChange(wxCommandEvent&)
         m_freqListAdd->Enable(false);
         m_freqListRemove->Enable(true);
     }
-    else if (validFrequency)
+    else if (listable)
     {
         m_freqListAdd->Enable(true);
         m_freqListRemove->Enable(false);
@@ -2620,18 +2624,16 @@ void OptionsDlg::OnReportingFreqTextChange(wxCommandEvent&)
 
 void OptionsDlg::OnReportingFreqAdd(wxCommandEvent&)
 {
-    auto val = m_txtCtrlNewFrequency->GetValue();
-
-    // (Only a frequency goes into the list, whatever got here.)
+    // (Only a frequency the list can show goes into it, whatever got here.)
     bool asKhz = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz;
-    uint64_t hz = ReportingConfiguration::DisplayedFrequencyToHz(val, asKhz);
-    if (hz == 0)
+    wxString val = ReportingConfiguration::ListedFrequency(m_txtCtrlNewFrequency->GetValue(), asKhz);
+    if (val.IsEmpty())
     {
         return;
     }
 
+    uint64_t hz = ReportingConfiguration::DisplayedFrequencyToHz(val, asKhz);
     double dVal = asKhz ? hz / 1000.0 : hz / 1000000.0;
-    val = ShownFrequency(hz, asKhz);
     // Keep the list in ascending order: a new entry goes straight into its
     // place rather than at the end.
     auto strings = m_freqList->GetStrings();
@@ -2646,13 +2648,9 @@ int OptionsDlg::findFrequency_(wxString const& text) const
     // written that way (by Add, or by the configuration as it loads the
     // list), so "10.136" finds the "10.1360" there -- as does "10.13604",
     // which would be listed as that too.
-    bool asKhz = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz;
-    uint64_t hz = ReportingConfiguration::DisplayedFrequencyToHz(text, asKhz);
-    if (hz == 0)
-    {
-        return wxNOT_FOUND;
-    }
-    return m_freqList->FindString(ShownFrequency(hz, asKhz));
+    wxString shown = ReportingConfiguration::ListedFrequency(
+        text, wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz);
+    return shown.IsEmpty() ? wxNOT_FOUND : m_freqList->FindString(shown);
 }
 
 void OptionsDlg::OnReportingFreqRemove(wxCommandEvent&)

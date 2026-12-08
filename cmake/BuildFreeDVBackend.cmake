@@ -12,6 +12,52 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(freedv_backend)
 
+# Backport only upstream Reporter refusal handling (29f5a987, 2f211b9).
+# Keep the W2MWS backend pin, RADE/audio code, dependency versions and sideband API.
+# Run on each configure so populated/disconnected source overrides are covered too.
+find_package(Git REQUIRED)
+# Preserve exact upstream patch context without trailing whitespace in this template.
+string(ASCII 9 _refusal_patch_tab)
+set(REFUSAL_PATCH_WS_0 " ")
+set(REFUSAL_PATCH_WS_1 " ${_refusal_patch_tab}")
+set(REFUSAL_PATCH_WS_2 "     ")
+set(REFUSAL_PATCH_WS_3 "        ")
+set(REFUSAL_PATCH_WS_4 "         ")
+set(_reporter_refusal_patch "${CMAKE_CURRENT_BINARY_DIR}/BackendReporterRefusal.patch")
+configure_file("${CMAKE_CURRENT_LIST_DIR}/BackendReporterRefusal.patch.in"
+    "${_reporter_refusal_patch}" @ONLY)
+unset(REFUSAL_PATCH_WS_0)
+unset(REFUSAL_PATCH_WS_1)
+unset(REFUSAL_PATCH_WS_2)
+unset(REFUSAL_PATCH_WS_3)
+unset(REFUSAL_PATCH_WS_4)
+unset(_refusal_patch_tab)
+execute_process(
+    COMMAND "${GIT_EXECUTABLE}" apply --ignore-space-change --reverse --check "${_reporter_refusal_patch}"
+    WORKING_DIRECTORY "${freedv_backend_SOURCE_DIR}"
+    RESULT_VARIABLE _refusal_already_applied OUTPUT_QUIET ERROR_QUIET)
+if(NOT _refusal_already_applied EQUAL 0)
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" apply --ignore-space-change --check "${_reporter_refusal_patch}"
+        WORKING_DIRECTORY "${freedv_backend_SOURCE_DIR}"
+        RESULT_VARIABLE _refusal_patch_check OUTPUT_QUIET ERROR_VARIABLE _refusal_patch_error)
+    if(NOT _refusal_patch_check EQUAL 0)
+        message(FATAL_ERROR "Selected backend cannot accept the Reporter refusal backport: ${_refusal_patch_error}")
+    endif()
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" apply --ignore-space-change "${_reporter_refusal_patch}"
+        WORKING_DIRECTORY "${freedv_backend_SOURCE_DIR}"
+        RESULT_VARIABLE _refusal_patch_result OUTPUT_QUIET ERROR_VARIABLE _refusal_patch_error)
+    if(NOT _refusal_patch_result EQUAL 0)
+        message(FATAL_ERROR "Could not apply the Reporter refusal backport: ${_refusal_patch_error}")
+    endif()
+endif()
+unset(_reporter_refusal_patch)
+unset(_refusal_already_applied)
+unset(_refusal_patch_check)
+unset(_refusal_patch_result)
+unset(_refusal_patch_error)
+
 # A populated source tree can be older than GIT_TAG when FetchContent is fully
 # disconnected, or when FETCHCONTENT_SOURCE_DIR_FREEDV_BACKEND overrides it.
 # Check the headers actually selected, without compiling or running anything.
@@ -27,13 +73,13 @@ function(freedv_require_backend_sideband_api)
         if(header STREQUAL "IReporter.h")
             set(required_api "enum class Sideband" "sidebandChange(")
         else()
-            set(required_api "using SidebandChangeFn" "setOnSidebandChangeFn(" "setOnQSYRequestWithSidebandFn(")
+            set(required_api "using SidebandChangeFn" "setOnSidebandChangeFn(" "setOnQSYRequestWithSidebandFn(" "using ReportingRefusedFn" "setReportingRefusedFn(")
         endif()
         foreach(api IN LISTS required_api)
             string(FIND "${content}" "${api}" position)
             if(position EQUAL -1)
                 message(FATAL_ERROR
-                    "The FreeDV backend at ${freedv_backend_SOURCE_DIR} lacks the required Reporter sideband API (${api}). "
+                    "The FreeDV backend at ${freedv_backend_SOURCE_DIR} lacks the required Reporter API (${api}). "
                     "Reconfigure with -DFETCHCONTENT_FULLY_DISCONNECTED=OFF to populate the pinned backend, "
                     "or update FETCHCONTENT_SOURCE_DIR_FREEDV_BACKEND/the prepopulated sources to a compatible revision. "
                     "A stale dependency checkout cannot be used with this GUI.")

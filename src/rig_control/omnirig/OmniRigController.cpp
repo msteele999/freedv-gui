@@ -258,7 +258,7 @@ void OmniRigController::setFrequencyImpl_(uint64_t frequencyHz)
     IRigX* rig = rig_.load(std::memory_order_acquire);
     if (rig != nullptr && frequencyHz != currFreq_)
     {
-        log_info("Set frequency to %lld", frequencyHz);
+        log_info("Set frequency to %llu", (unsigned long long)frequencyHz);
         
         HRESULT result = E_FAIL;
 
@@ -301,12 +301,12 @@ void OmniRigController::setFrequencyImpl_(uint64_t frequencyHz)
                 if (vfo == PM_VFOA || vfo == PM_VFOAA || vfo == PM_VFOAB)
                 {
                     result = rig->get_FreqA(&tmpFreq);
-                    log_info("Got freq for VFOA: %lld", tmpFreq);
+                    log_info("Got freq for VFOA: %ld", tmpFreq);
                 }
                 else if (vfo == PM_VFOB || vfo == PM_VFOBB || vfo == PM_VFOBA)
                 {
                     result = rig->get_FreqB(&tmpFreq);
-                    log_info("Got freq for VFOB: %lld", tmpFreq);
+                    log_info("Got freq for VFOB: %ld", tmpFreq);
                 }
             }
         }
@@ -330,7 +330,7 @@ void OmniRigController::setFrequencyImpl_(uint64_t frequencyHz)
         else
         {
             std::stringstream errMsg;
-            log_error("Could not change frequency to %lld Hz (HRESULT = %d)", frequencyHz, result);
+            log_error("Could not change frequency to %llu Hz (HRESULT = %ld)", (unsigned long long)frequencyHz, result);
             errMsg << "Could not change frequency to " << frequencyHz << " Hz (HRESULT = " << result << ")";
             onRigError(this, errMsg.str());
         }

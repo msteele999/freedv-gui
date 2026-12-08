@@ -1,69 +1,69 @@
 {
   "data": [
     {
-      "count": 236,
-      "referrer": "ja4joe.livedoor.blog",
-      "self_referral": false,
-      "uniques": 66
-    },
-    {
-      "count": 177,
+      "count": 304,
       "referrer": "jh3eca.sakura.ne.jp",
       "self_referral": false,
-      "uniques": 35
+      "uniques": 41
     },
     {
-      "count": 75,
+      "count": 289,
+      "referrer": "ja4joe.livedoor.blog",
+      "self_referral": false,
+      "uniques": 78
+    },
+    {
+      "count": 104,
       "referrer": "groups.io",
       "self_referral": false,
       "uniques": 26
     },
     {
-      "count": 71,
+      "count": 54,
       "referrer": "hamradio.my",
       "self_referral": false,
-      "uniques": 36
+      "uniques": 29
     },
     {
-      "count": 44,
+      "count": 33,
+      "referrer": "github.com",
+      "self_referral": true,
+      "uniques": 24
+    },
+    {
+      "count": 30,
       "referrer": "tonaru.net",
       "self_referral": false,
-      "uniques": 12
-    },
-    {
-      "count": 42,
-      "referrer": "blog.livedoor.jp",
-      "self_referral": false,
-      "uniques": 18
-    },
-    {
-      "count": 34,
-      "referrer": "reddit.com",
-      "self_referral": false,
-      "uniques": 23
+      "uniques": 6
     },
     {
       "count": 27,
-      "referrer": "mail3.spectrum.net",
+      "referrer": "blog.livedoor.jp",
       "self_referral": false,
-      "uniques": 1
+      "uniques": 10
     },
     {
-      "count": 26,
+      "count": 27,
       "referrer": "qso.freedv.org",
       "self_referral": false,
-      "uniques": 18
+      "uniques": 20
     },
     {
-      "count": 25,
-      "referrer": "github.com",
-      "self_referral": true,
+      "count": 27,
+      "referrer": "reddit.com",
+      "self_referral": false,
       "uniques": 22
+    },
+    {
+      "count": 23,
+      "referrer": "Google",
+      "self_referral": false,
+      "uniques": 14
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-11-29T15:41:33Z",
-  "observed_at": "2026-11-29T15:41:33Z",
+  "last_attempt_at": "2026-12-08T18:43:35Z",
+  "observed_at": "2026-12-08T18:43:35Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
