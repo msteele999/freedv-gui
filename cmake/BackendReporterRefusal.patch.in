@@ -1,0 +1,510 @@
+--- a/src/reporting/FreeDVReporter.cpp
++++ b/src/reporting/FreeDVReporter.cpp
+@@ -67,6 +67,7 @@
+     assert(sioClient_ != nullptr);
+@REFUSAL_PATCH_WS_0@
+     isFullyConnected_.store(false, std::memory_order_relaxed);
++    reportingRefused_.store(false, std::memory_order_relaxed);
+ }
+@REFUSAL_PATCH_WS_0@
+ FreeDVReporter::~FreeDVReporter()
+@@ -94,6 +95,7 @@
+         onAboutToShowSelfFn_ = nullptr;
+@REFUSAL_PATCH_WS_2@
+         onRecvEndFn_ = nullptr;
++        onReportingRefusedFn_ = nullptr;
+     }
+@REFUSAL_PATCH_WS_2@
+     delete sioClient_;
+@@ -307,14 +309,19 @@
+     onRecvEndFn_ = std::move(fn);
+ }
+@REFUSAL_PATCH_WS_0@
++void FreeDVReporter::setReportingRefusedFn(ReportingRefusedFn fn)
++{
++    std::unique_lock<std::mutex> lk(objMutex_);
++    onReportingRefusedFn_ = std::move(fn);
++}
++
+ bool FreeDVReporter::isValidForReporting()
+ {
+-    return callsign_ != "" && gridSquare_ != "";
+-}
+-
+-void FreeDVReporter::connect_()
+-{@REFUSAL_PATCH_WS_3@
+-    // Connect and send initial info.
++    return callsign_ != "" && gridSquare_ != "" && !reportingRefused_.load(std::memory_order_acquire);
++}
++
++yyjson_mut_doc* FreeDVReporter::createAuthDoc_()
++{
+     yyjson_mut_doc* authDoc = yyjson_mut_doc_new(nullptr);
+     yyjson_mut_val* authData = yyjson_mut_obj(authDoc);
+     yyjson_mut_doc_set_root(authDoc, authData);
+@@ -331,10 +338,52 @@
+         yyjson_mut_obj_add_str(authDoc, authData, "grid_square", gridSquare_.c_str());
+         yyjson_mut_obj_add_str(authDoc, authData, "version", software_.c_str());
+         yyjson_mut_obj_add_bool(authDoc, authData, "rx_only", rxOnly_);
+-        yyjson_mut_obj_add_str(authDoc, authData, "os", osString.c_str());
++        // add_str keeps the pointer: the doc is rendered later, once this
++        // frame (and osString) is gone, so this one has to be copied.
++        yyjson_mut_obj_add_strncpy(authDoc, authData, "os", osString.c_str(), osString.size());
+     }
+@REFUSAL_PATCH_WS_0@
+     yyjson_mut_obj_add_int(authDoc, authData, "protocol_version", FREEDV_REPORTER_PROTOCOL_VERSION);
++    return authDoc;
++}
++
++void FreeDVReporter::onConnectError_(std::string const& message)
++{
++    // Only a refused *reporting* connection is ours to handle: the server
++    // checks nothing for viewers, so anything else is left to the retry.
++    if (!isValidForReporting())
++    {
++        return;
++    }
++
++    log_warn("FreeDV Reporter refused to let %s report (%s); viewing only from now on",
++             callsign_.c_str(), message.empty() ? "no reason given" : message.c_str());
++    reportingRefused_.store(true, std::memory_order_release);
++
++    // Runs on the client's thread before it closes the connection, so the
++    // retry that follows already connects as a viewer.
++    sioClient_->setAuthDictionary(createAuthDoc_()); // frees the doc
++
++    std::unique_lock<std::mutex> lk(objMutex_);
++    if (onReportingRefusedFn_)
++    {
++        onReportingRefusedFn_(message);
++    }
++}
++
++void FreeDVReporter::connect_()
++{
++    // An explicit connect() is the app asking again -- new callsign, or the
++    // server simply having a bad day -- so the next connection asks to report
++    // once more; the automatic retries in between stay viewer-only.
++    reportingRefused_.store(false, std::memory_order_relaxed);
++
++    // Connect and send initial info.
++    yyjson_mut_doc* authDoc = createAuthDoc_();
++
++    sioClient_->setOnConnectErrorFn([this](std::string const& message) {
++        onConnectError_(message);
++    });
+@REFUSAL_PATCH_WS_2@
+     sioClient_->setOnRecvEndFn([&]() {
+         std::unique_lock<std::mutex> lk(objMutex_);
+@@ -446,10 +495,17 @@
+         onConnectionSuccessfulFn_();
+     }
+@REFUSAL_PATCH_WS_0@
++    // A station the server refused is connected as a viewer: report nothing of
++    // ours, whatever we replayed before the refusal.
++    if (reportingRefused_.load(std::memory_order_acquire))
++    {
++        return;
++    }
++
+     // Send initial data now that we're fully connected to the server.
+     // This was originally done right on socket.io connect, but on some
+     // machines this caused the built-in FreeDV Reporter client to be
+-    // unhappy.@REFUSAL_PATCH_WS_1@
++    // unhappy.
+     if (hidden_)
+     {
+         hideFromViewImpl_();
+--- a/src/reporting/FreeDVReporter.h
++++ b/src/reporting/FreeDVReporter.h
+@@ -95,6 +95,9 @@
+     // Finished receiving multiple messages
+     using RecvEndFn = std::function<void()>;
+@REFUSAL_PATCH_WS_0@
++    // The server refused reporting; the reason may be empty. Reconnect as a viewer.
++    using ReportingRefusedFn = std::function<void(std::string)>;
++
+     FreeDVReporter(std::string hostname, std::string callsign, std::string gridSquare, std::string software, bool rxOnly, bool writeOnly = false, bool useSecureConnection = false);
+     virtual ~FreeDVReporter();
+@REFUSAL_PATCH_WS_0@
+@@ -134,6 +137,7 @@
+     void setAboutToShowSelfFn(AboutToShowSelfFn fn);
+@REFUSAL_PATCH_WS_0@
+     void setRecvEndFn(RecvEndFn fn);
++    void setReportingRefusedFn(ReportingRefusedFn fn);
+@REFUSAL_PATCH_WS_2@
+     void hideFromView();
+     void showOurselves();
+@@ -151,6 +155,9 @@
+     // the atomic itself only needs relaxed. (Kept atomic rather than a plain bool
+     // to keep tooling like TSan happy about the lock-free-looking accessors.)
+     std::atomic<bool> isFullyConnected_;
++
++    // Automatic retries remain viewer-only after a refusal; connect() resets this.
++    std::atomic<bool> reportingRefused_;
+@REFUSAL_PATCH_WS_2@
+     SocketIoClient* sioClient_;
+     std::string hostname_;
+@@ -184,8 +191,12 @@
+     AboutToShowSelfFn onAboutToShowSelfFn_;
+@REFUSAL_PATCH_WS_2@
+     RecvEndFn onRecvEndFn_;
++    ReportingRefusedFn onReportingRefusedFn_;
+@REFUSAL_PATCH_WS_4@
+     void connect_();
++
++    yyjson_mut_doc* createAuthDoc_();
++    void onConnectError_(std::string const& message);
+@REFUSAL_PATCH_WS_0@
+     // A sideband as the server sends it ("USB", "LSB" or ""; see
+     // IReporter::SidebandName()).
+--- a/src/reporting/test/FreeDVReporterTrafficTest.cpp
++++ b/src/reporting/test/FreeDVReporterTrafficTest.cpp
+@@ -813,7 +813,7 @@
+@REFUSAL_PATCH_WS_0@
+ bool testServerInitiatedDisconnects()
+ {
+-    std::cout << "Test 6 (namespace error, invalid data and dropped socket disconnect): ";
++    std::cout << "Test 6 (namespace error, namespace disconnect, invalid data and dropped socket disconnect): ";
+@REFUSAL_PATCH_WS_0@
+     bool result = true;
+@REFUSAL_PATCH_WS_0@
+@@ -831,6 +831,26 @@
+         result &= CHECK(log.waitFor("reporter_disconnect"));
+     }
+@REFUSAL_PATCH_WS_0@
++    // socket.io DISCONNECT ("41") with no reason, once connected: the
++    // namespace is gone, so we close and connect again, still to report.
++    {
++        FakeReporterServer server;
++        CallbackLog log;
++        FreeDVReporter reporter(server.hostname(), "N1DQ", "CN98", "FreeDV Test", false);
++        registerCallbacks(reporter, log);
++        reporter.setReportingRefusedFn([&](std::string message) { log.add("reporting_refused " + message); });
++        reporter.connect();
++        JsonDoc auth;
++        result &= CHECK(server.completeHandshake(auth));
++        result &= CHECK(server.sendText("41"));
++        result &= CHECK(log.waitFor("reporter_disconnect"));
++        result &= CHECK(server.waitForClientClose());
++        result &= CHECK(server.completeHandshake(auth, RECONNECT_ACCEPT_TIMEOUT_MS));
++        result &= CHECK((getStr(auth.root(), "role") == "report"));
++        result &= CHECK((log.count("reporting_refused") == 0));
++        result &= CHECK(reporter.isValidForReporting());
++    }
++
+     // engine.io packet that isn't a digit.
+     {
+         FakeReporterServer server;
+@@ -1110,6 +1130,109 @@
+ }
+@REFUSAL_PATCH_WS_0@
+@REFUSAL_PATCH_WS_0@
++bool testRefusedCallsignFallsBackToViewing()
++{
++    std::cout << "Test 14 (a refused callsign: the reason reaches the app, then we view only): ";
++
++    // How a python-socketio server refuses a connection by default: socket.io
++    // CONNECT_ERROR ("44{...}") with the reason. (FreeDV Reporter's server is
++    // made with always_connect=True and refuses as in test 15 instead.)
++    const std::string reason = "callsign, version and grid_square are required";
++
++    FakeReporterServer server;
++    CallbackLog log;
++    FreeDVReporter reporter(server.hostname(), "109HA2376", "JN18", "FreeDV Test", false);
++    registerCallbacks(reporter, log);
++    reporter.setReportingRefusedFn([&](std::string message) { log.add("reporting_refused " + message); });
++
++    bool result = CHECK(server.valid());
++    result &= CHECK(reporter.isValidForReporting());
++    reporter.connect();
++
++    JsonDoc auth;
++    result &= CHECK(server.acceptWebSocket(ACCEPT_TIMEOUT_MS));
++    result &= CHECK(server.openAndReadAuth(auth));
++    result &= CHECK((getStr(auth.root(), "role") == "report"));
++    result &= CHECK(server.sendText("44{\"message\":\"" + reason + "\"}"));
++
++    result &= CHECK(log.waitFor("reporting_refused " + reason));
++    result &= CHECK(!reporter.isValidForReporting());
++    result &= CHECK(server.waitForClientClose());
++
++    // The retry asks only to view: no callsign, nothing that could be refused.
++    result &= CHECK(server.completeHandshake(auth, RECONNECT_ACCEPT_TIMEOUT_MS));
++    result &= CHECK((getStr(auth.root(), "role") == "view"));
++    result &= CHECK((getStr(auth.root(), "callsign") == "<missing>"));
++
++    // The other stations are shown...
++    result &= CHECK(server.sendEvent("new_connection",
++        R"({"sid":"s1","last_update":"u","callsign":"K6AQ","grid_square":"DM12","version":"2.0",)"
++        R"("rx_only":true,"connect_time":"t0"})"));
++    result &= CHECK(log.waitFor("user_connect s1 K6AQ DM12 2.0 rx_only t0"));
++
++    // Acknowledge the viewer connection, so what follows is gated by the
++    // reporting decision and not merely by not being connected yet.
++    result &= CHECK(server.sendEvent("connection_successful", "{}"));
++    result &= CHECK(log.waitFor("connection_successful"));
++
++    // ...and nothing of ours is reported.
++    server.skipped.clear();
++    reporter.freqChange(27555000);
++    reporter.transmit("RADEV1", true);
++    reporter.addReceiveRecord("K6AQ", "RADEV1", 27555000, 3);
++    result &= CHECK(!server.expectEvent("freq_change", auth, 500));
++    result &= CHECK(server.skipped.empty());
++    result &= CHECK((log.count("reporting_refused") == 1));
++
++    // ...and the app asking for a fresh connection is the way back to reporting.
++    reporter.connect();
++    result &= CHECK(reporter.isValidForReporting());
++
++    return report(result);
++}
++
++bool testRefusedAfterConnectAcknowledged()
++{
++    std::cout << "Test 15 (a callsign refused as FreeDV Reporter's server does it: acknowledged, then disconnected): ";
++
++    // FreeDV Reporter's server is a python-socketio AsyncServer made with
++    // always_connect=True. Refusing a connection (here a callsign it doesn't
++    // accept), it has already acknowledged it, so it disconnects it instead,
++    // with this reason. (The server raises Python's own ConnectionRefusedError
++    // rather than socketio's, so its own reason doesn't make it this far.)
++    const std::string reason = "Connection refused by server";
++
++    FakeReporterServer server;
++    CallbackLog log;
++    FreeDVReporter reporter(server.hostname(), "109HA2376", "JN18", "FreeDV Test", false);
++    registerCallbacks(reporter, log);
++    reporter.setReportingRefusedFn([&](std::string message) { log.add("reporting_refused " + message); });
++
++    bool result = CHECK(server.valid());
++    reporter.connect();
++
++    JsonDoc auth;
++    result &= CHECK(server.completeHandshake(auth));
++    result &= CHECK((getStr(auth.root(), "role") == "report"));
++    result &= CHECK(server.sendText("41{\"message\":\"" + reason + "\"}"));
++
++    result &= CHECK(log.waitFor("reporting_refused " + reason));
++    result &= CHECK(!reporter.isValidForReporting());
++    result &= CHECK(server.waitForClientClose());
++
++    // The retry asks only to view, and the other stations are shown.
++    result &= CHECK(server.completeHandshake(auth, RECONNECT_ACCEPT_TIMEOUT_MS));
++    result &= CHECK((getStr(auth.root(), "role") == "view"));
++    result &= CHECK((getStr(auth.root(), "callsign") == "<missing>"));
++    result &= CHECK(server.sendEvent("new_connection",
++        R"({"sid":"s1","last_update":"u","callsign":"K6AQ","grid_square":"DM12","version":"2.0",)"
++        R"("rx_only":true,"connect_time":"t0"})"));
++    result &= CHECK(log.waitFor("user_connect s1 K6AQ DM12 2.0 rx_only t0"));
++    result &= CHECK((log.count("reporting_refused") == 1));
++
++    return report(result);
++}
++
+ } // namespace
+@REFUSAL_PATCH_WS_0@
+ int main(int, char**)
+@@ -1146,6 +1269,8 @@
+     result &= testDropWithoutReporterDisconnectCallback();
+     result &= testNonTextWebsocketFrameIgnored();
+     result &= testRawClientNoConnectFnAndNamelessEvent();
++    result &= testRefusedCallsignFallsBackToViewing();
++    result &= testRefusedAfterConnectAcknowledged();
+@REFUSAL_PATCH_WS_0@
+     return result ? 0 : -1;
+ }
+--- a/src/util/SocketIoClient.cpp
++++ b/src/util/SocketIoClient.cpp
+@@ -50,6 +50,7 @@
+     enqueue_([this]() {
+         onConnectFn_ = nullptr;
+         onDisconnectFn_ = nullptr;
++        onConnectErrorFn_ = nullptr;
+         eventFnMap_.clear();
+     });
+@REFUSAL_PATCH_WS_2@
+@@ -140,6 +141,41 @@
+     enqueue_([this, fn = std::move(fn)]() {
+         onDisconnectFn_ = fn;
+     });
++}
++
++void SocketIoClient::setOnConnectErrorFn(OnConnectErrorFn fn)
++{
++    enqueue_([this, fn = std::move(fn)]() {
++        onConnectErrorFn_ = fn;
++    });
++}
++
++std::string SocketIoClient::connectErrorMessage_(const char* ptr, int length)
++{
++    // The payload is optionally a namespace ("/name,"), then the reason: an
++    // object with a "message" field (protocol 5) or a bare string (protocol 4).
++    std::string payload(ptr, length);
++    if (!payload.empty() && payload[0] == '/')
++    {
++        auto comma = payload.find(',');
++        payload = comma == std::string::npos ? std::string() : payload.substr(comma + 1);
++    }
++
++    std::string message;
++    yyjson_doc* doc = yyjson_read(payload.c_str(), payload.size(), 0);
++    if (doc != nullptr)
++    {
++        yyjson_val* root = yyjson_doc_get_root(doc);
++        yyjson_val* msg = yyjson_is_obj(root) ? yyjson_obj_get(root, "message") : root;
++        if (yyjson_is_str(msg))
++        {
++            // get_len, not just get_str: a \u0000 in the reason ends the
++            // former, not the string.
++            message.assign(yyjson_get_str(msg), yyjson_get_len(msg));
++        }
++        yyjson_doc_free(doc);
++    }
++    return message;
+ }
+@REFUSAL_PATCH_WS_0@
+ void SocketIoClient::onConnect_()
+@@ -374,9 +410,41 @@
+             }
+             break;
+         }
++        case '1':
++        {
++            // The server disconnected us from the namespace. A python-socketio
++            // server made with always_connect=True, as FreeDV Reporter's is,
++            // refuses a connection this way instead of with CONNECT_ERROR: it
++            // acknowledges the connection ("40"), then disconnects it with the
++            // reason ("41{...}"). So a reason means a refusal. With or without
++            // one, nothing more arrives on this connection, so close it and
++            // retry.
++            std::string message = connectErrorMessage_(ptr + 1, length - 1);
++            if (length > 1)
++            {
++                log_warn("socket.io connection refused: %s", message.empty() ? "(no reason given)" : message.c_str());
++                if (onConnectErrorFn_)
++                {
++                    onConnectErrorFn_(message);
++                }
++            }
++            else
++            {
++                log_warn("socket.io disconnected by the server -- reconnecting");
++            }
++            disconnect();
++            break;
++        }
+         case '4':
+         {
+-            // error connecting to namespace, close connection and retry
++            // error connecting to namespace: the server refused us. Say why,
++            // then close the connection and retry.
++            std::string message = connectErrorMessage_(ptr + 1, length - 1);
++            log_warn("socket.io connection refused: %s", message.empty() ? "(no reason given)" : message.c_str());
++            if (onConnectErrorFn_)
++            {
++                onConnectErrorFn_(message);
++            }
+             disconnect();
+             break;
+         }
+--- a/src/util/SocketIoClient.h
++++ b/src/util/SocketIoClient.h
+@@ -35,6 +35,12 @@
+ public:
+     using SioMessageReceivedFn = std::function<void(yyjson_val*)>;
+     using OnConnectionStateChangeFn = std::function<void()>;
++
++    // The server refused the connection: socket.io CONNECT_ERROR, or a
++    // DISCONNECT with a reason right after the connection's acknowledged (how
++    // a python-socketio server made with always_connect=True refuses). The
++    // argument is the reason, or empty if it didn't give one.
++    using OnConnectErrorFn = std::function<void(std::string const&)>;
+@REFUSAL_PATCH_WS_2@
+     SocketIoClient();
+     virtual ~SocketIoClient();
+@@ -46,6 +52,11 @@
+@REFUSAL_PATCH_WS_2@
+     void setOnConnectFn(OnConnectionStateChangeFn fn);
+     void setOnDisconnectFn(OnConnectionStateChangeFn fn);
++
++    // Called on the client's thread before the connection is closed (and, if
++    // reconnecting is enabled, retried). Changing the auth dictionary from
++    // here takes effect for that retry.
++    void setOnConnectErrorFn(OnConnectErrorFn fn);
+@REFUSAL_PATCH_WS_2@
+     void fireEvent(std::string const& eventName, yyjson_val* params);
+@REFUSAL_PATCH_WS_2@
+@@ -67,11 +78,15 @@
+     std::map<std::string, SioMessageReceivedFn> eventFnMap_;
+     OnConnectionStateChangeFn onConnectFn_;
+     OnConnectionStateChangeFn onDisconnectFn_;
++    OnConnectErrorFn onConnectErrorFn_;
+     ThreadedTimer pingTimer_;
+@REFUSAL_PATCH_WS_2@
+     void handleWebsocketRequest_(WebSocketClient* s, websocketpp::connection_hdl const& hdl, message_ptr const& msg);
+     void handleSocketIoMessage_(char* ptr, int length);
+     void handleEngineIoMessage_(char* ptr, int length);
++
++    // The reason in a CONNECT_ERROR packet's payload (after the "4").
++    static std::string connectErrorMessage_(const char* ptr, int length);
+ };
+@REFUSAL_PATCH_WS_0@
+ #endif // SOCKET_IO_CLIENT_H
+--- a/src/util/test/SocketIoClientTest.cpp
++++ b/src/util/test/SocketIoClientTest.cpp
+@@ -35,6 +35,11 @@
+     static void feedSocket(SocketIoClient& client, const char* data, int length)
+     {
+         client.handleSocketIoMessage_(const_cast<char*>(data), length);
++    }
++
++    static std::string connectErrorMessage(const std::string& payload)
++    {
++        return SocketIoClient::connectErrorMessage_(payload.data(), (int)payload.size());
+     }
+@REFUSAL_PATCH_WS_0@
+     static bool pingTimerRunning(SocketIoClient& client)
+@@ -505,6 +510,32 @@
+     return result;
+ }
+@REFUSAL_PATCH_WS_0@
++bool test11ConnectErrorReason()
++{
++    std::cout << "Test 11 (the reason in a CONNECT_ERROR packet): ";
++
++    // The payload after "4": protocol 5 sends an object with "message"
++    // (python-socketio adds "data" when it has any), protocol 4 a bare
++    // string, either optionally after a namespace.
++    const std::string reason = "callsign, version and grid_square are required";
++    bool result = (Driver::connectErrorMessage("{\"message\":\"" + reason + "\"}") == reason);
++    result &= (Driver::connectErrorMessage("{\"message\":\"" + reason + "\",\"data\":null}") == reason);
++    result &= (Driver::connectErrorMessage("\"" + reason + "\"") == reason);
++    result &= (Driver::connectErrorMessage("/admin,{\"message\":\"" + reason + "\"}") == reason);
++
++    // An escaped NUL inside the reason is part of it, not the end of it.
++    result &= (Driver::connectErrorMessage("{\"message\":\"a\\u0000b\"}") == std::string("a\0b", 3));
++
++    // No reason, or none we can read.
++    result &= (Driver::connectErrorMessage("").empty());
++    result &= (Driver::connectErrorMessage("{}").empty());
++    result &= (Driver::connectErrorMessage("{\"message\":42}").empty());
++    result &= (Driver::connectErrorMessage("{\"message\":\"trunc").empty());
++    result &= (Driver::connectErrorMessage("/admin").empty());
++    std::cout << (result ? "PASS" : "FAIL") << "\n";
++    return result;
++}
++
+ int main()
+ {
+     bool result = true;
+@@ -519,6 +550,7 @@
+     result &= test8AuthDictionaryPublication();
+     result &= test9UnknownEventNamesDoNotGrowTheMap();
+     result &= test10ConnectionExistsAtTheFirstFrame();
++    result &= test11ConnectErrorReason();
+@REFUSAL_PATCH_WS_0@
+     return result ? 0 : -1;
+ }

@@ -1394,9 +1394,18 @@ void MainFrame::OnTOTWarningTimer(wxTimerEvent&)
 
         if (!m_totWarningDialog_)
         {
+            // The TOT can expire (or TX end) while a click on this dialog is
+            // still in the queue: Destroy() only defers the delete, so the
+            // click still reaches a live dialog whose member pointer has
+            // already been cleared.
             m_totWarningDialog_ = new TotWarningDialog(
                 this, remaining,
                 [this]() {
+                    if (!m_totWarningDialog_)
+                    {
+                        log_info("Time-Out Timer warning already closed; not resetting the timer");
+                        return;
+                    }
                     m_totWarningDialog_->Destroy();
                     m_totWarningDialog_ = nullptr;
                     
@@ -2224,14 +2233,8 @@ wxString MainFrame::reportFrequencyString_(uint64_t hz)
 
 wxString MainFrame::reportFrequencyListString_(wxString const& text)
 {
-    bool asKhz = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz;
-    uint64_t hz = ReportingConfiguration::DisplayedFrequencyToHz(text, asKhz);
-    hz = (hz + 50) / 100 * 100;
-    if (hz == 0)
-    {
-        return wxEmptyString;
-    }
-    return asKhz ? wxNumberFormatter::ToString(hz / 1000.0, 1) : wxNumberFormatter::ToString(hz / 1000.0 / 1000.0, 4);
+    return ReportingConfiguration::ListedFrequency(
+        text, wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz);
 }
 
 // Adds a frequency (as reportFrequencyListString_() gives it) to the
