@@ -45,6 +45,7 @@ DefinePipelineUnitTest(MixStepTest)
 DefinePipelineUnitTest(PlaybackStepTest)
 DefinePipelineUnitTest(RecordStepTest)
 DefinePipelineUnitTest(RadeV2TextTest)
+DefinePipelineUnitTest(ResetAfterGapStepTest)
 
 DefinePipelineUnitTest(EqualizerStepTest)
 target_sources(EqualizerStepTest PRIVATE ../eq_design.cpp ../sox_biquad.c)

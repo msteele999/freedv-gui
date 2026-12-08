@@ -6,16 +6,18 @@
   This script pushes a known test file through FreeDV's TX pipeline while recording the resulting audio from
   the real Windows sound card path, then plays that recording back into FreeDV's RX pipeline. The RADE features
   captured on the TX and RX sides are compared using the loss.py tool from the radae repository, which prints
-  PASS or FAIL depending on whether the feature loss introduced by the round trip through real audio hardware
-  is below the given threshold. This is the PowerShell equivalent of test/test_rade_loss.sh.
+  the feature loss introduced by the round trip through real audio hardware, and the test passes if that is
+  within the bounds below. This is the PowerShell equivalent of test/test_rade_loss.sh.
 
-  When -LossThreshold is not supplied, the threshold is derived from a software-only baseline as described in
-  the RADE integration verification procedure
-  (https://github.com/drowe67/radae/blob/dr-tx-bpf/doc/verification/verification_procedure.md): all.wav is run
-  through rade_tx_wav + rade_rx_wav and loss.py, and the hardware round trip must stay within +10% of that
-  baseline loss. rade_tx_wav / rade_rx_wav are not built for Windows in the rade_c fork, so Windows CI computes
-  the baseline on a Linux runner and passes the value in via -LossThreshold; -RadeCToolsDir lets a local run
-  point at a rade_c build that does have the tools.
+  The bounds are derived from a software-only baseline as described in the RADE integration verification
+  procedure (https://github.com/drowe67/radae/blob/dr-tx-bpf/doc/verification/verification_procedure.md): all.wav
+  is run through rade_tx_wav + rade_rx_wav and loss.py, and the hardware round trip must come within 10% of that
+  baseline loss either way (much better than RADE on its own is as suspect as much worse; TxRxThreadTest uses the
+  same bar). rade_tx_wav / rade_rx_wav are not built for Windows in the rade_c fork, so Windows CI computes
+  the baseline on a Linux runner and passes it in via -BaselineLoss; -RadeCToolsDir lets a local run point at a
+  rade_c build that does have the tools. With neither, the test fails: there's no fixed fallback to drift out of
+  step with the model. The baseline and bounds used are printed ("RADE loss baseline:" / "RADE loss bounds:"),
+  and RadeVerificationReport.ps1 -Level1Log reports those.
 
   .INPUTS
   None. You can't pipe objects to this script.
@@ -55,40 +57,51 @@ param (
     # FreeDV's RX input, as it is the playback half of the same virtual cable that RadioToComputerDevice records from.
     $ComputerToRadioDevice,
 
+    [ValidateScript({ $_ -gt 0 -and -not [double]::IsNaN($_) -and -not [double]::IsInfinity($_) })]
     [double]
-    # The maximum acceptable RADE feature loss fraction before the test is considered failed.
-    # When left at 0 (the default) it is computed from a software-only baseline (see .DESCRIPTION):
-    # baseline loss from rade_tx_wav/rade_rx_wav on all.wav, times 1.10.
-    $LossThreshold = 0,
+    # The software-only baseline loss; acceptance is within +/- 10%.
+    # When left at 0 (the default) it is computed with rade_tx_wav/rade_rx_wav on all.wav (see .DESCRIPTION).
+    $BaselineLoss = 0,
 
     [string]
     # Directory containing rade_tx_wav.exe / rade_rx_wav.exe (from a rade_c build), used to compute
-    # the baseline when -LossThreshold is not supplied. Auto-detected when possible.
+    # the baseline when -BaselineLoss is not supplied. Auto-detected when possible.
     $RadeCToolsDir = "",
 
     [string]
     # Path or filename of the Python interpreter used to run loss.py.
     $PythonBinary = "python.exe")
 
-# Fallback threshold used only when -LossThreshold is not supplied and the software-only
-# baseline cannot be computed (e.g. rade_tx_wav / rade_rx_wav unavailable).
-$FallbackLossThreshold = 0.0891
-$LossTolerance = 1.10
+$ErrorActionPreference = "Stop"
+$PSNativeCommandUseErrorActionPreference = $false
+$script:lossProcesses = New-Object 'System.Collections.Generic.List[System.Diagnostics.Process]'
+
+# The round trip's loss may differ from the baseline by up to this fraction either way.
+$LossTolerance = 0.10
 
 <#
     .Description
     Runs all.wav through the rade_c software-only path (rade_tx_wav -> rade_rx_wav -> loss.py) and returns
-    the baseline feature loss multiplied by $LossTolerance, i.e. the maximum loss the hardware round trip is
-    allowed to introduce. Returns $null if the tools, test corpus or loss figure can't be found, in which
-    case the caller should fall back to $FallbackLossThreshold. Mirrors compute_loss_threshold() in
-    test/test_rade_loss.sh.
+    its feature loss (the baseline). Returns $null if the tools, test corpus or loss figure can't be found, in
+    which case the test fails. Mirrors compute_baseline_loss() in test/test_rade_loss.sh.
 #>
-function Get-RadeLossThreshold {
+function Read-LossProcess {
+    param ([System.Diagnostics.Process]$Process)
+    $stdout = $Process.StandardOutput.ReadToEndAsync()
+    $stderr = $Process.StandardError.ReadToEndAsync()
+    if (-not $Process.WaitForExit(240000)) {
+        try { $Process.Kill() } catch {}
+        $Process.WaitForExit()
+        throw "Loss-test child process timed out"
+    }
+    return @{ Output = $stdout.Result; Error = $stderr.Result }
+}
+
+function Get-RadeBaselineLoss {
     param (
         $current_loc,
         $RadeCToolsDir,
-        $PythonBinary,
-        $Tolerance
+        $PythonBinary
     )
 
     # Locate rade_tx_wav.exe / rade_rx_wav.exe from a rade_c build.
@@ -107,11 +120,11 @@ function Get-RadeLossThreshold {
         }
     }
     if (-not $toolsDir) {
-        Write-Host "Could not find rade_tx_wav.exe / rade_rx_wav.exe; pass -RadeCToolsDir or -LossThreshold."
+        Write-Host "Could not find rade_tx_wav.exe / rade_rx_wav.exe; pass -RadeCToolsDir or -BaselineLoss."
         return $null
     }
 
-    $allWav = Join-Path $current_loc "rade_src\wav\all.wav"
+    $allWav = Join-Path $current_loc "rade_loss_src\wav\all.wav"
     if (-not (Test-Path $allWav)) {
         Write-Host "Could not find $allWav for baseline computation."
         return $null
@@ -142,25 +155,29 @@ function Get-RadeLossThreshold {
         $env:PATH = $oldPath
     }
 
-    $baselineOutput = & $PythonBinary (Join-Path $current_loc "rade_src\loss.py") $baseTxF $baseRxF --clip_start 100 --clip_end 300 2>&1
+    $baselineOutput = & $PythonBinary (Join-Path $current_loc "rade_loss_src\loss.py") $baseTxF $baseRxF --clip_start 100 --clip_end 300 2>&1
+    $lossExitCode = $LASTEXITCODE
     Write-Host "software-only baseline: $baselineOutput"
+    if ($lossExitCode -ne 0 -or -not (Test-Path $baseTxF) -or -not (Test-Path $baseRxF) -or
+            (Get-Item $baseTxF).Length -eq 0 -or (Get-Item $baseRxF).Length -eq 0) { return $null }
 
-    $m = [regex]::Match(($baselineOutput -join "`n"), 'loss:\s*([0-9]+\.?[0-9]*)')
+    $m = [regex]::Match(($baselineOutput -join "`n"), 'loss:\s*(\S+)')
     if (-not $m.Success) { return $null }
 
-    $baselineLoss = [double]$m.Groups[1].Value
-    if ($baselineLoss -le 0) { return $null }
+    $baselineLoss = 0.0
+    if (-not [double]::TryParse($m.Groups[1].Value, [Globalization.NumberStyles]::Float,
+            [cultureinfo]::InvariantCulture, [ref]$baselineLoss) -or $baselineLoss -le 0 -or
+            [double]::IsNaN($baselineLoss) -or [double]::IsInfinity($baselineLoss)) { return $null }
 
-    return [math]::Round($baselineLoss * $Tolerance, 4)
+    return $baselineLoss
 }
 
 <#
     .Description
     Starts FreeDV in RX mode listening on the real sound card, plays the given wav file back into it, then
     compares the resulting RX RADE features against the reference txfeatures.f32 using loss.py. Returns
-    $true/$false depending on whether the loss is within the given threshold. Factored out of Test-RadeLoss
-    so it can be retried against a phase-shifted copy of the recording (see the RADEV2 sync-timing workaround
-    below).
+    $true/$false depending on whether the loss is within the given bounds (loss.py's own --loss_test only
+    has an upper one).
 #>
 function Invoke-RadeLossAttempt {
     param (
@@ -169,10 +186,12 @@ function Invoke-RadeLossAttempt {
         $ComputerToRadioDevice,
         $PlaybackFile,
         $PythonBinary,
-        $LossThreshold
+        $LossMin,
+        $LossMax
     )
 
     $process = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($process)
     $process.StartInfo = $psi
     [void]$process.Start()
     $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::AboveNormal
@@ -191,16 +210,18 @@ function Invoke-RadeLossAttempt {
     $playPsi.Arguments = @("--buffer 128000 -t wav `"$PlaybackFile`" -t waveaudio $quoted_play_device")
 
     $playProcess = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($playProcess)
     $playProcess.StartInfo = $playPsi
     [void]$playProcess.Start()
 
     # Read output from RX run
-    $err_output = $process.StandardError.ReadToEnd();
-    $output = $process.StandardOutput.ReadToEnd();
-    $process.WaitForExit()
+    $captured = Read-LossProcess $process
+    $err_output = $captured.Error
+    $output = $captured.Output
 
     Write-Host "$err_output"
     Write-Host "$output"
+    Set-Content -LiteralPath (Join-Path $current_loc "freedv_rx.log") -Encoding utf8 -Value "$err_output`n$output"
 
     $rxExitCode = $process.ExitCode
 
@@ -217,6 +238,15 @@ function Invoke-RadeLossAttempt {
         return $false
     }
 
+    foreach ($feature in @("txfeatures.f32", "rxfeatures.f32")) {
+        $path = Join-Path $current_loc $feature
+        if (-not (Test-Path $path) -or (Get-Item $path).Length -eq 0) {
+            Write-Host "Missing or empty feature file: $feature"
+            Write-Host "FAIL"
+            return $false
+        }
+    }
+
     # Compare TX/RX RADE features using loss.py from the radae repo
     $lossPsi = New-Object System.Diagnostics.ProcessStartInfo
     $lossPsi.CreateNoWindow = $true
@@ -225,21 +255,47 @@ function Invoke-RadeLossAttempt {
     $lossPsi.RedirectStandardOutput = $true
     $lossPsi.FileName = $PythonBinary
     $lossPsi.WorkingDirectory = $current_loc
-    $lossPsi.Arguments = @("`"$current_loc\rade_src\loss.py`" `"$current_loc\txfeatures.f32`" `"$current_loc\rxfeatures.f32`" --loss_test $LossThreshold --clip_start 100 --clip_end 300")
+    $lossPsi.Arguments = @("`"$current_loc\rade_loss_src\loss.py`" `"$current_loc\txfeatures.f32`" `"$current_loc\rxfeatures.f32`" --clip_start 100 --clip_end 300")
 
     $lossProcess = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($lossProcess)
     $lossProcess.StartInfo = $lossPsi
     [void]$lossProcess.Start()
 
-    $loss_output = $lossProcess.StandardOutput.ReadToEnd();
-    $loss_err = $lossProcess.StandardError.ReadToEnd();
-    $lossProcess.WaitForExit()
+    $captured = Read-LossProcess $lossProcess
+    $loss_output = $captured.Output
+    $loss_err = $captured.Error
 
     Write-Host "$loss_output"
     Write-Host "$loss_err"
 
-    $lossPasses = ($loss_output -split "`r?`n") | Where { $_.Contains("PASS") }
-    return (($lossProcess.ExitCode -eq 0) -and ($lossPasses.Count -ge 1))
+    if ($lossProcess.ExitCode -ne 0) {
+        Write-Host "FAIL"
+        return $false
+    }
+    $m = [regex]::Matches($loss_output, 'loss:\s*(\S+)')
+    if ($m.Count -eq 0) {
+        Write-Host "No loss figure from loss.py"
+        Write-Host "FAIL"
+        return $false
+    }
+    $loss = 0.0
+    if (-not [double]::TryParse($m[$m.Count - 1].Groups[1].Value, [Globalization.NumberStyles]::Float,
+            [cultureinfo]::InvariantCulture, [ref]$loss) -or $loss -lt 0 -or
+            [double]::IsNaN($loss) -or [double]::IsInfinity($loss)) {
+        Write-Host "FAIL"
+        return $false
+    }
+    $lossText = $loss.ToString([cultureinfo]::InvariantCulture)
+    $boundsText = "{0} to {1}" -f $LossMin.ToString("0.0000", [cultureinfo]::InvariantCulture), $LossMax.ToString("0.0000", [cultureinfo]::InvariantCulture)
+    if (($loss -ge $LossMin) -and ($loss -le $LossMax)) {
+        Write-Host "Loss $lossText is within $boundsText"
+        Write-Host "PASS"
+        return $true
+    }
+    Write-Host "Loss $lossText is outside $boundsText"
+    Write-Host "FAIL"
+    return $false
 }
 
 <#
@@ -254,35 +310,62 @@ function Test-RadeLoss {
         $ComputerToSpeakerDevice,
         $MicrophoneToComputerDevice,
         $ComputerToRadioDevice,
-        $LossThreshold,
+        $BaselineLoss,
         $RadeCToolsDir,
         $PythonBinary
     )
 
     $current_loc = Get-Location
 
-    # Clone radae repo (contains the test audio and the loss.py comparison tool) if not already present.
-    if (-not (Test-Path "$current_loc\rade_src")) {
-        & git.exe clone -b main https://github.com/drowe67/radae.git "$current_loc\rade_src"
+    # Keep the metric/corpus aligned with the reusable baseline, without resetting an existing checkout.
+    $radaeCommit = if ($env:RADE_RADAE_COMMIT) { $env:RADE_RADAE_COMMIT } else { "b9abf772ea1ba5c7763904d3492520ac45770420" }
+    if ($radaeCommit -notmatch '^[0-9a-f]{40}$') { throw "Invalid radae baseline revision" }
+    $corpus = Join-Path $current_loc "rade_loss_src"
+    if (-not (Test-Path $corpus)) {
+        & git.exe init -q $corpus
+        if ($LASTEXITCODE -ne 0) { throw "Could not create loss corpus checkout" }
+        & git.exe -C $corpus fetch --depth 1 https://github.com/drowe67/radae.git $radaeCommit
+        if ($LASTEXITCODE -ne 0) { throw "Could not fetch loss corpus" }
+        & git.exe -C $corpus checkout -q --detach FETCH_HEAD
+        if ($LASTEXITCODE -ne 0) { throw "Could not populate loss corpus" }
+    }
+    & git.exe -C $corpus cat-file -e "${radaeCommit}^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        & git.exe -C $corpus fetch --depth 1 https://github.com/drowe67/radae.git $radaeCommit
+        if ($LASTEXITCODE -ne 0) { throw "Could not fetch baseline corpus revision" }
+    }
+    & git.exe -C $corpus diff --quiet $radaeCommit -- loss.py wav/all.wav radae
+    if ($LASTEXITCODE -ne 0) { throw "rade_loss_src metric/corpus differs from the baseline revision" }
+    $env:PYTHONPATH = "$corpus;$env:PYTHONPATH"
+
+    # Nothing from an earlier run in this folder may stand in for this one's: with an old rxfeatures.f32
+    # left behind, an RX run that wrote nothing would still be measured (against the old file).
+    foreach ($stale in @("tx_in.wav", "test.wav", "test_stripped.wav", "txfeatures.f32", "rxfeatures.f32")) {
+        Remove-Item -Path (Join-Path $current_loc $stale) -Force -ErrorAction SilentlyContinue
     }
 
     # Resample test file to 48 kHz. Needed for CI environment to reduce CPU usage.
-    & sox.exe "$current_loc\rade_src\wav\all.wav" -r 48000 "$current_loc\tx_in.wav"
+    & sox.exe "$current_loc\rade_loss_src\wav\all.wav" -r 48000 "$current_loc\tx_in.wav"
+    if ($LASTEXITCODE -ne 0) { throw "Could not resample test input" }
 
-    # Resolve the loss threshold: use -LossThreshold when supplied, otherwise derive it from the
-    # software-only baseline (see .DESCRIPTION), falling back to a fixed value if that can't be done.
-    if ($LossThreshold -le 0) {
-        $computed = Get-RadeLossThreshold -current_loc $current_loc -RadeCToolsDir $RadeCToolsDir -PythonBinary $PythonBinary -Tolerance $LossTolerance
-        if ($null -ne $computed) {
-            $LossThreshold = $computed
-            Write-Host "RADE loss threshold: $LossThreshold (software-only baseline x $LossTolerance)"
-        } else {
-            $LossThreshold = $FallbackLossThreshold
-            Write-Host "WARNING: could not compute RADE loss baseline; using fallback threshold $LossThreshold"
-        }
+    # Resolve the baseline: -BaselineLoss when supplied, otherwise compute it (see .DESCRIPTION).
+    # Without one, the test fails. The bounds are baseline x (1 -/+ $LossTolerance).
+    if ($BaselineLoss -gt 0) {
+        $baselineSource = "supplied via -BaselineLoss"
     } else {
-        Write-Host "RADE loss threshold: $LossThreshold (supplied via -LossThreshold)"
+        $BaselineLoss = Get-RadeBaselineLoss -current_loc $current_loc -RadeCToolsDir $RadeCToolsDir -PythonBinary $PythonBinary
+        $baselineSource = "rade_tx_wav/rade_rx_wav"
+        if ($null -eq $BaselineLoss) {
+            Write-Host "Could not compute the RADE loss baseline; pass -BaselineLoss or -RadeCToolsDir"
+            Write-Host "FAIL"
+            return $false
+        }
     }
+    $LossMin = $BaselineLoss * (1 - $LossTolerance)
+    $LossMax = $BaselineLoss * (1 + $LossTolerance)
+    # (Invariant culture, so the report can parse these whatever the runner's locale.)
+    Write-Host ("RADE loss baseline: {0} ({1})" -f $BaselineLoss.ToString([cultureinfo]::InvariantCulture), $baselineSource)
+    Write-Host ("RADE loss bounds: {0} to {1} (baseline +/- {2})" -f $LossMin.ToString("0.0000", [cultureinfo]::InvariantCulture), $LossMax.ToString("0.0000", [cultureinfo]::InvariantCulture), $LossTolerance.ToString([cultureinfo]::InvariantCulture))
 
     # Generate new conf
     $conf_tmpl = Get-Content "$current_loc\freedv-ctest-loss.conf.tmpl"
@@ -306,6 +389,7 @@ function Test-RadeLoss {
     $recordPsi.Arguments = @("--buffer 128000 -t waveaudio $quoted_record_device -c 1 -t wav -r 48000 -b 16 -e signed-integer `"$current_loc\test.wav`"")
 
     $recordProcess = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($recordProcess)
     $recordProcess.StartInfo = $recordPsi
     [void]$recordProcess.Start()
 
@@ -320,17 +404,19 @@ function Test-RadeLoss {
     $psi.Arguments = @("/f $quoted_tmp_filename /ut tx /utmode RADEV2 /txfile `"$current_loc\tx_in.wav`" /txfeaturefile `"$current_loc\txfeatures.f32`"")
 
     $process = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($process)
     $process.StartInfo = $psi
     [void]$process.Start()
     $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::AboveNormal
 
     # Read output from TX run
-    $err_output = $process.StandardError.ReadToEnd();
-    $output = $process.StandardOutput.ReadToEnd();
-    $process.WaitForExit()
+    $captured = Read-LossProcess $process
+    $err_output = $captured.Error
+    $output = $captured.Output
 
     Write-Host "$err_output"
     Write-Host "$output"
+    Set-Content -LiteralPath (Join-Path $current_loc "freedv_tx.log") -Encoding utf8 -Value "$err_output`n$output"
 
     $txExitCode = $process.ExitCode
 
@@ -342,6 +428,8 @@ function Test-RadeLoss {
     }
     $recordProcess.WaitForExit()
 
+    if (-not (Test-Path "$current_loc\test.wav") -or
+            (Get-Item "$current_loc\test.wav").Length -eq 0) { throw "Missing TX recording" }
     if ($txExitCode -ne 0) {
         return $false
     }
@@ -352,21 +440,25 @@ function Test-RadeLoss {
     # Note: commands adapted from https://digitalcardboard.com/blog/2009/08/25/the-sox-of-silence/
     $recordPsi.Arguments = @("test.wav test_stripped.wav silence 1 0.1 1% reverse")
     $stripProcess = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($stripProcess)
     $stripProcess.StartInfo = $recordPsi
     [void]$stripProcess.Start()
     $stripProcess.WaitForExit()
+    if ($stripProcess.ExitCode -ne 0) { throw "Could not trim TX recording" }
 
     $recordPsi.Arguments = @("test_stripped.wav test.wav silence 1 0.1 1% reverse")
     $stripProcess = New-Object System.Diagnostics.Process
+    $script:lossProcesses.Add($stripProcess)
     $stripProcess.StartInfo = $recordPsi
     [void]$stripProcess.Start()
     $stripProcess.WaitForExit()
+    if ($stripProcess.ExitCode -ne 0) { throw "Could not trim TX recording" }
 
     # Restart FreeDV in RX mode, reading live from the sound card so that any dropouts introduced by the
     # real audio path get captured in the RX feature file (mirrors test/test_rade_loss.sh).
     $psi.Arguments = @("/f $quoted_tmp_filename /ut rx /utmode RADEV2 /txtime 70 /rxfeaturefile `"$current_loc\rxfeatures.f32`"")
 
-    $passed = Invoke-RadeLossAttempt -current_loc $current_loc -psi $psi -ComputerToRadioDevice $ComputerToRadioDevice -PlaybackFile "$current_loc\test.wav" -PythonBinary $PythonBinary -LossThreshold $LossThreshold
+    $passed = Invoke-RadeLossAttempt -current_loc $current_loc -psi $psi -ComputerToRadioDevice $ComputerToRadioDevice -PlaybackFile "$current_loc\test.wav" -PythonBinary $PythonBinary -LossMin $LossMin -LossMax $LossMax
 
     return $passed
 }
@@ -374,14 +466,28 @@ function Test-RadeLoss {
 $passes = 0
 $fails = 0
 
-$result = Test-RadeLoss `
-    -RadioToComputerDevice $RadioToComputerDevice `
-    -ComputerToSpeakerDevice $ComputerToSpeakerDevice `
-    -MicrophoneToComputerDevice $MicrophoneToComputerDevice `
-    -ComputerToRadioDevice $ComputerToRadioDevice `
-    -LossThreshold $LossThreshold `
-    -RadeCToolsDir $RadeCToolsDir `
-    -PythonBinary $PythonBinary
+try {
+    $result = Test-RadeLoss `
+        -RadioToComputerDevice $RadioToComputerDevice `
+        -ComputerToSpeakerDevice $ComputerToSpeakerDevice `
+        -MicrophoneToComputerDevice $MicrophoneToComputerDevice `
+        -ComputerToRadioDevice $ComputerToRadioDevice `
+        -BaselineLoss $BaselineLoss `
+        -RadeCToolsDir $RadeCToolsDir `
+        -PythonBinary $PythonBinary
+} catch {
+    Write-Host $_
+    Write-Host "FAIL"
+    $result = $false
+} finally {
+    foreach ($child in $script:lossProcesses) {
+        try {
+            if (-not $child.HasExited) { $child.Kill() }
+            $child.WaitForExit()
+        } catch {}
+        $child.Dispose()
+    }
+}
 if ($result -eq $true)
 {
     $passes++

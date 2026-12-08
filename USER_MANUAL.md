@@ -528,7 +528,7 @@ Mode | Min SNR | Fading | Latency | Speech Bandwidth | Speech Quality
 --- | :---: | :---: | :---: | :---: | :---:
 SSB | 0 | 8/10 | low | 2600 | 5/10
 RADEV1 | -2 | 8/10 | medium | 8000 | 7/10
-RADEV2 | -2 | 8/10 | medium | 8000 | 7/10
+RADEV2 | -5 | 8/10 | low | 8000 | 7/10
 Skype | - |- | medium | 8000 | 8/10
 
 The Min SNR is roughly the SNR where you cannot converse without
@@ -537,18 +537,32 @@ repeating yourself.  The numbers above are on channels without fading
 is a few dB higher. The Fading column shows how robust the mode is to
 HF Fading channels, higher is more robust.
 
+The RADEV2 figures above are upstream-documented mode characteristics; the
+RADEV1 figures are retained from the existing W2MWS guide. They are distinct
+from the application CPU-utilization benchmarks described in the README.
+
 ## FreeDV RADEV1 and RADEV2
 
 The W2MWS experimental client retains both modes. Select RADEV1 or RADEV2
-while the modem is stopped; the selection is saved for the next session.
+while the modem is stopped; the selection persists across application sessions.
+Mode changes are locked while the modem is starting, running or stopping.
 The modes use separate FreeDV Reporter servers and are not compatible over
 the air. RADEV1 carries up to eight callsign characters at end of over;
-RADEV2 streams compound callsigns alongside the voice.
+RADEV2 streams longer compound callsigns of up to 32 characters alongside the
+voice. Both stations must select the same mode; there is no automatic on-air
+mode detection.
 
 In RADEV2, the spectrum and waterfall can show tuning arrows when a signal
 is outside the receiver's acquisition range. These indicators do not apply
 to RADEV1. Plot tuning controls and persisted workspace layouts remain
-available in both modes.
+available in both modes and in both Independent and Notebook workspaces.
+Double-click either plot to adjust tuning; middle-click to re-center it.
+
+Decoded Speech speech-to-text transcription has been permanently discontinued
+in W2MWS. Normal digital voice decoding and native RADE text/callsign handling
+are unaffected. The [README discontinuation notice](README.md#discontinuation-of-decoded-speech-speech-to-text)
+describes the controlled Windows RADEV1 CPU benchmark, legacy releases and
+end of transcription support.
 
 RADE is a new mode with state-of-the-art performance, it is a contraction of Radio AutoencoDEr so-named because the modulation encoding uses a Machine-Learning method where the modulation and demodulation are achieved by training on a large number of speech samples over a modelled radio channel with typical propagation disturbances in phase and amplitude as found in HF radio. The speech is synthesised using the FARGAN neural vocoder (Frame-wise Auto-Regressive GAN) where GAN is a Generative Adversarial Network).
 
@@ -717,6 +731,7 @@ an experimental feature is causing problems, please file a bug report!)
 # Tips
 
 1. The space bar can be used to toggle PTT.
+1. Double-click a spectrum or waterfall display to adjust tuning in either RADE mode. The vertical red line on the frequency scale shows the selected tuning frequency, and FreeDV tracks signal drift once it syncs. Middle-click re-centers tuning. These controls remain available in Independent and Notebook workspaces.
 
 # Common Problems
 
@@ -940,6 +955,8 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
     * Settings: apply half duplex and the VOX tone immediately while running, allow changing the PTT key and TX/RX delay, and note which settings take effect the next time FreeDV starts. (PR #1631)
     * Settings: apply every setting while running, restarting the audio or reconnecting to the radio and reporting services as needed, once back on receive. (PR #1632, #1649)
     * FreeDV Reporter: report which sideband (USB or LSB) the radio is on, and show other stations' after their frequencies. (PR #1644)
+    * Spectrum and Waterfall: show ">>>" or "<<<" beside the tuning line when a received RADEV2 signal is too far off the frequency FreeDV is tuned to. (PR #1664; in W2MWS these indicators apply only to RADEV2.)
+    * Reporting: take callsigns of up to 32 characters, including prefixes and suffixes, which RADEV2 carries. (Longer callsigns take longer to appear to other stations.) (PR #1664)
 2. Bugfixes:
     * Fix silence being mixed into the first half second of each transmission, and holes in the signal at its start. (PR #1562)
     * Hamlib/OmniRig: fix the radio sometimes being put back on FreeDV's frequency after being tuned elsewhere just after Start. (PR #1632)
@@ -965,8 +982,9 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
     * Add tests of audio device and engine thread safety, re-recording a voice keyer message, and Settings' Test PTT. (PR #1625)
     * Add new FreeDV application icon. (PR #1641)
     * Add tests covering more of FreeDV Reporter, Settings, the Setup Wizard, the main window and the configuration code, and remove unused plot and main window code. (PR #1646)
+    * Upstream removed RADEV1 in favour of RADEV2. (PR #1664) W2MWS retains both RADEV1 and RADEV2, selectable while stopped.
 
-*Note: Legacy FreeDV modes (700D/700E/1600) have been removed due to low use. FreeDV 2.4.x is still available if one wishes to operate these modes.*
+*Upstream history: Legacy FreeDV modes (700D/700E/1600) were removed due to low use; upstream also removed RADEV1 in favour of RADEV2. The W2MWS experimental client retains RADEV1 alongside RADEV2. FreeDV 2.4.x remains available for the older 700D/700E/1600 modes.*
 
 ## V2.4.2 TBD 2026
 

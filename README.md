@@ -80,7 +80,11 @@ The `wav` directory contains test files of modulated audio that you can use to t
 
 ## Experimental Development Branch
 
-The `experimental/radev2` branch supports both RADEV1 and RADEV2, with mode selection while the modem is stopped and separate mode-specific Reporter servers. Independent and Notebook workspaces, themes, Reporter, Callsign Watchlist, and native RADE text and callsign functionality remain available.
+The `experimental/radev2` branch supports both RADEV1 and RADEV2. Select the mode while the modem is stopped; the selection persists across sessions. The modes use separate Reporter servers and are not interoperable over the air, so both stations must select the same mode. RADEV1 retains its limit of eight transmitted callsign characters at end of over; RADEV2 supports longer compound callsigns of up to 32 characters.
+
+Mistuning arrows apply specifically to RADEV2. Spectrum and waterfall tuning controls remain available in both modes and in both Independent and Notebook workspaces. Themes, Reporter, Callsign Watchlist, and native RADE text and callsign functionality remain available.
+
+Upstream PR #1664 replaced RADEV1 with RADEV2; this W2MWS experimental implementation retains both modes. See the [user manual](USER_MANUAL.md#freedv-radev1-and-radev2) for operating guidance and [integration notes](docs/RADEV2-integration.md) for implementation details.
 
 The `w2mws` branch provides stable releases with RADEV1 operation.
 
@@ -107,6 +111,10 @@ The original FreeDV GUI build instructions have been retained in:
 Those instructions cover Linux, Windows cross-compilation, macOS, audio driver selection, installation, and profile-guided optimization.
 
 Upstream localization also requires gettext to compile translation catalogs. Install `gettext` with the build dependencies on Linux and macOS (using apt, dnf, MacPorts, or Homebrew), and include it in Windows cross-compilation environments. macOS application bundles package translations in their Resources directory.
+
+## Radio integrations
+
+FreeDV integrations with particular radios (e.g. Flex and KA9Q) are maintained and released in the separate [FreeDV integrations repository](https://github.com/tmiw/freedv-integrations).
 
 ## Testing
 

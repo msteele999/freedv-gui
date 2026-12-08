@@ -700,6 +700,13 @@ On Linux systems try installing:
     endif()
 endif()
 
+# Timing statistics for the TX and RX threads, logged after Stop (see
+# TxRxThread.cpp). They cost time on every block, so they're off by default.
+option(ENABLE_PROCESSING_STATS "Log TX/RX processing time statistics after Stop." OFF)
+if(ENABLE_PROCESSING_STATS)
+    add_compile_definitions(ENABLE_PROCESSING_STATS)
+endif(ENABLE_PROCESSING_STATS)
+
 # Enable CTest tests for freedv-gui
 option(UNITTEST "Build unittest binaries." OFF)
 if(UNITTEST)
@@ -940,6 +947,14 @@ freedv_set_test_pass_criteria(rade_reporting_awgn "Reporting callsign ZZ0ZZZ @ S
 add_test(NAME rade_reporting_mpp COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh mpp)
 freedv_set_test_pass_criteria(rade_reporting_mpp "Reporting callsign ZZ0ZZZ @ SNR")
 
+# These four drive FreeDV end to end through virtual audio, and the Linux and
+# macOS test steps run them without a ctest --timeout, so a stuck FreeDV, sox
+# or parecord runs to the job's limit instead of failing the test. 900s is
+# ~6x what they take (rade_loss 160s, the reporting ones 135-150s). Killed
+# with SIGTERM, which the scripts clean up after; see TIMEOUT_SIGNAL_NAME.
+set_tests_properties(rade_loss rade_reporting_clean rade_reporting_awgn rade_reporting_mpp
+                     PROPERTIES TIMEOUT 900)
+
 # The icon files for each platform: that they hold FreeDV's icon, in the sizes
 # each looks for, and have been remade since contrib/icon last changed (see
 # contrib/icon/update-icons.sh). The same everywhere, so not run on Windows.
@@ -947,6 +962,16 @@ if(NOT WIN32)
 add_test(NAME icon_files
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/test_icon_files.py ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(icon_files PROPERTIES PASS_REGULAR_EXPRESSION "Icon files OK")
+endif(NOT WIN32)
+
+# The RADE verification report (test/rade_verification_report.py, which
+# test/rade_verification_report.sh and test/RadeVerificationReport.ps1 run):
+# what it makes of both loss tests' logs, and the report it writes. Needs no
+# audio devices. Windows CI runs the script itself, through the .ps1.
+if(NOT WIN32)
+add_test(NAME rade_verification_report
+         COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_verification_report.py)
+set_tests_properties(rade_verification_report PROPERTIES PASS_REGULAR_EXPRESSION "rade_verification_report tests OK")
 endif(NOT WIN32)
 
 # The icon that macOS shows for FreeDV.app (in the Finder, the Dock and so on)
@@ -1102,8 +1127,8 @@ if(LINUX)
 endif(LINUX)
 
 # By default, CTest kills a test that runs past its timeout with SIGKILL, which
-# nothing can clean up after: FreeDV, its helpers (sox, parecord,
-# hamlibserver.py on its fixed UDP port...) and the virtual audio cables would
+# nothing can clean up after: FreeDV, its helpers (sox, parecord, rigctld...)
+# and the virtual audio cables would
 # be left for the next test. The test scripts clean up on SIGTERM instead
 # (test/virtual_audio_common.sh, test/gui/freedvtest), so send that, and allow
 # them time to do it before SIGKILL. (CMake 3.27 and later; earlier versions

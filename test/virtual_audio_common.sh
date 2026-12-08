@@ -5,9 +5,8 @@
 # and whatever cables create_virtual_audio_cables loaded, are stopped and
 # unloaded however the script ends: normally, on an error or on SIGINT/SIGTERM
 # (e.g. ctest's timeout: see TIMEOUT_SIGNAL_NAME in CMakeLists.txt). Left
-# behind, they'd hold the cables for the rest of the session, a stray recorder
-# would write into the next test's recording, and hamlibserver.py would keep
-# its fixed UDP port from the next test that wants it.
+# behind, they'd hold the cables for the rest of the session, and a stray
+# recorder would write into the next test's recording.
 
 createVirtualAudioCable () {
     CABLE_NAME=$1
@@ -54,19 +53,20 @@ kill_process_tree () {
     for child in $(pgrep -P "$1" 2>/dev/null); do
         kill_process_tree "$child"
     done
-    kill "$1" 2>/dev/null
+    kill "$1" 2>/dev/null || true
 }
 
 stop_test_processes_and_cables () {
     local pid index
-    for pid in $FDV_PID $RECORD_PID $PLAY_PID $RADIO_PID; do
+    for pid in ${FDV_PID:-} ${RECORD_PID:-} ${PLAY_PID:-} ${RADIO_PID:-}; do
         kill_process_tree "$pid"
+        wait "$pid" 2>/dev/null || true
     done
     if [ "$OPERATING_SYSTEM" == "Linux" ]; then
         for index in $DRIVER_INDEX_LOOPBACK $DRIVER_INDEX_FREEDV_RADIO_TO_COMPUTER \
                      $DRIVER_INDEX_FREEDV_COMPUTER_TO_SPEAKER $DRIVER_INDEX_FREEDV_MICROPHONE_TO_COMPUTER \
                      $DRIVER_INDEX_FREEDV_COMPUTER_TO_RADIO; do
-            pactl unload-module $index 2>/dev/null
+            pactl unload-module $index 2>/dev/null || true
         done
     fi
 }

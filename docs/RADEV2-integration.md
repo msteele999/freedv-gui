@@ -1,21 +1,33 @@
 # Experimental RADEV1/RADEV2 integration
 
-This source tree retains `FreeDV 3.0.0-dev-W2MWS-radev2.1`. The implementation
-has not been compiled or tested as part of this change.
+The original integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`. These
+notes now describe the W2MWS dual-mode implementation after integration of
+upstream `ms-rade-v2`; the release identity is defined in
+`cmake/BuildIdentity.cmake`. This documentation reconciliation does not
+establish build or runtime validation of the staged merge.
+
+Upstream PR #1664 replaced RADEV1 with RADEV2. W2MWS deliberately retains
+both modes. They are not interoperable over the air: both stations must
+choose the same mode, with no automatic on-air mode detection.
 
 ## References and dependency boundary
 
-- W2MWS Phase 1 baseline: `832af6e7`.
-- The common backend remains pinned at `9922bba3aed07c4b3d13ef7a4b003f917f253ded`.
+- Historical W2MWS Phase 1 baseline: `832af6e7`, originally using backend
+  `9922bba3aed07c4b3d13ef7a4b003f917f253ded`.
+- The current common backend is pinned at
+  `f7a55fce6e4143f9bd11c63eaf361089c3a79cb2` in
+  `cmake/BuildFreeDVBackend.cmake`, with the Reporter refusal backport and
+  sideband APIs retained.
 - RADEV2 GUI reference: `drowe67/freedv-gui`, `ms-rade-v2`, inspected at
   `4a3d37ba95ebf3f18c375b4966ff78e269e3f0fb`.
 - RADEV2 pipeline/text reference: `freedv/freedv-backend`, `radev2-dev`,
   `a1f2b4331c375cd73575616e78fa6993ffc16115`.
-- The backend's previously floating `rade_c` dependency is frozen at
-  `c8a3dc156045cae2cd251e1a4be0c304c9ddf2f9`, the inspected dual-mode revision
-  already present in the local Phase 1 build tree. `cmake/PinRADE.cmake`
-  changes only the fetched backend's RADE dependency declaration. It does not
-  replace backend pipeline, Reporter, audio, or utility sources.
+- The current `rade_c` pin is
+  `77980d6eb02f16e3f59a60243b4d7578b364b67e`, including the RADE 2.4 mistuning
+  API, as declared in `cmake/PinRADE.cmake`. The original Phase 1 pin was
+  `c8a3dc156045cae2cd251e1a4be0c304c9ddf2f9`. The pinning script changes only
+  the fetched backend's RADE dependency declaration; it does not replace
+  backend pipeline, Reporter, audio, or utility sources.
 
 The new files in `src/pipeline/radev2` are adapted from the pipeline/text
 reference above, retaining its license. Class, text API, and internal text
@@ -28,13 +40,15 @@ matrix exposed by the pinned backend. No RADEV2 backend-wide merge is needed.
 `/Modem/SelectedRadeMode` remains 1 (RADEV1) or 2 (RADEV2). Missing/invalid
 values still default to RADEV1. The Control panel remains shared between
 Notebook and Independent workspaces. Changes save without starting the modem,
-and remain locked while starting, running, and stopping.
+and persist across application sessions. Mode changes remain locked while
+starting, running, and stopping. The modes use separate configurable FreeDV
+Reporter servers; the active session selects the appropriate endpoint.
 
 `FreeDVInterface::start()` accepts a typed mode and reports success. It opens
 one RADE instance, using `RADE_MODE_V2` only for RADEV2. The pinned RADE API
 uses built-in V1/V2 weights and ignores the model filename. It initializes
 only the chosen mode's encoder, decoder, and (for V2) synchronization model;
-the common LPCNet feature extractor and FARGAN speech synthesizer are also
+selected-mode feature extraction and FARGAN speech synthesis are also
 initialized for that session. Both modes' read-only weight tables are present
 in the library; there are no external RADEV2 model files to install.
 
@@ -72,6 +86,24 @@ always keeps the backend's allocated EOO buffer, including when reporting is
 disabled. The existing W2MWS short-PTT/VOX drain logic, resampling, audio
 routing and Reporter endpoints are unchanged.
 
+## Operator guidance and transcription discontinuation
+
+Mistuning indicators apply only to RADEV2. Spectrum and waterfall tuning
+controls remain available in both modes and both Independent and Notebook
+workspaces: double-click to adjust tuning and middle-click to re-center it.
+The [user manual](../USER_MANUAL.md#freedv-modes) retains the existing RADEV1
+figures and upstream RADEV2 figures (-5 dB minimum SNR and low latency). These
+mode characteristics are separate from application CPU-utilization benchmarks.
+
+Decoded Speech transcription is permanently discontinued. Controlled Windows
+RADEV1 voice-decoding benchmarks showed approximately 96% lower application
+CPU utilization after its removal, including overhead previously incurred
+with the transcription window closed. Legacy stable .21 and experimental .11
+remain available on GitHub, but transcription will receive no further
+development, maintenance or support. Normal digital voice decoding and native
+RADE text/callsign functionality are unaffected. See the
+[README notice](../README.md#discontinuation-of-decoded-speech-speech-to-text).
+
 ## Local validation to perform
 
 Reconfigure CMake before compiling: new pipeline sources and a changed
@@ -81,7 +113,7 @@ builds must also use the pinned codec revision; do not reuse an older
 `librade.dll` beside the new executable. The LLVM-MinGW toolchain and Opus pin
 are unchanged, and the added sources use the existing pipeline library.
 
-No build, tests, or CMake reconfiguration were run for this implementation.
+No build, tests, or CMake reconfiguration were run for this merge reconciliation.
 After compiling locally:
 
 1. Run `ConfigMigrationTest`, `FreeDVInterfaceTest`, `RadeV2TextTest`, and the
@@ -106,9 +138,10 @@ After compiling locally:
    workspaces. Check snapping, saved geometry/appearance, auxiliary windows,
    and unchanged experimental title/About version identity.
 
-Compatibility and performance remain subject to these local checks. There
-is no throwaway inference warm-up instance; check cold-start TX/RX latency
-and audio underruns under load as well as steady-state operation. There
-is no automatic on-air mode detection: both stations must choose the same
-mode. The experimental text format tracks the pinned reference, not an
-assumption that future `radev2-dev` revisions will remain compatible.
+Compatibility and performance remain subject to these local checks. Startup
+uses a separate throwaway warmup instance for the selected mode, with RAII
+cleanup, to page in weights without altering the live modem state. Check
+cold-start TX/RX latency and audio underruns under load as well as steady-state
+operation. There is no automatic on-air mode detection: both stations must
+choose the same mode. The experimental text format tracks the pinned reference,
+not an assumption that future `radev2-dev` revisions will remain compatible.

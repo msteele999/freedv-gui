@@ -2769,6 +2769,28 @@ def test_receive_reports():
                 check_equal((told.get("type"), told.get("callsign"), told.get("mode"), told.get("frequency_hz")),
                             ("fdv_callsign", CALLSIGN, "RADEV2", 14236000), "What other programs were told")
 
+                # Losing sync ends the over. A first decode in a new over is
+                # sent to all reporting services again, even at the same frequency.
+                app.wait_until(lambda: app.state()["sync"] == 0, timeout=20,
+                               description="the first over to end")
+                listener.setblocking(False)
+                try:
+                    while True:
+                        listener.recv(65536)
+                except BlockingIOError:
+                    pass
+                listener.settimeout(20)
+                app.click("main.btnPTT")
+                wait_for_transmit(app)
+                app.wait_until(lambda: app.state()["sync"] == 1, timeout=20,
+                               description="FreeDV to sync on the second over")
+                time.sleep(8)
+                app.click("main.btnPTT")
+                wait_for_transmit(app, False)
+                repeated = json.loads(listener.recv(65536).decode("utf-8"))
+                check_equal((repeated.get("callsign"), repeated.get("mode"), repeated.get("frequency_hz")),
+                            (CALLSIGN, "RADEV2", 14236000), "Same callsign reported in a new over")
+
                 # ...and it's logged.
                 stop_modem(app)
                 quit_and_check_log(app)

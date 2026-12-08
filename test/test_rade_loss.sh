@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -eo pipefail
+
 # Determine sox driver to use for recording/playback
 OPERATING_SYSTEM=`uname`
 if [ "$OPERATING_SYSTEM" == "Darwin" ]; then
@@ -25,7 +27,7 @@ FREEDV_COMPUTER_TO_RADIO_DEVICE="${FREEDV_COMPUTER_TO_RADIO_DEVICE:-FreeDV_Compu
 create_virtual_audio_cables
 
 # Determine correct record device to retrieve TX data
-FREEDV_CONF_FILE=freedv-ctest-loss.conf 
+FREEDV_CONF_FILE=freedv-ctest-loss.conf
 
 PLAY_DEVICE="$FREEDV_RADIO_TO_COMPUTER_DEVICE"
 if [ "$OPERATING_SYSTEM" == "Linux" ]; then
@@ -36,82 +38,80 @@ fi
 
 # Generate config file
 if [ "$FREEDV_RADIO_TO_COMPUTER_DEVICE" == "FreeDV_Radio_To_Computer" ] && [ "$OPERATING_SYSTEM" == "Linux" ]; then
-    sed "s/@FREEDV_RADIO_TO_COMPUTER_DEVICE@/$FREEDV_RADIO_TO_COMPUTER_DEVICE.monitor/g" $SCRIPTPATH/$FREEDV_CONF_FILE.tmpl > $(pwd)/$FREEDV_CONF_FILE
+    sed "s/@FREEDV_RADIO_TO_COMPUTER_DEVICE@/$FREEDV_RADIO_TO_COMPUTER_DEVICE.monitor/g" "$SCRIPTPATH/$FREEDV_CONF_FILE.tmpl" > "$(pwd)/$FREEDV_CONF_FILE"
 else
-    sed "s/@FREEDV_RADIO_TO_COMPUTER_DEVICE@/$FREEDV_RADIO_TO_COMPUTER_DEVICE/g" $SCRIPTPATH/$FREEDV_CONF_FILE.tmpl > $(pwd)/$FREEDV_CONF_FILE
+    sed "s/@FREEDV_RADIO_TO_COMPUTER_DEVICE@/$FREEDV_RADIO_TO_COMPUTER_DEVICE/g" "$SCRIPTPATH/$FREEDV_CONF_FILE.tmpl" > "$(pwd)/$FREEDV_CONF_FILE"
 fi
 
-sed "s/@FREEDV_COMPUTER_TO_RADIO_DEVICE@/$FREEDV_COMPUTER_TO_RADIO_DEVICE/g" $(pwd)/$FREEDV_CONF_FILE > $(pwd)/$FREEDV_CONF_FILE.tmp
-mv $(pwd)/$FREEDV_CONF_FILE.tmp $(pwd)/$FREEDV_CONF_FILE
-sed "s/@FREEDV_COMPUTER_TO_SPEAKER_DEVICE@/$FREEDV_COMPUTER_TO_SPEAKER_DEVICE/g" $(pwd)/$FREEDV_CONF_FILE > $(pwd)/$FREEDV_CONF_FILE.tmp
-mv $(pwd)/$FREEDV_CONF_FILE.tmp $(pwd)/$FREEDV_CONF_FILE
+sed "s/@FREEDV_COMPUTER_TO_RADIO_DEVICE@/$FREEDV_COMPUTER_TO_RADIO_DEVICE/g" "$(pwd)/$FREEDV_CONF_FILE" > "$(pwd)/$FREEDV_CONF_FILE.tmp"
+mv "$(pwd)/$FREEDV_CONF_FILE.tmp" "$(pwd)/$FREEDV_CONF_FILE"
+sed "s/@FREEDV_COMPUTER_TO_SPEAKER_DEVICE@/$FREEDV_COMPUTER_TO_SPEAKER_DEVICE/g" "$(pwd)/$FREEDV_CONF_FILE" > "$(pwd)/$FREEDV_CONF_FILE.tmp"
+mv "$(pwd)/$FREEDV_CONF_FILE.tmp" "$(pwd)/$FREEDV_CONF_FILE"
 
 if [ "$FREEDV_MICROPHONE_TO_COMPUTER_DEVICE" == "FreeDV_Microphone_To_Computer" ] && [ "$OPERATING_SYSTEM" == "Linux" ]; then
-    sed "s/@FREEDV_MICROPHONE_TO_COMPUTER_DEVICE@/$FREEDV_MICROPHONE_TO_COMPUTER_DEVICE.monitor/g" $(pwd)/$FREEDV_CONF_FILE > $(pwd)/$FREEDV_CONF_FILE.tmp
+    sed "s/@FREEDV_MICROPHONE_TO_COMPUTER_DEVICE@/$FREEDV_MICROPHONE_TO_COMPUTER_DEVICE.monitor/g" "$(pwd)/$FREEDV_CONF_FILE" > "$(pwd)/$FREEDV_CONF_FILE.tmp"
 else
-    sed "s/@FREEDV_MICROPHONE_TO_COMPUTER_DEVICE@/$FREEDV_MICROPHONE_TO_COMPUTER_DEVICE/g" $(pwd)/$FREEDV_CONF_FILE > $(pwd)/$FREEDV_CONF_FILE.tmp
+    sed "s/@FREEDV_MICROPHONE_TO_COMPUTER_DEVICE@/$FREEDV_MICROPHONE_TO_COMPUTER_DEVICE/g" "$(pwd)/$FREEDV_CONF_FILE" > "$(pwd)/$FREEDV_CONF_FILE.tmp"
 fi
-mv $(pwd)/$FREEDV_CONF_FILE.tmp $(pwd)/$FREEDV_CONF_FILE
+mv "$(pwd)/$FREEDV_CONF_FILE.tmp" "$(pwd)/$FREEDV_CONF_FILE"
 
-# Resample test file to 48 kHz. Needed for CI environment to reduce CPU usage.
-if [ ! -d "$(pwd)/rade_src" ]; then
-    git clone -b main https://github.com/drowe67/radae.git rade_src
+fail() { echo "$*" >&2; echo "FAIL"; exit 1; }
+
+# Parse the entire numeric token, rejecting NaN, infinity and numeric prefixes.
+loss_value() {
+    "$PYTHON_BINARY" - "$1" <<'PYNUM'
+import math, re, sys
+with open(sys.argv[1], encoding="utf-8", errors="replace") as stream:
+    values = re.findall(r"\bloss:\s*(\S+)", stream.read())
+if not values:
+    raise SystemExit("No loss figure from loss.py")
+try:
+    value = float(values[-1])
+except ValueError:
+    raise SystemExit("Invalid loss figure from loss.py")
+if not math.isfinite(value) or value < 0:
+    raise SystemExit("Non-finite or negative loss figure")
+print(value)
+PYNUM
+}
+
+# Use the same corpus and Python metric implementation as the reusable baseline.
+RADAE_COMMIT="${RADE_RADAE_COMMIT:-b9abf772ea1ba5c7763904d3492520ac45770420}"
+[[ "$RADAE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid radae revision"
+if [ ! -d rade_loss_src ]; then
+    git init -q rade_loss_src
+    git -C rade_loss_src fetch --depth 1 https://github.com/drowe67/radae.git "$RADAE_COMMIT"
+    git -C rade_loss_src checkout -q --detach FETCH_HEAD
 fi
-sox $(pwd)/rade_src/wav/all.wav -r 48000 $(pwd)/tx_in.wav
-
-# Start recording
-if [ "$OPERATING_SYSTEM" == "Linux" ]; then
-    # Small buffer, so audio still in flight isn't lost when parecord is stopped
-    # (see test_rade_reporting.sh).
-    parecord --latency-msec=20 --channels=1 --file-format=wav --device "$REC_DEVICE" --rate 48000 --format s16le test.wav &
-else
-    sox --buffer 128000 -t $SOX_DRIVER "$REC_DEVICE" -c 1 -t wav -r 48000 -b 16 -e signed-integer test.wav >/dev/null 2>&1 &
+if ! git -C rade_loss_src cat-file -e "$RADAE_COMMIT^{commit}" 2>/dev/null; then
+    git -C rade_loss_src fetch --depth 1 https://github.com/drowe67/radae.git "$RADAE_COMMIT"
 fi
-RECORD_PID=$!
+# Do not reset an existing checkout. Reject incompatible metric/corpus files.
+git -C rade_loss_src diff --quiet "$RADAE_COMMIT" -- loss.py wav/all.wav radae ||
+    fail "rade_loss_src metric/corpus differs from the pinned baseline revision"
+export PYTHONPATH="$PWD/rade_loss_src${PYTHONPATH:+:$PYTHONPATH}"
+rm -f tx_in.wav test.wav test_stripped.wav txfeatures.f32 rxfeatures.f32 rxfeatures2.f32
+sox "$PWD/rade_loss_src/wav/all.wav" -r 48000 "$PWD/tx_in.wav"
 
-# Start FreeDV in test mode to record TX.
-# Tee via process substitution (not a plain pipe) so the FreeDV log shows up in
-# CI output while $! stays FreeDV's PID -> FREEDV_EXIT_CODE below is FreeDV's, not tee's.
-TX_ARGS="-txfile $(pwd)/tx_in.wav -txfeaturefile $(pwd)/txfeatures.f32 "
-"$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f $(pwd)/$FREEDV_CONF_FILE -ut tx -utmode RADEV2 $TX_ARGS > >(tee tmp.log tx.log) 2>&1 &
-
-FDV_PID=$!
-
-#if [ "$OPERATING_SYSTEM" != "Linux" ]; then
-#    xctrace record --template "Audio System Trace" --instrument "Time Profiler" --window 3m --output "instruments_trace_tx_${FDV_PID}.trace" --attach $FDV_PID
-#fi
-
-#sleep 30 
-#screencapture ../screenshot.png
-#wpctl status
-#pw-top -b -n 5
-wait $FDV_PID
-FREEDV_EXIT_CODE=$?
-#cat tmp.log
-
-# Stop recording, play back in RX mode
-kill $RECORD_PID
-wait $RECORD_PID 2>/dev/null || true
-#cp $(pwd)/gmon.out $(pwd)/gmon.out.tx
-
-# Workaround/performance improvement: strip silence at beginning and end of recording
-# As well as reducing the amount of audio that needs to be played back, it also helps
-# ensure we don't accidentally run into a potential RADEV2 bug (https://github.com/freedv/rade_c/issues/8)
-# Note: commands adapted from https://digitalcardboard.com/blog/2009/08/25/the-sox-of-silence/
-sox test.wav test_stripped.wav silence 1 0.1 1% reverse
-sox test_stripped.wav test.wav silence 1 0.1 1% reverse
-
-# Maximum RADE feature loss we allow for the round trip through real audio hardware.
+# The RADE feature loss we allow for the round trip through real audio hardware.
 #
 # Instead of hard-coding a magic number, derive it from a software-only baseline as
 # described in the RADE integration verification procedure:
 #   https://github.com/drowe67/radae/blob/dr-tx-bpf/doc/verification/verification_procedure.md
 # We push the same test file (all.wav) through rade_tx_wav + rade_rx_wav from the
 # rade_c build under test, measure the feature loss with loss.py, and require the
-# hardware round trip to stay within +10% of that baseline. This keeps the test
-# tracking the model/build actually being exercised rather than a stale constant.
-FALLBACK_LOSS_THRESHOLD=0.0891
-LOSS_TOLERANCE=1.10
+# hardware round trip to come within 10% of that baseline either way (much better
+# than RADE on its own is as suspect as much worse; TxRxThreadTest uses the same
+# bar). This keeps the test tracking the model/build actually being exercised
+# rather than a stale constant. RADE_BASELINE_LOSS supplies the baseline instead
+# (CI passes the one .github/workflows/rade-loss-baseline.yml computes, as the
+# test jobs there have no rade_c build). With neither, the test fails: there's
+# no fixed fallback to drift out of step with the model.
+#
+# The baseline and bounds are printed ("RADE loss baseline:" / "RADE loss
+# bounds:"), so that rade_verification_report.sh can report the ones this run
+# actually used.
+LOSS_TOLERANCE=0.10
 
 # Locate rade_tx_wav / rade_rx_wav from the rade_c build. Overridable via
 # RADE_C_TOOLS_DIR for unusual layouts.
@@ -132,10 +132,10 @@ if [ -z "$RADE_C_TOOLS_DIR" ] || [ ! -x "$RADE_C_TOOLS_DIR/rade_tx_wav" ]; then
     fi
 fi
 
-# Run all.wav through the rade_c software-only TX/RX path and print baseline * tolerance.
+# Run all.wav through the rade_c software-only TX/RX path and print its loss (the baseline).
 # Runs in a subshell so the library-path exports don't leak into the FreeDV runs below.
-compute_loss_threshold () (
-    all_wav="$(pwd)/rade_src/wav/all.wav"
+compute_baseline_loss () (
+    all_wav="$(pwd)/rade_loss_src/wav/all.wav"
     tx_wav="$RADE_C_TOOLS_DIR/rade_tx_wav"
     rx_wav="$RADE_C_TOOLS_DIR/rade_rx_wav"
 
@@ -153,84 +153,121 @@ compute_loss_threshold () (
     export LD_LIBRARY_PATH="$RADE_C_TOOLS_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export DYLD_LIBRARY_PATH="$RADE_C_TOOLS_DIR${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
 
-    # Match the explicit RADEV2 mode used by both FreeDV test runs.
+    # Match the explicit -utmode RADEV2 passed to the dual-mode GUI below.
     "$tx_wav" --v2 -f "$(pwd)/baseline_txfeatures.f32" "$(pwd)/baseline_in.wav" "$(pwd)/baseline_tx.wav" >baseline_tx.log 2>&1 \
         || { cat baseline_tx.log >&2; return 1; }
     "$rx_wav" --v2 -f "$(pwd)/baseline_rxfeatures.f32" "$(pwd)/baseline_tx.wav" "$(pwd)/baseline_decoded.wav" >baseline_rx.log 2>&1 \
         || { cat baseline_rx.log >&2; return 1; }
 
-    baseline_output=$($PYTHON_BINARY "$(pwd)/rade_src/loss.py" \
+    baseline_output=$("$PYTHON_BINARY" "$(pwd)/rade_loss_src/loss.py" \
         "$(pwd)/baseline_txfeatures.f32" "$(pwd)/baseline_rxfeatures.f32" \
-        --clip_start 100 --clip_end 300 2>&1)
+        --clip_start 100 --clip_end 300 2>&1) || { echo "$baseline_output" >&2; return 1; }
     echo "software-only baseline: $baseline_output" >&2
 
-    baseline_loss=$(printf '%s\n' "$baseline_output" | sed -n 's/.*loss: *\([0-9][0-9.]*\).*/\1/p' | head -1)
-    [ -n "$baseline_loss" ] || return 1
-
-    awk -v b="$baseline_loss" -v t="$LOSS_TOLERANCE" \
-        'BEGIN { if (b + 0 <= 0) exit 1; printf "%.4f\n", b * t }'
+    printf "%s\n" "$baseline_output" > baseline_loss.log
+    loss_value baseline_loss.log
 )
 
-if [ -n "$RADE_LOSS_THRESHOLD" ]; then
-    # Precomputed by the caller (e.g. CI runners that can't build the wav tools).
-    LOSS_THRESHOLD=$RADE_LOSS_THRESHOLD
-    echo "RADE loss threshold: $LOSS_THRESHOLD (supplied via RADE_LOSS_THRESHOLD)"
+if [ "${RADE_BASELINE_LOSS+x}" = x ]; then
+    BASELINE_LOSS=$RADE_BASELINE_LOSS
+    BASELINE_SOURCE="supplied via RADE_BASELINE_LOSS"
 else
-    LOSS_THRESHOLD=$(compute_loss_threshold)
-    if [ -z "$LOSS_THRESHOLD" ]; then
-        echo "WARNING: could not compute RADE loss baseline from rade_tx_wav/rade_rx_wav; using fallback threshold $FALLBACK_LOSS_THRESHOLD" >&2
-        LOSS_THRESHOLD=$FALLBACK_LOSS_THRESHOLD
+    BASELINE_LOSS=$(compute_baseline_loss) || fail "Cannot compute the mandatory software baseline"
+    BASELINE_SOURCE="rade_tx_wav/rade_rx_wav in $RADE_C_TOOLS_DIR"
+fi
+LOSS_BOUNDS=$("$PYTHON_BINARY" - "$BASELINE_LOSS" <<'PYBOUNDS'
+import math, sys
+try:
+    baseline = float(sys.argv[1])
+except ValueError:
+    raise SystemExit("Invalid baseline")
+if not math.isfinite(baseline) or baseline <= 0:
+    raise SystemExit("Baseline must be finite and positive")
+print(baseline * 0.90, baseline * 1.10)
+PYBOUNDS
+) || fail "Invalid RADE software baseline: '$BASELINE_LOSS'"
+LOSS_MIN=${LOSS_BOUNDS% *}
+LOSS_MAX=${LOSS_BOUNDS#* }
+echo "RADE loss baseline: $BASELINE_LOSS ($BASELINE_SOURCE)"
+echo "RADE loss bounds: $LOSS_MIN to $LOSS_MAX (baseline +/- $LOSS_TOLERANCE)"
+
+# Capture only this modem's output here; CI tees the whole script separately.
+if [ "$OPERATING_SYSTEM" == "Linux" ]; then
+    parecord --latency-msec=20 --channels=1 --file-format=wav --device "$REC_DEVICE" --rate 48000 --format s16le test.wav &
+else
+    sox --buffer 128000 -t "$SOX_DRIVER" "$REC_DEVICE" -c 1 -t wav -r 48000 -b 16 -e signed-integer test.wav >/dev/null 2>&1 &
+fi
+RECORD_PID=$!
+"$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f "$PWD/$FREEDV_CONF_FILE" -ut tx -utmode RADEV2 \
+    -txfile "$PWD/tx_in.wav" -txfeaturefile "$PWD/txfeatures.f32" > >(tee freedv_tx.log) 2>&1 &
+FDV_PID=$!
+if wait "$FDV_PID"; then tx_status=0; else tx_status=$?; fi
+FDV_PID=
+kill -0 "$RECORD_PID" 2>/dev/null || fail "Recorder exited before TX completed"
+kill "$RECORD_PID"
+wait "$RECORD_PID" 2>/dev/null || true
+RECORD_PID=
+[ "$tx_status" -eq 0 ] || fail "FreeDV TX exited with status $tx_status"
+[ -s txfeatures.f32 ] && [ -s test.wav ] || fail "TX features or recording missing"
+# Trim leading/trailing silence without changing the recorded signal between them.
+sox test.wav test_stripped.wav silence 1 0.1 1% reverse
+sox test_stripped.wav test.wav silence 1 0.1 1% reverse
+
+"$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f "$PWD/$FREEDV_CONF_FILE" -ut rx -utmode RADEV2 \
+    -txtime 70 -rxfeaturefile "$PWD/rxfeatures.f32" > >(tee freedv_rx.log) 2>&1 &
+FDV_PID=$!
+sleep 5
+if [ "$OPERATING_SYSTEM" == "Linux" ]; then
+    paplay --file-format=wav --device "$PLAY_DEVICE" test.wav &
+else
+    sox --buffer 128000 -t wav test.wav -t "$SOX_DRIVER" "$PLAY_DEVICE" >/dev/null 2>&1 &
+fi
+PLAY_PID=$!
+if wait "$FDV_PID"; then rx_status=0; else rx_status=$?; fi
+FDV_PID=
+kill "$PLAY_PID" 2>/dev/null || true
+wait "$PLAY_PID" 2>/dev/null || true
+PLAY_PID=
+primary_status=1
+if [ "$rx_status" -ne 0 ]; then
+    echo "FreeDV RX exited with status $rx_status" >&2
+elif [ ! -s rxfeatures.f32 ]; then
+    echo "RX feature file missing" >&2
+elif "$PYTHON_BINARY" "$PWD/rade_loss_src/loss.py" txfeatures.f32 rxfeatures.f32 --clip_start 100 --clip_end 300 > loss.log 2>&1; then
+    cat loss.log
+    if LOSS=$(loss_value loss.log); then
+        if "$PYTHON_BINARY" - "$LOSS" "$LOSS_MIN" "$LOSS_MAX" <<'PYCHECK'
+import sys
+loss, low, high = map(float, sys.argv[1:])
+raise SystemExit(0 if low <= loss <= high else 1)
+PYCHECK
+        then
+            echo "Loss $LOSS is within $LOSS_MIN to $LOSS_MAX"
+            primary_status=0
+        else
+            echo "Loss $LOSS is outside $LOSS_MIN to $LOSS_MAX"
+        fi
     fi
-    echo "RADE loss threshold: $LOSS_THRESHOLD (software-only baseline x $LOSS_TOLERANCE)"
+else
+    cat loss.log
+    echo "loss.py failed" >&2
 fi
 
-run_rade_loss_attempt () {
-    local playback_file="$1"
-
-    # Tee via process substitution: FreeDV log visible in CI, $! still FreeDV's PID.
-    "$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f $(pwd)/$FREEDV_CONF_FILE -ut rx -utmode RADEV2 -txtime 70 -rxfeaturefile $(pwd)/rxfeatures.f32 > >(tee tmp.log rx.log) 2>&1 &
+if [ "$primary_status" -ne 0 ]; then
+    echo "----- Diagnostic secondary decode (not part of acceptance) -----"
+    # Keep the original loss and verdict, even if this diagnostic succeeds.
+    "$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f "$PWD/$FREEDV_CONF_FILE" -ut rx -utmode RADEV2 \
+        -rxfile "$PWD/test.wav" -rxfeaturefile "$PWD/rxfeatures2.f32" > rx2.log 2>&1 &
     FDV_PID=$!
-
-    #if [ "$OPERATING_SYSTEM" != "Linux" ]; then
-    #    xctrace record --template "Audio System Trace" --instrument "Time Profiler" --window 3m --output "instruments_trace_rx_${FDV_PID}.trace" --attach $FDV_PID
-    #fi
-
-    sleep 5
-
-    if [ "$OPERATING_SYSTEM" == "Linux" ]; then
-        paplay --file-format=wav --device "$PLAY_DEVICE" "$playback_file" &
-    else
-        sox --buffer 128000 -t wav "$playback_file" -t $SOX_DRIVER "$PLAY_DEVICE" >/dev/null 2>&1 &
+    if wait "$FDV_PID"; then diagnostic_status=0; else diagnostic_status=$?; fi
+    FDV_PID=
+    grep -E "Sync changed|Sound card FIFOs" rx2.log || true
+    if [ "$diagnostic_status" -eq 0 ] && [ -s rxfeatures2.f32 ]; then
+        "$PYTHON_BINARY" "$PWD/rade_loss_src/loss.py" txfeatures.f32 rxfeatures2.f32 --clip_start 100 --clip_end 300 > loss_secondary.log 2>&1 || true
+        sed 's/^/second decode: /; s/PASS/OK/g; s/FAIL/BAD/g' loss_secondary.log
     fi
-    # (So that the cleanup stops it however the test ends: see
-    # virtual_audio_common.sh.)
-    PLAY_PID=$!
-
-    wait $FDV_PID
-    FREEDV_EXIT_CODE=$?
-    #cat tmp.log
-
-    # Run feature files through loss tool
-    if [ $FREEDV_EXIT_CODE -ne 0 ]; then
-        echo "FAIL: FreeDV RX exited with status $FREEDV_EXIT_CODE" | tee loss.txt
-        return
-    fi
-    LOSS_OUTPUT=$($PYTHON_BINARY "$(pwd)/rade_src/loss.py" txfeatures.f32 rxfeatures.f32 --loss_test "$LOSS_THRESHOLD" --clip_start 100 --clip_end 300 2>&1)
-    FREEDV_EXIT_CODE=$?
-    echo "$LOSS_OUTPUT" | tee loss.txt
-}
-
-if [ $FREEDV_EXIT_CODE -eq 0 ]; then
-    run_rade_loss_attempt test.wav
-    if grep -q "FAIL" loss.txt; then
-        echo "----- Decoding the same recording a second time -----"
-        # Run in the background so timeout cleanup can stop this decode too.
-        "$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f "$(pwd)/$FREEDV_CONF_FILE" -ut rx -utmode RADEV2 -rxfile "$(pwd)/test.wav" -rxfeaturefile "$(pwd)/rxfeatures2.f32" > rx2.log 2>&1 &
-        FDV_PID=$!
-        wait $FDV_PID
-        grep -E "Sync changed|Sound card FIFOs" rx2.log
-        $PYTHON_BINARY "$(pwd)/rade_src/loss.py" txfeatures.f32 rxfeatures2.f32 --loss_test "$LOSS_THRESHOLD" --clip_start 100 --clip_end 300 2>&1 | sed "s/^/second decode: /" | sed "s/PASS/OK/; s/FAIL/BAD/"
-    fi
+    echo "FAIL"
+else
+    echo "PASS"
 fi
-
-exit $FREEDV_EXIT_CODE
+exit "$primary_status"

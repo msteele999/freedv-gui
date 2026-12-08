@@ -123,7 +123,7 @@ bool FreeDVInterface::start(int, bool usingReliableText, bool verbose, RadeMode 
     if (isRunning() || !RadeModes::CanStart(mode)) return false;
 
     sync_.store(0, std::memory_order_release);
-    mistuneState_.store(UNKNOWN, std::memory_order_release);
+    mistuneState_.store(0, std::memory_order_release);
     radeSnr_.store(0, std::memory_order_release);
     rxFreqOffset_.store(0.0f, std::memory_order_release);
     resetReliableText();
@@ -263,7 +263,7 @@ void FreeDVInterface::stop()
     lpcnetEncState_ = nullptr;
     radeTxStep_ = nullptr;
     radeV2TxStep_ = nullptr;
-    mistuneState_.store(UNKNOWN, std::memory_order_release);
+    mistuneState_.store(0, std::memory_order_release);
 }
 
 int FreeDVInterface::getTotalBits()
@@ -299,9 +299,14 @@ int FreeDVInterface::getSync() const
     return sync_.load(std::memory_order_acquire);
 }
 
-FreeDVInterface::MistuneState FreeDVInterface::getMistuneState() const
+MistuneState FreeDVInterface::getMistuneState() const
 {
-    return (FreeDVInterface::MistuneState)mistuneState_.load(std::memory_order_acquire);
+    switch (mistuneState_.load(std::memory_order_acquire))
+    {
+        case -1: return MistuneState::TOO_LOW;
+        case 1: return MistuneState::TOO_HIGH;
+        default: return MistuneState::UNKNOWN;
+    }
 }
 
 int FreeDVInterface::getTxModemSampleRate() const FREEDV_NONBLOCKING
@@ -473,6 +478,6 @@ void FreeDVInterface::publishRxState_(int sync, int snr) FREEDV_NONBLOCKING
     rxFreqOffset_.store(rade_freq_offset(rade), std::memory_order_release);
     // The pinned RADE 2.4 API adds this getter; V1 retains its tuning path.
     mistuneState_.store(activeMode_.load(std::memory_order_acquire) == RadeMode::RADEV2
-        ? rade_mistune(rade) : UNKNOWN, std::memory_order_release);
+        ? rade_mistune(rade) : 0, std::memory_order_release);
     FREEDV_END_VERIFIED_SAFE
 }

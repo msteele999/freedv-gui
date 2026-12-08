@@ -33,12 +33,13 @@
 class CallsignEntry
 {
 public:
-    // Accept ASCII letters, digits and "/" for compound callsigns.
-    // wxFILTER_ALPHANUMERIC follows the locale and admits non-ASCII characters.
+    // Lets only what a callsign can contain be typed or pasted into the box.
+    // (wxFILTER_ALPHANUMERIC follows the locale, so it let in accented and
+    // non-Latin letters and digits, which no callsign has.)
     static wxTextValidator Validator()
     {
         wxTextValidator validator(wxFILTER_INCLUDE_CHAR_LIST);
-        validator.SetCharIncludes(Callsign::TYPABLE_CHARACTERS);
+        validator.SetCharIncludes(Callsign::ALLOWED_CHARACTERS);
         return validator;
     }
 

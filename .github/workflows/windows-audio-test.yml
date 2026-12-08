@@ -25,10 +25,6 @@ on:
         required: false
         type: boolean
         default: false
-      loss-threshold:
-        description: 'RADE loss threshold to pass to TestFreeDVRadeLoss.ps1'
-        required: true
-        type: string
       mode-to-test:
         description: 'FreeDV mode passed to TestFreeDVFullDuplex.ps1 -ModeToTest'
         required: false
@@ -36,9 +32,11 @@ on:
         default: 'RADEV1'
       loss-baseline:
         description: >
-          Software-only baseline RADE loss (from rade-loss-baseline), used
-          for the RADE verification report. Only needed when sanitizer-mode
-          is false; leave unset otherwise.
+          Software-only baseline RADE loss (from rade-loss-baseline), passed
+          to TestFreeDVRadeLoss.ps1, which allows baseline +/- 10%. Empty (e.g.
+          that job failed) fails the test, as Windows has no rade_c tools to
+          compute one with. The verification report quotes the baseline the
+          test used.
         required: false
         type: string
         default: ''
@@ -117,6 +115,8 @@ jobs:
       shell: pwsh
       run: |
           Copy-Item -Path ${{github.workspace}}/test/RadeVerificationReport.ps1 -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
+          Copy-Item -Path ${{github.workspace}}/test/rade_verification_report.py -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
+          Copy-Item -Path ${{github.workspace}}/test/rade_verification_report.md.in -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
 
     - name: Copy sanitizer suppression files to install folder
       if: ${{ inputs['sanitizer-mode'] }}
@@ -159,8 +159,19 @@ jobs:
       if: ${{ !cancelled() }}
       continue-on-error: ${{ inputs['sanitizer-mode'] }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
+      env:
+        LOSS_BASELINE: ${{ inputs['loss-baseline'] }}
+        RADE_RADAE_COMMIT: ${{ inputs['radae-commit'] }}
       run: |
-          .\TestFreeDVRadeLoss.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -LossThreshold ${{ inputs['loss-threshold'] }} *>&1 | Tee-Object -FilePath rade_loss.log
+          # This packaged job has no matching wav tools: a baseline is mandatory.
+          $baseline = 0.0
+          if (-not [double]::TryParse($env:LOSS_BASELINE, [Globalization.NumberStyles]::Float,
+                  [cultureinfo]::InvariantCulture, [ref]$baseline) -or
+                  [double]::IsNaN($baseline) -or [double]::IsInfinity($baseline) -or $baseline -le 0) {
+              throw "Missing or invalid software baseline from rade-loss-baseline"
+          }
+          $thresholdArgs = @{ BaselineLoss = $baseline }
+          .\TestFreeDVRadeLoss.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" @thresholdArgs *>&1 | Tee-Object -FilePath rade_loss.log
 
     # Reporting reuses test.wav, so preserve the failed loss round trip first.
     - name: Upload failed RADE Loss evidence
@@ -170,6 +181,8 @@ jobs:
         name: rade-loss-failure-${{ inputs['sanitizer-mode'] && format('{0}-{1}', matrix.sanitizer_name, matrix.arch) || matrix.arch }}
         path: |
           ${{github.workspace}}/FreeDV-Install-Location/bin/rade_loss.log
+          ${{github.workspace}}/FreeDV-Install-Location/bin/freedv_tx.log
+          ${{github.workspace}}/FreeDV-Install-Location/bin/freedv_rx.log
           ${{github.workspace}}/FreeDV-Install-Location/bin/tx_in.wav
           ${{github.workspace}}/FreeDV-Install-Location/bin/test.wav
           ${{github.workspace}}/FreeDV-Install-Location/bin/test_stripped.wav
@@ -178,8 +191,8 @@ jobs:
         if-no-files-found: warn
 
     # Assemble the RADE integration verification report from the run above.
-    # Once per OS (x86_64 leg only); the baseline comes from the
-    # rade-loss-baseline job. Only meaningful for the standard build --
+    # Once per OS (x86_64 leg only), with the baseline the test above used
+    # (from its log). Only meaningful for the standard build --
     # sanitizer builds are observational (see the continue-on-error note
     # below), not a fair comparison against the software-only baseline.
     - name: Generate RADE verification report
@@ -194,10 +207,9 @@ jobs:
             -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" `
             -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" `
             -Level1Log rade_loss.log `
-            -BaselineLoss ${{ inputs['loss-baseline'] }} `
             -RepoRoot ${{github.workspace}} `
-            -RadeCCommit ${{ inputs['rade-c-commit'] }} `
-            -RadaeCommit ${{ inputs['radae-commit'] }} `
+            -RadeCCommit "${{ inputs['rade-c-commit'] }}" `
+            -RadaeCommit "${{ inputs['radae-commit'] }}" `
             -Tester "FreeDV CI" `
             -OutputFile ${{github.workspace}}\rade_verification_report.md
 

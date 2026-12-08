@@ -45,13 +45,11 @@ public:
     // box is empty; otherwise the value that was there before.
     static wxString AcceptedValue(wxString entered, wxString const& previous);
 
-    // The characters a callsign can contain: ASCII letters, digits and "/".
+    // The characters a callsign can contain, which is also what a callsign box
+    // lets be typed: ASCII letters, digits and "/". RADEV2's on-air text
+    // carries "/"; entry remains mode-independent and RADEV1 keeps its own
+    // on-air length limit.
     static const char* const ALLOWED_CHARACTERS;
-
-    // Callsign entry accepts the same ASCII alphabet, including "/" for
-    // compound RADEV2 callsigns. RADEV1 keeps its existing on-air length limit;
-    // entry is not restricted by the currently selected modem.
-    static const char* const TYPABLE_CHARACTERS;
 
 private:
     Callsign() = delete;

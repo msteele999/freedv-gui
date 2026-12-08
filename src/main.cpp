@@ -21,6 +21,7 @@
 //==========================================================================
 
 #include <csignal>
+#include <cstring>
 #include <algorithm>
 #include <inttypes.h>
 #include <time.h>
@@ -730,7 +731,8 @@ void MainApp::UnitTest_()
     // our internal FIFO-empty counters which only see the symptom.
     log_info("Audio1: inUnderflow: %d inOverflow: %d outUnderflow: %d outOverflow: %d", g_AEstatus1[0].load(std::memory_order_relaxed), g_AEstatus1[1].load(std::memory_order_relaxed), g_AEstatus1[2].load(std::memory_order_relaxed), g_AEstatus1[3].load(std::memory_order_relaxed));
     log_info("Audio2: inUnderflow: %d inOverflow: %d outUnderflow: %d outOverflow: %d", g_AEstatus2[0].load(std::memory_order_relaxed), g_AEstatus2[1].load(std::memory_order_relaxed), g_AEstatus2[2].load(std::memory_order_relaxed), g_AEstatus2[3].load(std::memory_order_relaxed));
-    log_info("Fifos: infull1: %d outempty1: %d infull2: %d outempty2: %d inempty1: %d inempty2: %d", g_infifo1_full.load(std::memory_order_relaxed), g_outfifo1_empty.load(std::memory_order_relaxed), g_infifo2_full.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed), g_infifo1_empty.load(std::memory_order_relaxed), g_infifo2_empty.load(std::memory_order_relaxed));
+    // (The full/empty FIFO counts are in "Sound card FIFOs" below.)
+    log_info("Input FIFOs ran short: radio in %d times, mic in %d times", g_infifo1_empty.load(std::memory_order_relaxed), g_infifo2_empty.load(std::memory_order_relaxed));
 
     // What the sound cards went through, for telling a failure that started
     // there from one that didn't. (Only the radio's output going short while
@@ -2423,6 +2425,28 @@ int MainFrame::getIdealStationsHeardColumnLength_(int col)
 }
 
 #ifdef _USE_TIMER
+
+// The demodulator only reports how far off the signal is while its RX chain
+// runs, and that chain is muted while transmitting half duplex: drop the last
+// verdict rather than painting it through the whole transmission.
+// The same active-mode, analog, monitoring and post-PTT mute guards apply here.
+MistuneState MainFrame::plotMistuneState_()
+{
+    if (!freedvInterface.isRunning() || g_analog.load(std::memory_order_relaxed) ||
+        std::strcmp(freedvInterface.getCurrentModeStr(), "RADEV2") != 0 ||
+        (g_half_duplex.load(std::memory_order_relaxed) && g_tx.load(std::memory_order_relaxed)) ||
+        g_recVoiceKeyerFile.load(std::memory_order_relaxed) ||
+        (g_voice_keyer_tx.load(std::memory_order_relaxed) && g_monitorVoiceKeyerAudio.load(std::memory_order_relaxed)) ||
+        (g_tx.load(std::memory_order_relaxed) && g_monitorTxAudio.load(std::memory_order_relaxed)))
+    {
+        return MistuneState::UNKNOWN;
+    }
+    const auto mutedUntil = g_rxMutedUntilNs.load(std::memory_order_relaxed);
+    if (mutedUntil > 0 && std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count() < mutedUntil)
+        return MistuneState::UNKNOWN;
+    return freedvInterface.getMistuneState();
+}
 //----------------------------------------------------------------
 // OnTimer()
 //
@@ -2488,8 +2512,7 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
               m_panelWaterfall->m_newdata = true;
               m_panelWaterfall->setColor(wxGetApp().appConfiguration.waterfallColor);
               m_panelWaterfall->addOffset(freedvInterface.getCurrentRxModemOffset());
-              m_panelWaterfall->setMistuneState(g_analog.load(std::memory_order_relaxed) ? PlotWaterfall::UNKNOWN
-                  : (PlotWaterfall::MistuneState)freedvInterface.getMistuneState());
+              m_panelWaterfall->setMistuneState(plotMistuneState_());
               m_panelWaterfall->setSync(syncState ? true : false);
               m_panelWaterfall->Refresh();
           }
@@ -2503,8 +2526,7 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
           m_panelSpectrum->setNumAveraging(wxGetApp().appConfiguration.currentSpectrumAveraging + 1);
           m_panelSpectrum->addOffset(freedvInterface.getCurrentRxModemOffset());
           m_panelSpectrum->setSync(syncState ? true : false);
-          m_panelSpectrum->setMistuneState(g_analog.load(std::memory_order_relaxed) ? PlotSpectrum::UNKNOWN
-              : (PlotSpectrum::MistuneState)freedvInterface.getMistuneState());
+          m_panelSpectrum->setMistuneState(plotMistuneState_());
           m_panelSpectrum->m_newdata = true;
           m_panelSpectrum->Refresh();
       }
@@ -2689,7 +2711,11 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
         // When the above is true, capture the callsign and current SNR and add to the PSK Reporter object's outbound list.
         if (!syncState)
         {
+            // The over has ended (or sync was lost): the next decode, even of
+            // the same callsign on the same frequency, is a new report.
             syncedCallsign_.clear();
+            lastReportedCallsign_.clear();
+            lastReportedFrequency_ = 0;
         }
         if (wxGetApp().m_reporters.size() > 0 && wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled)
         {
@@ -2782,8 +2808,9 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
                             freqLongLong);
 
                         // (A new callsign, or the same one on another frequency,
-                        // is a new report; the same one again is only passed
-                        // to FreeDV Reporter, to keep the station highlighted
+                        // is a new report, as is the first decode of each over;
+                        // the same one again within an over is only passed to
+                        // FreeDV Reporter, to keep the station highlighted
                         // there. Neither while playing a recording through
                         // ourselves, which would be a false report.)
                         bool newReport = pendingCallsign != lastReportedCallsign_ || freq != lastReportedFrequency_;
