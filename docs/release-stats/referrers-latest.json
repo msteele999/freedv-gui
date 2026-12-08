@@ -1,69 +1,69 @@
 {
   "data": [
     {
-      "count": 317,
+      "count": 304,
       "referrer": "jh3eca.sakura.ne.jp",
       "self_referral": false,
-      "uniques": 44
+      "uniques": 41
     },
     {
-      "count": 280,
+      "count": 289,
       "referrer": "ja4joe.livedoor.blog",
       "self_referral": false,
-      "uniques": 81
+      "uniques": 78
     },
     {
-      "count": 107,
+      "count": 104,
       "referrer": "groups.io",
       "self_referral": false,
-      "uniques": 28
+      "uniques": 26
     },
     {
-      "count": 53,
+      "count": 54,
       "referrer": "hamradio.my",
       "self_referral": false,
       "uniques": 29
     },
     {
-      "count": 32,
-      "referrer": "blog.livedoor.jp",
-      "self_referral": false,
-      "uniques": 14
-    },
-    {
-      "count": 32,
+      "count": 33,
       "referrer": "github.com",
       "self_referral": true,
-      "uniques": 23
+      "uniques": 24
     },
     {
-      "count": 28,
-      "referrer": "qso.freedv.org",
+      "count": 30,
+      "referrer": "tonaru.net",
       "self_referral": false,
-      "uniques": 21
+      "uniques": 6
     },
     {
       "count": 27,
-      "referrer": "tonaru.net",
+      "referrer": "blog.livedoor.jp",
       "self_referral": false,
-      "uniques": 5
+      "uniques": 10
     },
     {
-      "count": 25,
+      "count": 27,
+      "referrer": "qso.freedv.org",
+      "self_referral": false,
+      "uniques": 20
+    },
+    {
+      "count": 27,
       "referrer": "reddit.com",
       "self_referral": false,
       "uniques": 22
     },
     {
-      "count": 14,
+      "count": 23,
       "referrer": "Google",
       "self_referral": false,
-      "uniques": 12
+      "uniques": 14
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-07T19:53:01Z",
-  "observed_at": "2026-12-07T19:53:01Z",
+  "last_attempt_at": "2026-12-08T18:43:35Z",
+  "observed_at": "2026-12-08T18:43:35Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
