@@ -35,6 +35,7 @@
 #include "config/RadeMode.h"
 #include "defines.h"
 #include "gui/theme/FreeDVTheme.h"
+#include "gui/util/MacLayoutDiagnostics.h"
 
 
 #if !wxCHECK_VERSION(3, 3, 0)
@@ -877,6 +878,9 @@ TopFrame::TopFrame(wxWindow* parent, wxWindowID id, const wxString& title, const
     //=====================================================
     wxStaticBoxSizer* sbSizer5;
     wxStaticBox* controlBox = new wxStaticBox(m_panel, wxID_ANY, _("Control"), wxDefaultPosition, wxSize(100,-1));
+#ifdef __WXOSX__
+    controlBox->SetName(MacLayoutDiagnostics::ControlName(0));
+#endif
     controlBox->SetFont(FreeDVTheme::GetFont(FreeDVTheme::TypographyRole::Emphasized));
     sbSizer5 = new wxStaticBoxSizer(controlBox, wxVERTICAL);
 
@@ -1508,7 +1512,24 @@ void TopFrame::UpdateControlMinimumSize()
         return;
 
     // Conditional groups and the Voice Keyer filename can change the minimum.
+#ifdef __WXOSX__
+    const unsigned long diagnosticClick = MacLayoutDiagnostics::ClickId(m_togBtnAnalog->GetParent());
+    const bool diagnosticLogMinimum = MacLayoutDiagnostics::LogMinimum(diagnosticClick);
+    if (diagnosticLogMinimum)
+        std::fprintf(stderr, "MAC_LAYOUT_DIAG ts_us=%lld click=%lu event=minimum-begin\n",
+                     MacLayoutDiagnostics::TimestampUs(), diagnosticClick);
+#endif
     wxSize minimum = ClientToWindowSize(independentSizer_->GetMinSize());
+#ifdef __WXOSX__
+    if (diagnosticLogMinimum)
+    {
+        const wxSize existing = GetMinSize();
+        std::fprintf(stderr,
+                     "MAC_LAYOUT_DIAG ts_us=%lld click=%lu event=minimum calculated=%dx%d existing=%dx%d changed=%d layout_branch=%d\n",
+                     MacLayoutDiagnostics::TimestampUs(), diagnosticClick, minimum.x, minimum.y,
+                     existing.x, existing.y, minimum != existing, minimum != existing);
+    }
+#endif
     if (minimum != GetMinSize())
     {
         SetMinSize(minimum);
@@ -1516,6 +1537,11 @@ void TopFrame::UpdateControlMinimumSize()
         size.IncTo(minimum);
         if (size != GetSize())
             SetSize(size);
+#ifdef __WXOSX__
+        if (diagnosticLogMinimum)
+            std::fprintf(stderr, "MAC_LAYOUT_DIAG ts_us=%lld click=%lu event=layout-call\n",
+                         MacLayoutDiagnostics::TimestampUs(), diagnosticClick);
+#endif
         m_panel->Layout();
     }
 }

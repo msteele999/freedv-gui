@@ -25,6 +25,7 @@
 #include "gui/theme/FreeDVTheme.h"
 #include "gui/util/FrequencyOps.h"
 #include "gui/util/ApplicationTitle.h"
+#include "gui/util/MacLayoutDiagnostics.h"
 
 #if defined(WIN32)
 #include "rig_control/omnirig/OmniRigController.h"
@@ -1918,6 +1919,12 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
     const bool lsbOverride = wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB;
     if (lsbOverride && (g_tx.load(std::memory_order_acquire) || txChangeoverOccurring_ || m_btnTogTune->GetValue()))
         return;
+#ifdef __WXOSX__
+    const bool diagnosticWasAnalog = g_analog.load(std::memory_order_relaxed) != 0;
+    const wxString diagnosticOldLabel = m_togBtnAnalog->GetLabel();
+    const unsigned long diagnosticClick = MacLayoutDiagnostics::BeginClick(
+        m_togBtnAnalog->GetParent(), displayWorkspace_.IsIndependent());
+#endif
     auto oldMode = getCurrentMode_();
 
     if (g_analog.load(std::memory_order_relaxed) == 0) {
@@ -1934,6 +1941,11 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
         
         m_togBtnAnalog->SetLabel(_("Switch to A&nalog"));
     }
+
+#ifdef __WXOSX__
+    MacLayoutDiagnostics::EndClick(diagnosticClick, diagnosticWasAnalog,
+        g_analog.load(std::memory_order_relaxed) != 0, diagnosticOldLabel, m_togBtnAnalog->GetLabel());
+#endif
 
     // Report analog change to registered reporters
     for (auto& obj : wxGetApp().m_reporters)
