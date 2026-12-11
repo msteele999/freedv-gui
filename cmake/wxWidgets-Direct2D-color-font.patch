@@ -113,7 +113,7 @@ index 65b49a57b..ebc46a951 100644
 diff --git a/src/osx/cocoa/window.mm b/src/osx/cocoa/window.mm
 --- a/src/osx/cocoa/window.mm
 +++ b/src/osx/cocoa/window.mm
-@@ -44,10 +44,13 @@
+@@ -44,10 +44,14 @@
      #include "wx/tooltip.h"
  #endif
 
@@ -123,11 +123,12 @@ diff --git a/src/osx/cocoa/window.mm b/src/osx/cocoa/window.mm
  #include <vector>
 +#include <chrono>
 +#include <cstdio>
++#include <memory>
 
  #define TRACE_FOCUS "focus"
  #define TRACE_KEYS  "keyevent"
 
-@@ -4097,20 +4100,118 @@
+@@ -4097,20 +4101,315 @@
  {
      // implementation in subclass
  }
@@ -215,6 +216,192 @@ diff --git a/src/osx/cocoa/window.mm b/src/osx/cocoa/window.mm
 +                     "MAC_LAYOUT_DIAG ts_us=%lld click=%lu measurement=%lu phase=%s event=children-truncated total=%lu limit=32\n",
 +                     MacLayoutDiagTimestampUs(), click, measurement, phase, (unsigned long)count);
 +}
++
++// Keep native sizing semantics, but make NSBox measurement geometry-neutral.
++// Cocoa uses manual retain/release here, as in the surrounding wxWidgets code.
++struct wxCocoaReleaseSavedView
++{
++    void operator()(NSView* view) const { [view release]; }
++};
++
++struct wxCocoaSavedViewGeometry
++{
++    explicit wxCocoaSavedViewGeometry(NSView* v)
++        : view([v retain]), superview([v superview]), frame([v frame]),
++          bounds([v bounds]), autoresizes([v autoresizesSubviews]),
++          childCount([[v subviews] count])
++    {
++    }
++
++    std::unique_ptr<NSView, wxCocoaReleaseSavedView> view;
++    NSView* superview; // Identity only; never dereferenced.
++    NSRect frame;
++    NSRect bounds;
++    BOOL autoresizes;
++    NSUInteger childCount;
++};
++
++class wxCocoaStaticBoxGeometry
++{
++public:
++    wxCocoaStaticBoxGeometry(NSView* view, unsigned long click, unsigned long measurement)
++        : root_([view isKindOfClass:[NSBox class]] ? view : nil),
++          click_(click), measurement_(measurement)
++    {
++        if (root_ == nil)
++            return;
++
++        // Reserve for box/content/direct controls without a second tree walk.
++        // Nested native views grow this local storage as needed, without a cap.
++        views_.reserve(2 + [[[(NSBox*)root_ contentView] subviews] count]);
++        Capture(root_);
++        for (auto* active = Active(); active != nullptr; active = active->previous_)
++        {
++            if (active->root_ == root_)
++            {
++                Report("reentrant-measurement");
++                break;
++            }
++        }
++        previous_ = Active();
++        Active() = this;
++    }
++
++    ~wxCocoaStaticBoxGeometry()
++    {
++        // Restore() runs in @finally; this destructor releases retained views
++        // and unwinds the per-thread transaction chain, without native setters.
++        if (root_ != nil)
++            Active() = previous_;
++    }
++
++    wxCocoaStaticBoxGeometry(const wxCocoaStaticBoxGeometry&) = delete;
++    wxCocoaStaticBoxGeometry& operator=(const wxCocoaStaticBoxGeometry&) = delete;
++
++    void Restore()
++    {
++        if (root_ == nil || restored_)
++            return;
++        restored_ = true;
++
++        // Do not resurrect/reparent removed controls or overwrite a changed tree.
++        // Retained identities make this check safe even after native removal.
++        for (const auto& saved : views_)
++        {
++            if (!SameHierarchy(saved))
++            {
++                Report("hierarchy-change-restoration-skipped");
++                return;
++            }
++        }
++
++        @try
++        {
++            // Disable only during restoration, never during sizeToFit.
++            for (const auto& saved : views_)
++            {
++                NSView* view = saved.view.get();
++                if (!SameHierarchy(saved))
++                {
++                    Report("hierarchy-change-during-restoration");
++                    return; // @finally still restores autoresizing settings.
++                }
++                if ([view autoresizesSubviews])
++                    [view setAutoresizesSubviews:NO];
++            }
++            // Preorder snapshot: restore ancestors before their descendants.
++            for (const auto& saved : views_)
++            {
++                NSView* view = saved.view.get();
++                if (!SameHierarchy(saved))
++                {
++                    Report("hierarchy-change-during-restoration");
++                    return;
++                }
++                if (!NSEqualRects([view frame], saved.frame))
++                    [view setFrame:saved.frame];
++                // A synchronous native observer may change the tree in setFrame.
++                if (!SameHierarchy(saved))
++                {
++                    Report("hierarchy-change-during-restoration");
++                    return;
++                }
++                if (!NSEqualRects([view bounds], saved.bounds))
++                    [view setBounds:saved.bounds];
++            }
++        }
++        @finally
++        {
++            for (const auto& saved : views_)
++            {
++                NSView* view = saved.view.get();
++                if ([view autoresizesSubviews] != saved.autoresizes)
++                    [view setAutoresizesSubviews:saved.autoresizes];
++            }
++        }
++
++        // Verification is diagnostic-only; restoration above is never sampled.
++        if (measurement_ != 0)
++        {
++            bool geometryMismatch = false;
++            bool autoresizingMismatch = false;
++            for (const auto& saved : views_)
++            {
++                NSView* view = saved.view.get();
++                geometryMismatch |= !NSEqualRects([view frame], saved.frame) ||
++                                    !NSEqualRects([view bounds], saved.bounds);
++                autoresizingMismatch |= [view autoresizesSubviews] != saved.autoresizes;
++            }
++            if (geometryMismatch)
++                Report("geometry-restoration-mismatch");
++            if (autoresizingMismatch)
++                Report("autoresizing-restoration-mismatch");
++        }
++    }
++
++private:
++    static bool SameHierarchy(const wxCocoaSavedViewGeometry& saved)
++    {
++        NSView* view = saved.view.get();
++        return [view superview] == saved.superview &&
++               [[view subviews] count] == saved.childCount;
++    }
++
++    static wxCocoaStaticBoxGeometry*& Active()
++    {
++        // Detect nesting only: never suppress a legitimate fresh measurement.
++        static thread_local wxCocoaStaticBoxGeometry* active = nullptr;
++        return active;
++    }
++
++    void Capture(NSView* view)
++    {
++        views_.emplace_back(view);
++        for (NSView* child in [view subviews])
++            Capture(child);
++    }
++
++    void Report(const char* reason) const
++    {
++        // Independent of click/snapshot limits; bounded even for unnamed boxes.
++        static thread_local unsigned warnings = 0;
++        if (warnings < 32)
++        {
++            ++warnings;
++            std::fprintf(stderr,
++                         "MAC_LAYOUT_DIAG ts_us=%lld click=%lu measurement=%lu event=geometry-warning reason=%s box=%p warning=%u limit=32\n",
++                         MacLayoutDiagTimestampUs(), click_, measurement_, reason, (void*)root_, warnings);
++        }
++    }
++
++    NSView* root_;
++    unsigned long click_;
++    unsigned long measurement_;
++    bool restored_ = false;
++    wxCocoaStaticBoxGeometry* previous_ = nullptr;
++    std::vector<wxCocoaSavedViewGeometry> views_;
++};
++
 +} // anonymous namespace
 +
  void wxWidgetCocoaImpl::GetBestRect( wxRect *r ) const
@@ -223,17 +410,32 @@ diff --git a/src/osx/cocoa/window.mm b/src/osx/cocoa/window.mm
 
      if (  [m_osxView respondsToSelector:@selector(sizeToFit)] )
      {
+-        NSRect former = [m_osxView frame];
+-        [m_osxView sizeToFit];
+-        NSRect best = [m_osxView frame];
+-        [m_osxView setFrame:former];
 +        unsigned long diagnosticClick = 0;
 +        const unsigned long diagnosticMeasurement =
 +            MacLayoutDiagMeasurement(GetWXPeer(), m_osxView, diagnosticClick);
-         NSRect former = [m_osxView frame];
-+        if (diagnosticMeasurement != 0)
-+            MacLayoutDiagSnapshot((NSBox*)m_osxView, "before", diagnosticClick, diagnosticMeasurement);
-         [m_osxView sizeToFit];
-+        if (diagnosticMeasurement != 0)
-+            MacLayoutDiagSnapshot((NSBox*)m_osxView, "after_sizeToFit", diagnosticClick, diagnosticMeasurement);
-         NSRect best = [m_osxView frame];
-         [m_osxView setFrame:former];
++        wxCocoaStaticBoxGeometry geometry(m_osxView, diagnosticClick, diagnosticMeasurement);
++        NSRect best = NSZeroRect;
++        @try
++        {
++            NSRect former = [m_osxView frame];
++            if (diagnosticMeasurement != 0)
++                MacLayoutDiagSnapshot((NSBox*)m_osxView, "before", diagnosticClick, diagnosticMeasurement);
++            [m_osxView sizeToFit];
++            if (diagnosticMeasurement != 0)
++                MacLayoutDiagSnapshot((NSBox*)m_osxView, "after_sizeToFit", diagnosticClick, diagnosticMeasurement);
++            best = [m_osxView frame];
++            [m_osxView setFrame:former];
++            if (diagnosticMeasurement != 0)
++                MacLayoutDiagSnapshot((NSBox*)m_osxView, "after_outer_restore", diagnosticClick, diagnosticMeasurement);
++        }
++        @finally
++        {
++            geometry.Restore();
++        }
 +        if (diagnosticMeasurement != 0)
 +            MacLayoutDiagSnapshot((NSBox*)m_osxView, "after_restore", diagnosticClick, diagnosticMeasurement);
          r->width = (int)ceil(best.size.width);
