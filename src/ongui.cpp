@@ -23,6 +23,7 @@
 #include "gui/dialogs/log_entry.h"
 #include "gui/theme/FreeDVTheme.h"
 #include "gui/util/FrequencyOps.h"
+#include "rig_control/RigErrorSource.h"
 
 #if defined(WIN32)
 #include "rig_control/omnirig/OmniRigController.h"
@@ -700,11 +701,13 @@ bool MainFrame::OpenHamlibRig() {
         // Hamlib also controls PTT.
         firstFreqUpdateOnConnect_ = false;
         
-        tmp->onRigError += [this](IRigController*, std::string const& err)
+        tmp->onRigError += [this, source = std::weak_ptr<IRigController>(tmp)](IRigController*, std::string const& err)
         {
-            CallAfter([&, err]() {
+            CallAfter([this, source, err]() {
+                if (!IsCurrentRigErrorSource(source, snapshotRigFrequencyController()))
+                    return;
                 // TRANSLATORS: %s is the error message returned by Hamlib.
-                wxString fullErr = wxString::Format(_("Couldn't connect to Radio with hamlib: %s"), wxString::FromUTF8(err.c_str()));
+                wxString fullErr = wxString::Format(_("Hamlib radio control error: %s"), wxString::FromUTF8(err.c_str()));
                 wxMessageBox(fullErr, _("Error"), wxOK | wxICON_ERROR, this);
             });
         };

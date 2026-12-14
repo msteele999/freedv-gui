@@ -104,9 +104,13 @@ private:
     
     std::atomic<int> rigResponseTime_;
   
-    // Tracks errors encountered during/after rig_open() so that
-    // we only display the error box once.
+    // Connection/command errors are reported once per connection. Successful
+    // polling must not reset this latch or let readback errors consume it.
     bool errorEncountered_;
+
+    // Readback errors are reported once per outage, independently of commands.
+    // Only a complete successful mode/frequency retrieval ends an episode.
+    bool readbackErrorNotified_;
 
     // Number of frequency/mode retrieval errors seen.
     // This is so that we have a bit of leeway before showing the error

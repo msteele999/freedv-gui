@@ -6,7 +6,9 @@
 #include <future>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 #include <thread>
@@ -19,6 +21,7 @@
 #endif // !defined(_WIN32)
 
 #include "../HamlibRigController.h"
+#include "../RigErrorSource.h"
 #include "util/logging/ulog_async.h"
 #include "util/logging/ulog.h"
 #include "../../test/UnitTestCommon.h"
@@ -72,9 +75,10 @@ struct RadioFault
 
     std::atomic<int> numToPass { 0 };
     std::atomic<int> numToFail { 0 };
+    std::atomic<int> errorCode { -RIG_EIO };
 
     // Fails every request from now on.
-    void always() { failAfter(0, ALWAYS); }
+    void always(int error = -RIG_EIO) { errorCode = error; failAfter(0, ALWAYS); }
 
     // Lets the given number of requests through and then fails the given number.
     void failAfter(int pass, int fail)
@@ -83,7 +87,7 @@ struct RadioFault
         numToFail = fail;
     }
 
-    void clear() { failAfter(0, 0); }
+    void clear() { failAfter(0, 0); errorCode = -RIG_EIO; }
 
     bool shouldFail()
     {
@@ -141,13 +145,13 @@ struct RadioFaults
             return setFreq.shouldFail() ? -RIG_EIO : realCaps->set_freq(r, vfo, freq);
         };
         hookedCaps.get_freq = [](RIG* r, vfo_t vfo, freq_t* freq) -> int {
-            return getFreq.shouldFail() ? -RIG_EIO : realCaps->get_freq(r, vfo, freq);
+            return getFreq.shouldFail() ? getFreq.errorCode.load() : realCaps->get_freq(r, vfo, freq);
         };
         hookedCaps.set_mode = [](RIG* r, vfo_t vfo, rmode_t mode, pbwidth_t width) -> int {
             return setMode.shouldFail() ? -RIG_EIO : realCaps->set_mode(r, vfo, mode, width);
         };
         hookedCaps.get_mode = [](RIG* r, vfo_t vfo, rmode_t* mode, pbwidth_t* width) -> int {
-            return getMode.shouldFail() ? -RIG_EIO : realCaps->get_mode(r, vfo, mode, width);
+            return getMode.shouldFail() ? getMode.errorCode.load() : realCaps->get_mode(r, vfo, mode, width);
         };
         hookedCaps.get_vfo = [](RIG* r, vfo_t* vfo) -> int {
             if (getVfo.shouldFail()) return getVfoUnavailable ? -RIG_ENAVAIL : -RIG_EIO;
@@ -457,6 +461,23 @@ struct Fixture
             return false;
         }
         return true;
+    }
+
+    // A queue barrier makes exact notification counts deterministic.
+    bool reportsErrors(std::vector<std::string> const& expected)
+    {
+        waitUntilIdle();
+        std::unique_lock<std::mutex> lk(mtx);
+        bool match = errors.size() == expected.size();
+        for (size_t i = 0; match && i < expected.size(); ++i)
+            match = errors[i].find(expected[i]) != std::string::npos;
+        if (!match)
+        {
+            std::cout << "[expected " << expected.size() << " notification(s), got " << errors.size();
+            for (const auto& error : errors) std::cout << ": \"" << error << "\"";
+            std::cout << "] ";
+        }
+        return match;
     }
 
     bool noErrors()
@@ -1441,6 +1462,154 @@ bool reportsErrorOnceRadioStopsAnswering(RadioFaults::Fault& fault, std::string 
     return f.reportsOneError(expectedError);
 }
 
+bool readbackNotificationsResetOnlyAfterCompleteRecovery(RadioFaults::Fault& fault,
+                                                        std::string const& expectedError)
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(14236000, IRigFrequencyController::USB)) return false;
+    f.waitUntilIdle();
+
+    fault.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({})) return false; // One failed retrieval is tolerated.
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({expectedError})) return false;
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({expectedError})) return false; // Same outage, no duplicate.
+
+    // Successful mode retrieval alone must not clear the episode, even after
+    // the kind of failure changes from mode to frequency.
+    RadioFaults::getMode.clear();
+    RadioFaults::getFreq.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({expectedError})) return false;
+
+    RadioFaults::getFreq.clear();
+    const size_t reports = f.numReports();
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({expectedError}) || f.numReports() != reports + 1) return false;
+
+    // A fully successful pair re-arms notification, with the same threshold.
+    RadioFaults::getMode.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({expectedError})) return false;
+    f.controller.requestCurrentFrequencyMode();
+    return f.reportsErrors({expectedError, "Could not retrieve current radio mode"});
+}
+
+bool mixedReadbackFailuresShareCounter()
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(14236000, IRigFrequencyController::USB)) return false;
+    f.waitUntilIdle();
+
+    RadioFaults::getMode.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({})) return false;
+    RadioFaults::getMode.clear();
+    RadioFaults::getFreq.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({"Could not get current frequency"})) return false;
+
+    RadioFaults::getFreq.clear();
+    RadioFaults::getMode.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    return f.reportsErrors({"Could not get current frequency"});
+}
+
+bool readbackErrorsDoNotSuppressPttErrors(bool recoverBeforePtt)
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(14236000, IRigFrequencyController::USB)) return false;
+    f.waitUntilIdle();
+    const std::string readError = "Could not retrieve current radio mode";
+    RadioFaults::getMode.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({readError})) return false;
+
+    if (recoverBeforePtt)
+    {
+        RadioFaults::getMode.clear();
+        f.controller.requestCurrentFrequencyMode();
+        if (!f.reportsErrors({readError})) return false;
+    }
+    RadioFaults::setPtt.always();
+    f.controller.ptt(true);
+    if (!f.reportsErrors({readError, "Cannot set PTT"})) return false;
+    f.controller.ptt(true);
+    if (!f.reportsErrors({readError, "Cannot set PTT"})) return false;
+
+    // Polling recovery must not reset the independent command-error latch.
+    RadioFaults::getMode.clear();
+    f.controller.requestCurrentFrequencyMode();
+    if (!f.reportsErrors({readError, "Cannot set PTT"})) return false;
+    f.controller.ptt(true);
+    if (!f.reportsErrors({readError, "Cannot set PTT"})) return false;
+
+    // Conversely, a command notification must not silence a new readback outage.
+    RadioFaults::getMode.always(-RIG_EPROTO);
+    f.controller.requestCurrentFrequencyMode();
+    f.controller.requestCurrentFrequencyMode();
+    return f.reportsErrors({readError, "Cannot set PTT", readError});
+}
+
+struct ErrorSourceProbe : IRigController
+{
+    void connect() override {}
+    void disconnect() override {}
+    bool isConnected() override { return false; }
+};
+
+bool queuedRigErrorsRequireCurrentOwnership()
+{
+    auto source = std::make_shared<ErrorSourceProbe>();
+    std::shared_ptr<IRigController> active = source;
+    std::vector<std::string> delivered;
+    auto queued = [origin = std::weak_ptr<IRigController>(source), &active, &delivered]() {
+        if (IsCurrentRigErrorSource(origin, active))
+            delivered.push_back("original error details");
+    };
+
+    // Current startup errors must pass even before the controller is connected.
+    queued();
+    if (delivered != std::vector<std::string>{"original error details"}) return false;
+    active = std::make_shared<ErrorSourceProbe>();
+    queued(); // Old controller still alive, but replaced before UI processing.
+    if (delivered.size() != 1) return false;
+    active.reset();
+    queued(); // No active controller.
+    if (delivered.size() != 1) return false;
+
+    // Equal addresses alone are insufficient: these are different owners.
+    std::shared_ptr<IRigController> differentOwner(source.get(), [](IRigController*) {});
+    if (IsCurrentRigErrorSource(std::weak_ptr<IRigController>(source), differentOwner)) return false;
+    differentOwner.reset();
+    std::weak_ptr<IRigController> expired = source;
+    source.reset();
+    if (!expired.expired()) return false; // The queued callback must not retain it.
+    active = std::make_shared<ErrorSourceProbe>();
+    queued();
+    return delivered.size() == 1;
+}
+
+bool queuedRigErrorsRejectReusedAddresses()
+{
+    alignas(ErrorSourceProbe) unsigned char storage[sizeof(ErrorSourceProbe)];
+    auto makeSource = [&]() {
+        return std::shared_ptr<IRigController>(new (storage) ErrorSourceProbe,
+            [](IRigController* p) { static_cast<ErrorSourceProbe*>(p)->~ErrorSourceProbe(); });
+    };
+    auto original = makeSource();
+    auto* address = original.get();
+    std::weak_ptr<IRigController> expired = original;
+    original.reset();
+    auto replacement = makeSource();
+    return expired.expired() && replacement.get() == address &&
+        !IsCurrentRigErrorSource(expired, replacement);
+}
+
 bool usesCurrentVfoWhenRadioWontSayWhichIsSelected()
 {
     Fixture f;
@@ -2078,6 +2247,17 @@ int main()
     executeTestCase("reportsErrorOnceRadioStopsAnswering (frequency)", []() { 
         return reportsErrorOnceRadioStopsAnswering(RadioFaults::getFreq, "Could not get current frequency"); 
     });
+    executeTestCase("readbackNotificationsResetOnlyAfterCompleteRecovery (mode)", []() {
+        return readbackNotificationsResetOnlyAfterCompleteRecovery(RadioFaults::getMode, "Could not retrieve current radio mode");
+    });
+    executeTestCase("readbackNotificationsResetOnlyAfterCompleteRecovery (frequency)", []() {
+        return readbackNotificationsResetOnlyAfterCompleteRecovery(RadioFaults::getFreq, "Could not get current frequency");
+    });
+    executeTestCase("mixedReadbackFailuresShareCounter", mixedReadbackFailuresShareCounter);
+    executeTestCase("pttErrorAfterReadbackNotification", []() { return readbackErrorsDoNotSuppressPttErrors(false); });
+    executeTestCase("pttErrorAfterReadbackRecovery", []() { return readbackErrorsDoNotSuppressPttErrors(true); });
+    executeTestCase("queuedRigErrorsRequireCurrentOwnership", queuedRigErrorsRequireCurrentOwnership);
+    executeTestCase("queuedRigErrorsRejectReusedAddresses", queuedRigErrorsRejectReusedAddresses);
     executeTestCase("usesCurrentVfoWhenRadioWontSayWhichIsSelected", usesCurrentVfoWhenRadioWontSayWhichIsSelected);
     executeTestCase("doesNotChangeFrequencyOrModeIfRadioWontStopTransmitting", doesNotChangeFrequencyOrModeIfRadioWontStopTransmitting);
     executeTestCase("reportsErrorIfModeChangeBlockedByTransmit", reportsErrorIfModeChangeBlockedByTransmit);
