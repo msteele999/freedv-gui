@@ -82,7 +82,7 @@ The `wav` directory contains test files of modulated audio that you can use to t
 
 The `w2mws` branch is the stable W2MWS release branch. It retains Independent and Notebook workspaces, themes, Reporter, Callsign Watchlist, and RADEV1 operation while incorporating compatible upstream improvements.
 
-Stable release `v3.0-dev-W2MWS.23` follows `.21`. Version `.22` is intentionally skipped to maintain the established numbering offset between stable and RADEV2 experimental releases.
+Stable release `v3.0-dev-W2MWS.24` follows `.23`. Version `.22` was intentionally skipped between `.21` and `.23` to maintain the established numbering offset between stable and RADEV2 experimental releases.
 
 ## Relationship to FreeDV
 

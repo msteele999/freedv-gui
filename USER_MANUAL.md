@@ -5,6 +5,33 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
+## W2MWS Stable Release .24
+
+This manual describes stable W2MWS release `v3.0-dev-W2MWS.24`, application version
+`3.0.0-dev-W2MWS.24`. This independent fork incorporates upstream `v3.0-dev`
+through commit `7f6b05a4`, together with W2MWS workspaces, themes, Reporter and
+Callsign Watchlist enhancements. Stable supports RADEV1 only; RADEV2 is available
+separately in experimental releases. See the W2MWS .24 release notes below.
+
+## Discontinuation of Decoded Speech (Speech-to-Text)
+
+Decoded Speech transcription has been permanently discontinued because of its
+processor and memory requirements, compatibility concerns with older processors,
+and limited community adoption. The transcription window, settings, models and
+processing engine are no longer included.
+
+Controlled Windows RADEV1 decoding benchmarks measured approximately 96% lower
+application CPU utilization after removal of the transcription engine. The former
+implementation incurred significant overhead even with its window closed. This
+is a previously measured application CPU result, not a new .24 performance claim
+or a modem sensitivity measurement.
+
+Users wishing to retain transcription may continue using stable
+`v3.0-dev-W2MWS.21` or experimental `v3.0-dev-W2MWS-radev2.11`. These legacy releases
+remain available on GitHub, but transcription will receive no further development,
+maintenance or support. Normal digital voice decoding, native RADE text and
+callsign functionality, and decoded-audio recording are unaffected.
+
 # Getting Started
 
 This section contains instructions to help you get started.
@@ -527,7 +554,7 @@ analog SSB and Skype as anchors for a rough guide to audio quality:
 Mode | Min SNR | Fading | Latency | Speech Bandwidth | Speech Quality
 --- | :---: | :---: | :---: | :---: | :---:
 SSB | 0 | 8/10 | low | 2600 | 5/10
-RADE | -5 | 8/10 | low | 8000 | 7/10
+RADEV1 | -2 | 8/10 | medium | 8000 | 7/10
 Skype | - |- | medium | 8000 | 8/10
 
 The Min SNR is roughly the SNR where you cannot converse without
@@ -537,6 +564,10 @@ is a few dB higher. The Fading column shows how robust the mode is to
 HF Fading channels, higher is more robust.
 
 ## FreeDV RADE
+
+In this stable W2MWS release, RADE means RADEV1. The separate experimental RADEV2
+implementation is not included. The table describes radio-channel performance,
+not application CPU utilization.
 
 RADE is a new mode with state-of-the-art performance, it is a contraction of Radio AutoencoDEr so-named because the modulation encoding uses a Machine-Learning method where the modulation and demodulation are achieved by training on a large number of speech samples over a modelled radio channel with typical propagation disturbances in phase and amplitude as found in HF radio. The speech is synthesised using the FARGAN neural vocoder (Frame-wise Auto-Regressive GAN) where GAN is a Generative Adversarial Network).
 
@@ -592,6 +623,23 @@ Please send the developers an off air recording of the signal.  FreeDV can recor
 With a recording we can reproduce your exact problem.  If we can reproduce it we can fix it. Recordings are much more useful than anecdotes or subjective reports like "FreeDV doesn't work", "SSB is better", or "On 23 December it didn't work well on grid location XYZ".  With subjective reports problems are impossible to reproduce, cannot be fixed, and you are unlikely to get the attention of the developers.
 
 # Multiple Panes in GUI window
+
+## W2MWS Workspaces
+
+Use the **Workspace** selector to choose **Notebook** or **Independent**. Notebook
+keeps the signal displays in the main window; Independent places them in separate
+windows alongside the Control window. Return to receive and stop any voice-keyer
+operation before switching. Display visibility controls remain available, and
+the selected workspace and window geometry are saved across sessions.
+
+The FreeDV Reporter and Callsign Watchlist remain available in both workspaces.
+In Reporter, choose **Watchlist > Open Callsign Watchlist** to manage callsigns and
+view their Reporter presence and observation history. **Add to Watchlist** and
+**Remove from Watchlist** are also available from Reporter's callsign context
+menu. See the [Callsign Watchlist guide](https://github.com/msteele999/freedv-gui/blob/w2mws/docs/CALLSIGN_WATCHLIST.md)
+for details.
+
+## Notebook Panes
 
 It is possible to have multiple panes opened within the GUI window for example, to observe both the Waterfall and Spectrum Tabs. New panes may be added above, below, left or right of existing panes.
 
@@ -908,10 +956,40 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 # Release Notes
 
+## W2MWS Stable .24
+
+Release tag: `v3.0-dev-W2MWS.24`. Application version: `3.0.0-dev-W2MWS.24`.
+Upstream integration baseline: `v3.0-dev` through `7f6b05a4`.
+
+* Upgrade wxWidgets from 3.3.4 to 3.4.0 (upstream PR #1691), retaining the
+  existing W2MWS dependency patches.
+* Add a Cocoa static-box geometry correction addressing controls moving upward
+  and disappearing in Independent Workspace. Native size measurement is retained,
+  with subtree geometry restored afterward. Runtime validation of this correction
+  remains outstanding.
+* Describe Hamlib errors as "Hamlib radio control error:" while preserving their
+  underlying details. Readback notifications are independent of connection and
+  command notifications: one failed retrieval is tolerated, consecutive failures
+  notify once per outage, and only complete mode-and-frequency retrieval re-arms
+  readback notification. Queued errors from obsolete controllers are rejected;
+  current-controller startup errors remain eligible for display. The underlying
+  intermittent radio protocol failure has not been diagnosed or resolved.
+* Incorporate the upstream first-frequency-update initialization fix (PR #1683,
+  thanks @sq9fk!), initializing the connection-update flag to false.
+* Retain RADEV1 operation, native RADE text/callsigns, Independent and Notebook
+  workspaces, themes, Reporter, Callsign Watchlist and existing radio/TX safeguards.
+  Decoded Speech transcription remains permanently discontinued as described above.
+
+The reported missing SNR plot axis labels on macOS are not claimed fixed by this
+release. No new measured performance improvement is claimed for these changes.
+
 ## V3.0.0 TBD 2026
 
+The following entries retain upstream history and attribution. RADEV2-specific
+entries describe upstream/experimental work, not support in stable W2MWS.
+
 1. Enhancements:
-    * RADEV2: Standardize mode as USB. (PR #1397, #1454, #1654) - thanks @barjac!
+    * Upstream RADEV2 (experimental only): Standardize mode as USB. (PR #1397, #1454, #1654) - thanks @barjac!
     * Combine all configuration into Settings->Edit Settings. (PR #1418, #1511)
     * Rework Easy Setup window into new Setup Wizard. (PR #1418, #1432, #1513)
     * Add ability to record both the raw and decoded RX audio. (PR #1501)
