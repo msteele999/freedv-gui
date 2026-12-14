@@ -4,6 +4,40 @@ class="header-section-number">1</span> Introduction</h1>
 macOS for running FreeDV on a desktop PC or laptop.</p>
 <p>This is a live document. Notes on new FreeDV features are being added
 as they are developed.</p>
+<h2 data-number="1.1" id="w2mws-radev2-experimental-release-.14"><span
+class="header-section-number">1.1</span> W2MWS RADEV2 Experimental
+Release .14</h2>
+<p>This manual describes experimental release
+<code>v3.0-dev-W2MWS-radev2.14</code>, application version
+<code>3.0.0-dev-W2MWS-radev2.14</code>. It incorporates upstream
+<code>v3.0-dev</code> through commit <code>7f6b05a4</code> and
+applicable documentation improvements from W2MWS stable .24
+(<code>6c45355e</code>). This experimental client supports both RADEV1
+and RADEV2; stable W2MWS remains RADEV1-only. RADEV2 remains
+experimental and intended for testing. The existing experimental
+expiration behavior and application/package identity are retained.</p>
+<h2 data-number="1.2"
+id="discontinuation-of-decoded-speech-speech-to-text"><span
+class="header-section-number">1.2</span> Discontinuation of Decoded
+Speech (Speech-to-Text)</h2>
+<p>Decoded Speech transcription has been permanently discontinued
+because of its processor and memory requirements, compatibility concerns
+with older processors, and limited community adoption. The transcription
+window, settings, models and processing engine are no longer
+included.</p>
+<p>Controlled Windows RADEV1 decoding benchmarks measured approximately
+96% lower application CPU utilization after removal of the transcription
+engine. The former implementation incurred significant overhead even
+with its window closed. This is a previously measured application CPU
+result, not a new .14 performance claim or a modem sensitivity
+measurement.</p>
+<p>Users wishing to retain transcription may continue using stable
+<code>v3.0-dev-W2MWS.21</code> or experimental
+<code>v3.0-dev-W2MWS-radev2.11</code>. These legacy releases remain
+available on GitHub, but transcription will receive no further
+development, maintenance or support. Normal digital voice decoding,
+native RADE text and callsign functionality, and decoded-audio recording
+are unaffected.</p>
 <h1 data-number="2" id="getting-started"><span
 class="header-section-number">2</span> Getting Started</h1>
 <p>This section contains instructions to help you get started.</p>
@@ -860,6 +894,25 @@ fixed, and you are unlikely to get the attention of the developers.</p>
 <h1 data-number="13" id="multiple-panes-in-gui-window"><span
 class="header-section-number">13</span> Multiple Panes in GUI
 window</h1>
+<h2 data-number="13.1" id="w2mws-workspaces"><span
+class="header-section-number">13.1</span> W2MWS Workspaces</h2>
+<p>Use the <strong>Workspace</strong> selector to choose
+<strong>Notebook</strong> or <strong>Independent</strong>. Notebook
+keeps the signal displays in the main window; Independent places them in
+separate windows alongside the Control window. Return to receive and
+stop any voice-keyer operation before switching. Display visibility
+controls remain available, and the selected workspace and window
+geometry are saved across sessions.</p>
+<p>The FreeDV Reporter and Callsign Watchlist remain available in both
+workspaces. In Reporter, choose <strong>Watchlist &gt; Open Callsign
+Watchlist</strong> to manage callsigns and view their Reporter presence
+and observation history. <strong>Add to Watchlist</strong> and
+<strong>Remove from Watchlist</strong> are also available from
+Reporter’s callsign context menu. See the <a
+href="https://github.com/msteele999/freedv-gui/blob/experimental/radev2/docs/CALLSIGN_WATCHLIST.md">Callsign
+Watchlist guide</a> for details.</p>
+<h2 data-number="13.2" id="notebook-panes"><span
+class="header-section-number">13.2</span> Notebook Panes</h2>
 <p>It is possible to have multiple panes opened within the GUI window
 for example, to observe both the Waterfall and Spectrum Tabs. New panes
 may be added above, below, left or right of existing panes.</p>
@@ -1243,8 +1296,49 @@ speech codec bits</td>
 </table>
 <h1 data-number="19" id="release-notes"><span
 class="header-section-number">19</span> Release Notes</h1>
-<h2 data-number="19.1" id="v3.0.0-tbd-2026"><span
-class="header-section-number">19.1</span> V3.0.0 TBD 2026</h2>
+<h2 data-number="19.1" id="w2mws-radev2-experimental-.14"><span
+class="header-section-number">19.1</span> W2MWS RADEV2 Experimental
+.14</h2>
+<p>Release tag: <code>v3.0-dev-W2MWS-radev2.14</code>. Application
+version: <code>3.0.0-dev-W2MWS-radev2.14</code>. Upstream integration
+baseline: <code>v3.0-dev</code> through <code>7f6b05a4</code>.</p>
+<ul>
+<li>Upgrade wxWidgets from 3.3.4 to 3.4.0 (upstream PR #1691), retaining
+the existing W2MWS dependency patches.</li>
+<li>Add a Cocoa static-box geometry correction addressing controls
+moving upward and disappearing in Independent Workspace. Native size
+measurement is retained, with subtree geometry restored afterward.
+Runtime validation of this correction remains outstanding.</li>
+<li>Describe Hamlib errors as “Hamlib radio control error:” while
+preserving their underlying details. Readback notifications are
+independent of connection and command notifications: one failed
+retrieval is tolerated, consecutive failures notify once per outage, and
+only complete mode-and-frequency retrieval re-arms readback
+notification. Queued errors from obsolete controllers are rejected;
+current-controller startup errors remain eligible for display. The
+underlying intermittent radio protocol failure has not been diagnosed or
+resolved.</li>
+<li>Incorporate the upstream first-frequency-update initialization fix
+(PR #1683, thanks <span class="citation"
+data-cites="sq9fk">@sq9fk</span>!), initializing the connection-update
+flag to false.</li>
+<li>Retain both RADEV1 and RADEV2, selection while stopped and
+persistence across sessions, separate configurable Reporter servers, and
+RADEV2 compound callsigns. The modes remain incompatible over the air.
+Mode-specific performance figures and RADEV1 callsign limitations are
+unchanged.</li>
+<li>Retain sideband selection, DIG-L fallback, delayed QSY, confirmed
+CAT readback, frequency-only restoration, TX drain/EOO/VOX safeguards,
+and stale-session checks.</li>
+<li>Retain native RADE text/callsigns, Independent and Notebook
+workspaces, themes, Reporter and Callsign Watchlist. Decoded Speech
+transcription remains permanently discontinued as described above.</li>
+</ul>
+<p>The reported missing SNR plot axis labels on macOS are not claimed
+fixed by this release. No new measured performance improvement is
+claimed for these changes.</p>
+<h2 data-number="19.2" id="v3.0.0-tbd-2026"><span
+class="header-section-number">19.2</span> V3.0.0 TBD 2026</h2>
 <ol type="1">
 <li>Enhancements:
 <ul>
@@ -1359,8 +1453,8 @@ removed due to low use; upstream also removed RADEV1 in favour of
 RADEV2. The W2MWS experimental client retains RADEV1 alongside RADEV2.
 FreeDV 2.4.x remains available for the older 700D/700E/1600
 modes.</em></p>
-<h2 data-number="19.2" id="v2.4.2-tbd-2026"><span
-class="header-section-number">19.2</span> V2.4.2 TBD 2026</h2>
+<h2 data-number="19.3" id="v2.4.2-tbd-2026"><span
+class="header-section-number">19.3</span> V2.4.2 TBD 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1450,8 +1544,8 @@ sharing a hub. (PR #1652)</li>
 when freedv-backend checks them. (PR #1682)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.3" id="v2.4.1-october-2026"><span
-class="header-section-number">19.3</span> V2.4.1 October 2026</h2>
+<h2 data-number="19.4" id="v2.4.1-october-2026"><span
+class="header-section-number">19.4</span> V2.4.1 October 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1683,8 +1777,8 @@ device. (PR #1591)</li>
 #60)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.4" id="v2.4.0-august-2026"><span
-class="header-section-number">19.4</span> V2.4.0 August 2026</h2>
+<h2 data-number="19.5" id="v2.4.0-august-2026"><span
+class="header-section-number">19.5</span> V2.4.0 August 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1797,8 +1891,8 @@ data-cites="barjac">@barjac</span>!</li>
 #1435)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.5" id="earlier-than-v2.3.0"><span
-class="header-section-number">19.5</span> Earlier than V2.3.0</h2>
+<h2 data-number="19.6" id="earlier-than-v2.3.0"><span
+class="header-section-number">19.6</span> Earlier than V2.3.0</h2>
 <p>See <a
 href="https://github.com/freedv/freedv-gui/blob/master/CHANGELOG_OLD.md">this</a>
 for more information about changes in versions prior to 2.3.0.</p>

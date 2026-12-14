@@ -5,6 +5,35 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
+## W2MWS RADEV2 Experimental Release .14
+
+This manual describes experimental release `v3.0-dev-W2MWS-radev2.14`, application
+version `3.0.0-dev-W2MWS-radev2.14`. It incorporates upstream `v3.0-dev` through
+commit `7f6b05a4` and applicable documentation improvements from W2MWS stable .24
+(`6c45355e`). This experimental client supports both RADEV1 and RADEV2; stable
+W2MWS remains RADEV1-only. RADEV2 remains experimental and intended for testing.
+The existing experimental expiration behavior and application/package identity
+are retained.
+
+## Discontinuation of Decoded Speech (Speech-to-Text)
+
+Decoded Speech transcription has been permanently discontinued because of its
+processor and memory requirements, compatibility concerns with older processors,
+and limited community adoption. The transcription window, settings, models and
+processing engine are no longer included.
+
+Controlled Windows RADEV1 decoding benchmarks measured approximately 96% lower
+application CPU utilization after removal of the transcription engine. The former
+implementation incurred significant overhead even with its window closed. This
+is a previously measured application CPU result, not a new .14 performance claim
+or a modem sensitivity measurement.
+
+Users wishing to retain transcription may continue using stable
+`v3.0-dev-W2MWS.21` or experimental `v3.0-dev-W2MWS-radev2.11`. These legacy releases
+remain available on GitHub, but transcription will receive no further development,
+maintenance or support. Normal digital voice decoding, native RADE text and
+callsign functionality, and decoded-audio recording are unaffected.
+
 # Getting Started
 
 This section contains instructions to help you get started.
@@ -621,6 +650,23 @@ With a recording we can reproduce your exact problem.  If we can reproduce it we
 
 # Multiple Panes in GUI window
 
+## W2MWS Workspaces
+
+Use the **Workspace** selector to choose **Notebook** or **Independent**. Notebook
+keeps the signal displays in the main window; Independent places them in separate
+windows alongside the Control window. Return to receive and stop any voice-keyer
+operation before switching. Display visibility controls remain available, and
+the selected workspace and window geometry are saved across sessions.
+
+The FreeDV Reporter and Callsign Watchlist remain available in both workspaces.
+In Reporter, choose **Watchlist > Open Callsign Watchlist** to manage callsigns and
+view their Reporter presence and observation history. **Add to Watchlist** and
+**Remove from Watchlist** are also available from Reporter's callsign context
+menu. See the [Callsign Watchlist guide](https://github.com/msteele999/freedv-gui/blob/experimental/radev2/docs/CALLSIGN_WATCHLIST.md)
+for details.
+
+## Notebook Panes
+
 It is possible to have multiple panes opened within the GUI window for example, to observe both the Waterfall and Spectrum Tabs. New panes may be added above, below, left or right of existing panes.
 
 A new visible pane is created by hovering the cursor over the required Tab, click and hold the left mouse button and drag the Tab to the required position and releasing the mouse button. If currently two panes are stacked vertically a third pane may be added either beside either pane or to the left/right of both panes.  If the Tab is required adjacent to both panes then it must be dragged to the left/right of the junction of the existing Tabs.
@@ -935,6 +981,39 @@ FEC | Forward Error Correction - extra bits to we send to protect the speech cod
 LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 # Release Notes
+
+## W2MWS RADEV2 Experimental .14
+
+Release tag: `v3.0-dev-W2MWS-radev2.14`. Application version: `3.0.0-dev-W2MWS-radev2.14`.
+Upstream integration baseline: `v3.0-dev` through `7f6b05a4`.
+
+* Upgrade wxWidgets from 3.3.4 to 3.4.0 (upstream PR #1691), retaining the
+  existing W2MWS dependency patches.
+* Add a Cocoa static-box geometry correction addressing controls moving upward
+  and disappearing in Independent Workspace. Native size measurement is retained,
+  with subtree geometry restored afterward. Runtime validation of this correction
+  remains outstanding.
+* Describe Hamlib errors as "Hamlib radio control error:" while preserving their
+  underlying details. Readback notifications are independent of connection and
+  command notifications: one failed retrieval is tolerated, consecutive failures
+  notify once per outage, and only complete mode-and-frequency retrieval re-arms
+  readback notification. Queued errors from obsolete controllers are rejected;
+  current-controller startup errors remain eligible for display. The underlying
+  intermittent radio protocol failure has not been diagnosed or resolved.
+* Incorporate the upstream first-frequency-update initialization fix (PR #1683,
+  thanks @sq9fk!), initializing the connection-update flag to false.
+* Retain both RADEV1 and RADEV2, selection while stopped and persistence across
+  sessions, separate configurable Reporter servers, and RADEV2 compound callsigns.
+  The modes remain incompatible over the air. Mode-specific performance figures
+  and RADEV1 callsign limitations are unchanged.
+* Retain sideband selection, DIG-L fallback, delayed QSY, confirmed CAT readback,
+  frequency-only restoration, TX drain/EOO/VOX safeguards, and stale-session checks.
+* Retain native RADE text/callsigns, Independent and Notebook workspaces, themes,
+  Reporter and Callsign Watchlist.
+  Decoded Speech transcription remains permanently discontinued as described above.
+
+The reported missing SNR plot axis labels on macOS are not claimed fixed by this
+release. No new measured performance improvement is claimed for these changes.
 
 ## V3.0.0 TBD 2026
 

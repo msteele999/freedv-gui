@@ -80,6 +80,17 @@ The `wav` directory contains test files of modulated audio that you can use to t
 
 ## Experimental Development Branch
 
+Experimental release `v3.0-dev-W2MWS-radev2.14` (application version
+`3.0.0-dev-W2MWS-radev2.14`) follows `.13`. It incorporates upstream `v3.0-dev`
+through `7f6b05a4`, including wxWidgets 3.4.0 and the first-frequency-update
+initialization fix, together with the W2MWS Cocoa static-box geometry correction
+and improved Hamlib readback/command error notification handling.
+
+The Cocoa correction still requires runtime validation. The underlying Hamlib
+protocol error remains unresolved, and missing macOS SNR axis labels are not
+claimed fixed. No new measured performance improvement is claimed. See the
+[user manual release notes](USER_MANUAL.md#w2mws-radev2-experimental-.14).
+
 The `experimental/radev2` branch supports both RADEV1 and RADEV2. Select the mode while the modem is stopped; the selection persists across sessions. The modes use separate Reporter servers and are not interoperable over the air, so both stations must select the same mode. RADEV1 retains its limit of eight transmitted callsign characters at end of over; RADEV2 supports longer compound callsigns of up to 32 characters.
 
 Mistuning arrows apply specifically to RADEV2. Spectrum and waterfall tuning controls remain available in both modes and in both Independent and Notebook workspaces. Themes, Reporter, Callsign Watchlist, and native RADE text and callsign functionality remain available.
