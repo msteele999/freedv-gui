@@ -405,7 +405,7 @@ def test_unreachable():
             app.wait_until(lambda: app.get("main.btnOnOff")["enabled"], description="FreeDV to start")
             app.wait_until(lambda: errors(app), timeout=30, description="FreeDV to say that it can't reach the radio")
             messages = errors(app)
-            check(all(message.startswith("Couldn't connect to Radio with hamlib") for message in messages),
+            check(all(message.startswith("Hamlib radio control error:") for message in messages),
                   "Messages displayed are %r" % messages)
             app.message_boxes(clear=True)
 

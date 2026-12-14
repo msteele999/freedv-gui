@@ -96,6 +96,7 @@ HamlibRigController::HamlibRigController(std::string rigName, std::string serial
     , destroying_(false)
     , rigResponseTime_(0)
     , errorEncountered_(false)
+    , readbackErrorNotified_(false)
     , getFreqModeErrorCount_(0)
 {
     // Perform initial load of rig list if this is our first time being created.
@@ -125,6 +126,7 @@ HamlibRigController::HamlibRigController(int rigIndex, std::string serialPort, c
     , destroying_(false)
     , rigResponseTime_(0)
     , errorEncountered_(false)
+    , readbackErrorNotified_(false)
     , getFreqModeErrorCount_(0)
 {
     // Perform initial load of rig list if this is our first time being created.
@@ -401,6 +403,7 @@ void HamlibRigController::connectImpl_()
     origFreq_ = 0;
     origMode_ = RIG_MODE_NONE;
     errorEncountered_ = false;
+    readbackErrorNotified_ = false;
     getFreqModeErrorCount_ = 0;
 
     auto tmpRig = rig_init(RigList_[rigIndex]->rig_model);
@@ -893,11 +896,11 @@ modeAttempt:
         noteModeReadback_(UNKNOWN);
         log_debug("rig_get_mode: error = %s ", rigerror(result));
         getFreqModeErrorCount_++;
-        if (!errorEncountered_ && getFreqModeErrorCount_ > MAX_GET_FREQUENCY_ERR_COUNT)
+        if (!readbackErrorNotified_ && getFreqModeErrorCount_ > MAX_GET_FREQUENCY_ERR_COUNT)
         {
             std::string errMsg = std::string("Could not retrieve current radio mode: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
+            readbackErrorNotified_ = true;
             onRigError(this, errMsg);
-            errorEncountered_ = true;
         }
     }
     else if (result != RIG_OK)
@@ -920,11 +923,11 @@ freqAttempt:
             
             getFreqModeErrorCount_++;
 
-            if (!errorEncountered_ && getFreqModeErrorCount_ > MAX_GET_FREQUENCY_ERR_COUNT)
+            if (!readbackErrorNotified_ && getFreqModeErrorCount_ > MAX_GET_FREQUENCY_ERR_COUNT)
             {
                 std::string errMsg = std::string("Could not get current frequency: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
+                readbackErrorNotified_ = true;
                 onRigError(this, errMsg);
-                errorEncountered_ = true;
             }
         }
         else if (result != RIG_OK)
@@ -986,6 +989,7 @@ freqAttempt:
             // Reset get freq/mode error count since we don't want intermittent errors
             // to cause a popup.
             getFreqModeErrorCount_ = 0;
+            readbackErrorNotified_ = false;
 
             noteModeReadback_(currMode);
             if (diglFallbackRequested_ && currMode == LSB)
