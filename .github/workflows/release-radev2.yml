@@ -16,7 +16,7 @@ on:
         required: true
         type: string
       macos_run_id:
-        description: 'Standard macOS CI run with successful dist-pgo-build, or successful cmake-macos-intel-fallback.yml run'
+        description: 'Standard macOS CI run with successful dist-pgo-build, or successful universal fallback run (cmake-macos-intel-fallback.yml)'
         required: true
         type: string
 
@@ -114,6 +114,22 @@ jobs:
                   )
               }
 
+          def fallback_host(jobs):
+              validation = [job for job in jobs if job["name"] == "build-universal"]
+              require(len(validation) == 1, "Expected exactly one fallback validation job")
+              allowed = {"macos-26-intel": ("X64", "x86_64"), "macos-15": ("ARM64", "arm64")}
+              labels = set(validation[0]["labels"]) & set(allowed)
+              require(len(labels) == 1, "Missing or ambiguous fallback runner label")
+              label = labels.pop()
+              return label, *allowed[label]
+
+          def deployment_version(value):
+              require(isinstance(value, str) and re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", value),
+                      f"Missing or invalid fallback deployment version: {value!r}")
+              parts = tuple(int(part) for part in value.split("."))
+              require(parts + (0,) * (3 - len(parts)) <= (11, 0, 0),
+                      f"Fallback requires macOS newer than 11.0: {value}")
+
           def validate_run(platform, run_id, workflow):
               run = api(f"actions/runs/{run_id}")
               require(str(run["id"]) == run_id, f"Wrong {platform} run returned")
@@ -132,17 +148,17 @@ jobs:
                   jobs = list_all(f"actions/runs/{run_id}/jobs?filter=latest", "jobs")
                   if producer == MACOS_FALLBACK:
                       require(run["conclusion"] == "success" and run["event"] == "workflow_dispatch",
-                              "macOS Intel fallback workflow did not succeed")
+                              "macOS universal fallback workflow did not succeed")
                       validation = [job for job in jobs if job["name"] == "build-universal"]
                       require(len(validation) == 1 and validation[0]["status"] == "completed" and
-                              validation[0]["conclusion"] == "success" and
-                              "macos-26-intel" in validation[0]["labels"],
-                              "macOS Intel fallback validation job did not succeed on the Intel runner")
+                              validation[0]["conclusion"] == "success",
+                              "macOS universal fallback validation job did not succeed")
+                      fallback_host(jobs)
                       for name in ("Validate application and packaged DMG", "Ensure validation image is detached",
                                    "Stash validated disk image", "Stash validation manifest"):
                           require(any(step["name"] == name and step["status"] == "completed" and
                                       step["conclusion"] == "success" for step in validation[0]["steps"]),
-                                  f"macOS Intel fallback step did not succeed: {name}")
+                                  f"macOS universal fallback step did not succeed: {name}")
                   else:
                       require(any(job["name"] == "dist-pgo-build" and
                                   job["status"] == "completed" and job["conclusion"] == "success"
@@ -254,7 +270,7 @@ jobs:
 
           def validate_fallback_manifest(manifest, run, artifact, dmg):
               require(manifest["schema_version"] == 1 and manifest["status"] == "passed",
-                      "Unsupported or unsuccessful macOS Intel fallback manifest")
+                      "Unsupported or unsuccessful macOS universal fallback manifest")
               require(manifest["repository"] == REPO and manifest["source_commit"] == run["head_sha"] and
                       manifest["workflow_sha"] == run["head_sha"] and
                       manifest["run_id"] == str(run["id"]) and
@@ -264,8 +280,20 @@ jobs:
                                                  f"refs/tags/{run['head_branch']}") and
                       manifest["workflow_ref"] == f"{REPO}/{run['path']}@{manifest['source_ref']}",
                       "Fallback manifest workflow/source ref mismatch")
-              require(manifest["runner_architecture"] == "X64" and
-                      manifest["host_architecture"] == "x86_64", "Fallback manifest is not from an Intel host")
+              jobs = list_all(f"actions/runs/{run['id']}/jobs?filter=latest", "jobs")
+              label, runner_arch, host_arch = fallback_host(jobs)
+              require(manifest["runner_architecture"] == runner_arch and
+                      manifest["host_architecture"] == host_arch, "Fallback manifest runner/host mismatch")
+              if label == "macos-15" or "runner_label" in manifest:
+                  require(manifest.get("runner_label") == label, "Fallback manifest runner label mismatch")
+              # Schema 1 Intel manifests predate deployment evidence. Preserve
+              # them; ARM64 producers must supply the new evidence in full.
+              deployment = manifest.get("deployment_target_validation")
+              if label == "macos-15" or "deployment_target_validation" in manifest:
+                  require(isinstance(deployment, dict) and deployment.get("status") == "passed" and
+                          deployment.get("maximum_macos") == "11.0", "Missing fallback deployment validation")
+                  require(manifest["verified_cmake_configuration"].get("CMAKE_OSX_DEPLOYMENT_TARGET") == "11.0",
+                          "Unexpected fallback CMake deployment target")
               expected_build = {
                   "BUILD_TYPE": "Release", "UT_ENABLE": "0", "UNIV_BUILD": "1", "BUILD_DEPS": "1",
                   "ENABLE_LTO": "0", "PGO_INSTRUMENT": "0", "PGO_USE_PROFILE": "",
@@ -298,6 +326,14 @@ jobs:
                           bundle["signature"]["verification"] and
                           "Signature=adhoc" in bundle["signature"]["details"],
                           f"Fallback {key} validation/signature did not pass")
+                  if deployment is not None:
+                      targets = bundle.get("deployment_targets")
+                      require(isinstance(targets, dict), "Missing fallback bundle deployment metadata")
+                      deployment_version(targets.get("default"))
+                      require(isinstance(targets.get("by_architecture"), dict),
+                              "Invalid fallback architecture-specific deployment metadata")
+                      for value in targets["by_architecture"].values():
+                          deployment_version(value)
                   files = bundle["mach_o_files"]
                   require(files and len({item["path"] for item in files}) == len(files),
                           f"Empty or duplicate fallback Mach-O inventory: {key}")
@@ -309,6 +345,13 @@ jobs:
                               set(item["slices"]) == {"x86_64", "arm64"} and
                               re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) and item["signature_verification"],
                               f"Invalid fallback universal Mach-O validation: {item['path']}")
+                      if deployment is not None:
+                          for arch in ("x86_64", "arm64"):
+                              slice_info = item["slices"][arch]
+                              require(slice_info.get("deployment_command") in
+                                      ("LC_BUILD_VERSION", "LC_VERSION_MIN_MACOSX"),
+                                      "Missing fallback Mach-O deployment command")
+                              deployment_version(slice_info.get("minimum_macos"))
                   require(bundle["dependency_edges"] and bundle["rpath_contexts"] and
                           {entry["architecture"] for entry in bundle["rpath_contexts"]} == {"x86_64", "arm64"},
                           f"Missing fallback architecture dependency validation: {key}")
@@ -400,7 +443,8 @@ jobs:
               notes.append(f"- {platform}: https://github.com/{REPO}/actions/runs/{run_id} "
                            f"(commit `{runs[platform]['head_sha']}`)")
           if fallback_manifest is not None:
-              notes.extend(["", "macOS: Intel fallback build; universal x86_64 + arm64, non-PGO, LTO disabled, "
+              notes.extend(["", f"macOS: universal fallback build on {fallback_manifest['host_architecture']}; "
+                            "universal x86_64 + arm64, non-PGO, LTO disabled, "
                             "ad hoc signed (no Developer ID signing or notarization). "
                             "Native ARM64 runtime testing was not performed."])
           notes.extend(["", "Installer SHA-256 checksums:", "", "```text"])
