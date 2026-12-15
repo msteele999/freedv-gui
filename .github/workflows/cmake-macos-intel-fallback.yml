@@ -1,4 +1,4 @@
-name: Build FreeDV (macOS Intel Fallback)
+name: Build FreeDV (macOS Universal Fallback)
 
 on:
   # GitHub requires this workflow path on the default branch before dispatch.
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-universal:
-    runs-on: macos-26-intel
+    runs-on: macos-15
     timeout-minutes: 180
     defaults:
       run:
@@ -37,23 +37,60 @@ jobs:
       CC: /usr/bin/clang
       CXX: /usr/bin/clang++
       OBJCXX: /usr/bin/clang++
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_UPGRADE: '1'
 
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Verify Intel host and select SDK
+      - name: Verify ARM64 host, Xcode and SDK
         run: |
-          test "$(uname -m)" = x86_64
-          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = arm64
+          test "$RUNNER_ARCH" = ARM64
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version | grep -Fx 'Xcode 16.4'
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          test -d "$sdk"
+          case "$sdk" in "$DEVELOPER_DIR"/*) ;; *) exit 1 ;; esac
+          xcrun --sdk macosx --show-sdk-version
+          for compiler in "$CC" "$CXX" "$OBJCXX"; do
+            "$compiler" --version | grep -F 'Apple clang version'
+            "$compiler" -dumpmachine | grep -E '^arm64-apple-darwin'
+          done
+          for compiler in clang clang++; do
+            resolved=$(xcrun --find "$compiler")
+            case "$resolved" in "$DEVELOPER_DIR"/*) ;; *) exit 1 ;; esac
+          done
+          echo "SDKROOT=$sdk" >> "$GITHUB_ENV"
 
-      # Match cmake-macos.yml's distribution prerequisites. No shared CI caches.
-      - name: Install needed packages
+      # Source-built distribution dependencies need Autotools and translations,
+      # not the NumPy/SoX/LLVM packages used for tests and PGO. No shared caches.
+      - name: Reuse tools and install missing prerequisites
         run: |
-          brew install automake libtool numpy sox llvm@20 lld@20 gettext # LLVM 21 incompatibilities: Homebrew/homebrew-core#235411
+          brew_prefix=$(brew --prefix)
+          export PATH="$brew_prefix/bin:$brew_prefix/opt/gettext/bin:$PATH"
+          missing=()
+          if ! command -v autoconf >/dev/null || ! command -v autoreconf >/dev/null; then missing+=(autoconf); fi
+          if ! command -v automake >/dev/null || ! command -v aclocal >/dev/null; then missing+=(automake); fi
+          if ! command -v glibtoolize >/dev/null; then missing+=(libtool); fi
+          if ! command -v msgfmt >/dev/null || ! command -v msgmerge >/dev/null; then missing+=(gettext); fi
+          if ! command -v cmake >/dev/null; then missing+=(cmake); fi
+          if ! command -v python3 >/dev/null; then missing+=(python); fi
+          if ! command -v pkg-config >/dev/null; then missing+=(pkgconf); fi
+          if ((${#missing[@]})); then brew install "${missing[@]}"; fi
+          for tool in autoconf autoreconf automake aclocal glibtoolize msgfmt msgmerge cmake python3 pkg-config; do
+            command -v "$tool"
+            "$tool" --version
+          done
+          glibtoolize --version | grep -F 'GNU libtool'
+          python3 -c 'import ensurepip, venv; import sys; print(sys.executable)'
+          python3 -m pip --version
+          printf '%s\n' "$brew_prefix/bin" "$brew_prefix/opt/gettext/bin" >> "$GITHUB_PATH"
 
       - name: Record build provenance
         run: |
@@ -61,6 +98,7 @@ jobs:
           import json
           import os
           from pathlib import Path
+          import shutil
           import subprocess
 
           def output(*args):
@@ -84,19 +122,29 @@ jobs:
               'run_id': os.environ['GITHUB_RUN_ID'],
               'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
               'runner_architecture': os.environ['RUNNER_ARCH'],
+              'runner_label': 'macos-15',
               'host_architecture': output('uname', '-m'),
               'runner_image': {key: os.environ.get(key) for key in ('ImageOS', 'ImageVersion')},
               'macos': output('sw_vers'),
               'xcode': output('xcodebuild', '-version'),
-              'developer_directory': output('xcode-select', '-p'),
+              'developer_directory': os.environ['DEVELOPER_DIR'],
+              'system_developer_directory': output('xcode-select', '-p'),
+              'resolved_compilers': {tool: output('xcrun', '--find', tool) for tool in ('clang', 'clang++')},
               'compilers': {key: {'path': os.environ[key], 'version': output(os.environ[key], '--version')}
                             for key in ('CC', 'CXX', 'OBJCXX')},
               'sdk': {'path': os.environ['SDKROOT'], 'version': output('xcrun', '--sdk', 'macosx', '--show-sdk-version')},
               'cmake': output('cmake', '--version'),
+              'tools': {tool: {'path': shutil.which(tool),
+                               'resolved_path': str(Path(shutil.which(tool)).resolve()),
+                               'version': output(tool, '--version')}
+                        for tool in ('autoconf', 'autoreconf', 'automake', 'aclocal', 'glibtoolize',
+                                     'msgfmt', 'msgmerge', 'cmake', 'python3', 'pkg-config', 'git', 'make', 'brew')},
+              'python_pip': output('python3', '-m', 'pip', '--version'),
+              'deployment_target': os.environ['MACOSX_DEPLOYMENT_TARGET'],
               'homebrew_packages': output('brew', 'list', '--versions'),
               'build_configuration': {key: os.environ[key] for key in keys},
-              'native_arm64_runtime_testing': 'NOT PERFORMED: this Intel workflow performs static validation only.',
-              'validation_scope': 'Mach-O slices, declared load-command dependency closure, ad hoc signatures and DMG integrity; no application execution or dynamic dlopen tracing.',
+              'native_arm64_runtime_testing': 'NOT PERFORMED: this workflow performs static validation only, regardless of host architecture.',
+              'validation_scope': 'Mach-O slices, deployment targets, bundle minimum OS, declared load-command dependency closure, ad hoc signatures and DMG integrity; no application execution or dynamic dlopen tracing.',
           }
           path = Path(os.environ['RUNNER_TEMP']) / 'macos-intel-fallback-validation.json'
           path.write_text(json.dumps(manifest, indent=2) + '\n')
@@ -166,16 +214,30 @@ jobs:
 
           def system(path):
               # System install names may be cache-only or weak-linked against a
-              # newer OS. Do not require them to exist on this Intel runner.
+              # newer OS. Do not require them to exist on this build host.
               # This exception never applies to missing non-system weak links.
               normalized = Path(os.path.normpath(str(path)))
               return any(within(normalized, Path(prefix)) for prefix in ('/usr/lib', '/System/Library'))
+
+          def deployment_version(value):
+              require(isinstance(value, str) and re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', value),
+                      f'Missing or invalid macOS deployment version: {value!r}')
+              parts = tuple(int(part) for part in value.split('.'))
+              require(parts + (0,) * (3 - len(parts)) <= (11, 0, 0),
+                      f'Deployment target requires macOS newer than 11.0: {value}')
+              return value
 
           def validate_bundle(bundle):
               bundle = bundle.resolve(strict=True)
               require(bundle.is_dir(), f'Missing application: {bundle}')
               with (bundle / 'Contents/Info.plist').open('rb') as stream:
-                  executable_name = plistlib.load(stream)['CFBundleExecutable']
+                  metadata = plistlib.load(stream)
+              executable_name = metadata['CFBundleExecutable']
+              minimum = deployment_version(metadata.get('LSMinimumSystemVersion'))
+              by_arch = metadata.get('LSMinimumSystemVersionByArchitecture', {})
+              require(isinstance(by_arch, dict), 'Invalid architecture-specific bundle deployment metadata')
+              for value in by_arch.values():
+                  deployment_version(value)
               main = (bundle / 'Contents/MacOS' / executable_name).resolve(strict=True)
               require(within(main, bundle), 'Main executable escapes application')
               binaries = {}
@@ -205,13 +267,25 @@ jobs:
                       for arch in architectures:
                           text = output('xcrun', 'otool', '-arch', arch, '-l', path)
                           dependencies, rpaths = [], []
+                          deployment = []
                           # Parse load commands, excluding LC_ID_DYLIB (the image's
                           # own identity). Keep spaces in framework/library paths.
                           for block in re.split(r'(?m)^Load command \d+\s*$', text)[1:]:
                               command = re.search(r'(?m)^\s*cmd (\S+)\s*$', block)
                               require(command is not None, f'Cannot parse load command in {path}')
                               kind = command[1]
-                              if kind in load_commands or kind == 'LC_RPATH':
+                              if kind in ('LC_BUILD_VERSION', 'LC_VERSION_MIN_MACOSX'):
+                                  field = 'minos' if kind == 'LC_BUILD_VERSION' else 'version'
+                                  value = re.search(rf'(?m)^\s*{field} (\S+)\s*$', block)
+                                  require(value is not None, f'Missing macOS deployment target: {path} ({arch})')
+                                  if kind == 'LC_BUILD_VERSION':
+                                      platform = re.search(r'(?m)^\s*platform (\S+)\s*$', block)
+                                      require(platform is not None and platform[1].upper() in ('1', 'MACOS'),
+                                              f'Non-macOS Mach-O platform: {path} ({arch})')
+                                  deployment.append((kind, deployment_version(value[1])))
+                              elif kind.startswith('LC_VERSION_MIN_'):
+                                  raise RuntimeError(f'Non-macOS deployment command: {kind} in {path}')
+                              elif kind in load_commands or kind == 'LC_RPATH':
                                   field = 'path' if kind == 'LC_RPATH' else 'name'
                                   value = re.search(rf'(?m)^\s*{field} (.+) \(offset \d+\)\s*$', block)
                                   require(value is not None, f'Cannot parse {kind} in {path}')
@@ -223,10 +297,12 @@ jobs:
                                   raise RuntimeError(f'Unsupported load command {kind} in {path}')
                               elif kind == 'LC_DYLD_ENVIRONMENT':
                                   raise RuntimeError(f'Embedded dyld environment in {path}')
+                          require(len(deployment) == 1, f'Missing or ambiguous deployment command: {path} ({arch})')
                           header = output('xcrun', 'otool', '-arch', arch, '-hv', path)
                           info['slices'][arch] = {
                               'executable': bool(re.search(r'\bEXECUTE\b', header)),
                               'dependencies': dependencies, 'rpaths': rpaths,
+                              'deployment_command': deployment[0][0], 'minimum_macos': deployment[0][1],
                           }
                       info['signature_verification'] = output('/usr/bin/codesign', '--verify', '--all-architectures', '--strict', '--verbose=2', path)
                       info['signature_details'] = output('/usr/bin/codesign', '--display', '--verbose=4', path)
@@ -324,6 +400,7 @@ jobs:
                   'status': 'passed', 'bundle': bundle.name, 'symlink_aliases': aliases,
                   'mach_o_files': list(binaries.values()), 'dependency_edges': edges,
                   'rpath_contexts': rpath_contexts,
+                  'deployment_targets': {'default': minimum, 'by_architecture': by_arch},
                   'signature': {'status': 'passed', 'verification': signature, 'details': details},
               }
 
@@ -352,7 +429,9 @@ jobs:
               # release is defined in src/CMakeLists.txt without a working-directory
               # override; macos_build_dmg.sh creates dmg-venv in that directory.
               return {'git_checkouts': revisions, 'cmake_dependency_metadata': caches,
-                      'dmg_python_packages': output(workspace / 'build_osx/src/dmg-venv/bin/python3', '-m', 'pip', 'freeze')}
+                      'dmg_python_packages': output(workspace / 'build_osx/src/dmg-venv/bin/python3', '-m', 'pip', 'freeze'),
+                      'dmg_python_version': output(workspace / 'build_osx/src/dmg-venv/bin/python3', '--version'),
+                      'dmg_pip_version': output(workspace / 'build_osx/src/dmg-venv/bin/python3', '-m', 'pip', '--version')}
 
           try:
               cache_values = {}
@@ -362,6 +441,7 @@ jobs:
                       cache_values[match[1]] = match[2]
               expected = {
                   'CMAKE_BUILD_TYPE': 'Release', 'PGO_USE_PROFILE': '', 'MACOS_CODESIGN_IDENTITY': '-',
+                  'CMAKE_OSX_DEPLOYMENT_TARGET': '11.0',
               }
               expected_booleans = {
                   'UNITTEST': False, 'BUILD_OSX_UNIVERSAL': True, 'ENABLE_LTO': False,
@@ -378,6 +458,8 @@ jobs:
                   normalized[key] = cmake_bool(cache_values[key])
                   require(normalized[key] == value, f'Unexpected CMake configuration: {key}={cache_values[key]!r}')
               require(not cache_values.get('MACOS_CODESIGN_KEYCHAIN_PROFILE'), 'Unexpected notarization profile')
+              require(set(cache_values.get('CMAKE_OSX_ARCHITECTURES', '').split(';')) == set(architectures),
+                      'Unexpected configured universal architectures')
               manifest['verified_cmake_configuration'] = {key: cache_values[key] for key in (*expected, *expected_booleans)}
               manifest['normalized_cmake_booleans'] = normalized
               manifest['dependencies'] = dependencies()
@@ -409,16 +491,18 @@ jobs:
               finally:
                   if os.path.ismount(mount):
                       output('hdiutil', 'detach', mount)
+              manifest['deployment_target_validation'] = {'status': 'passed', 'maximum_macos': '11.0'}
               checksum = sha256(dmg)
               manifest['dmg'] = {'filename': dmg.name, 'size': dmg.stat().st_size, 'sha256': checksum}
               manifest['status'] = 'passed'
               with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
                   stream.write(f'dmg_filename={dmg.name}\n')
               with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
-                  stream.write(f"## Intel macOS universal fallback\n\nCommit: `{manifest['source_commit']}`\n\n")
-                  stream.write(f"Run: `{manifest['run_id']}`, attempt `{manifest['run_attempt']}`; host: `x86_64`.\n\n")
+                  stream.write(f"## macOS universal fallback\n\nCommit: `{manifest['source_commit']}`\n\n")
+                  stream.write(f"Run: `{manifest['run_id']}`, attempt `{manifest['run_attempt']}`; host: `{manifest['host_architecture']}`.\n\n")
                   stream.write('Release, universal x86_64 + arm64, dependency builds enabled; PGO/LTO/sanitizers disabled.\n\n')
                   stream.write(f"Validated {len(manifest['packaged_application']['mach_o_files'])} Mach-O files in both bundles, both architecture dependency graphs, and ad hoc signatures. DMG integrity and read-only mount validation passed.\n\n")
+                  stream.write('All Mach-O slices and application minimum-OS metadata permit macOS 11.0. This is static validation, not a Big Sur runtime test.\n\n')
                   stream.write(f"DMG: `{dmg.name}` ({dmg.stat().st_size} bytes)\n\nSHA-256: `{checksum}`\n\n")
                   stream.write('Native ARM64 runtime testing has **not** been performed. This artifact is ad hoc signed, without Developer ID signing or notarization. No release was published.\n')
           except Exception as error:
@@ -460,7 +544,7 @@ jobs:
           manifest.setdefault('error', 'Build, packaging, validation or image cleanup did not complete successfully; see step logs.')
           path.write_text(json.dumps(manifest, indent=2) + '\n')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
-              stream.write('## Intel macOS fallback failed\n\nNo production DMG will be uploaded.\n\n')
+              stream.write('## macOS universal fallback failed\n\nNo production DMG will be uploaded.\n\n')
               stream.write(manifest['error'] + '\n\nNative ARM64 runtime testing has not been performed.\n')
           PY
 
