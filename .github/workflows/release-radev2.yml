@@ -538,18 +538,22 @@ jobs:
               return manifest
 
           def existing_release():
-              result = subprocess.run(["gh", "api", f"repos/{REPO}/releases/tags/{TAG}"],
-                                      capture_output=True, text=True)
-              if result.returncode == 0:
-                  release = json.loads(result.stdout)
-                  require(release["tag_name"] == TAG and release["draft"] is True,
-                          "Only an existing draft may be reused; published releases are immutable here")
-                  require(release["prerelease"] is EXPERIMENTAL, "Draft prerelease status does not match release type")
-                  return release
-              error = json.loads(result.stdout)
-              require(str(error.get("status")) == "404" and "HTTP 404" in result.stderr,
-                      f"Cannot establish release state: {result.stderr}")
-              return None
+              matches = []
+              page = 1
+              while True:
+                  batch = api(f"releases?per_page=100&page={page}")
+                  matches.extend(item for item in batch if item["tag_name"] == TAG)
+                  if len(batch) < 100:
+                      break
+                  page += 1
+              require(len(matches) <= 1, "Multiple releases match target tag")
+              if not matches:
+                  return None
+              release = matches[0]
+              require(release["draft"] is True,
+                      "Only an existing draft may be reused; published releases are immutable here")
+              require(release["prerelease"] is EXPERIMENTAL, "Draft prerelease status does not match release type")
+              return release
 
           def release_assets(release):
               result = []
