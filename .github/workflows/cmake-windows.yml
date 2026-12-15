@@ -7,6 +7,9 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths-ignore:
     - '.github/workflows/prune-workflow-runs.yml'
+    - '.github/workflows/w2mws-release.yml'
+    - '.github/workflows/release-radev2.yml'
+    - '.github/workflows/cmake-macos-intel-fallback.yml'
     - 'RELEASE-STATISTICS.md'
     - 'docs/release-stats/**'
     - 'scripts/release_stats.py'
@@ -19,6 +22,9 @@ on:
     - 'dr-render-manual'
     paths-ignore:
     - '.github/workflows/prune-workflow-runs.yml'
+    - '.github/workflows/w2mws-release.yml'
+    - '.github/workflows/release-radev2.yml'
+    - '.github/workflows/cmake-macos-intel-fallback.yml'
     - 'RELEASE-STATISTICS.md'
     - 'docs/release-stats/**'
     - 'scripts/release_stats.py'
@@ -78,6 +84,7 @@ jobs:
     - id: scope
       env:
         TIER: ${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && 'none' || ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/w2mws' || (startsWith(github.ref, 'refs/heads/v') && endsWith(github.ref, '-dev')) || contains(github.event.head_commit.message, '[full ci]'))) || (github.event_name == 'workflow_dispatch' && inputs.tier != 'pr') || contains(github.event.pull_request.labels.*.name, 'full-ci')) && 'full' || 'pr' }}
+        EVENT: ${{ github.event_name }}
         ACTION: ${{ github.event.action }}
         BEFORE: ${{ github.event.before }}
         AFTER: ${{ github.event.after }}
@@ -89,14 +96,23 @@ jobs:
           # request changes, not at what the push changed. So look here. When
           # that can't be told (the API fails, a force push to unrelated
           # history, 300 or more files), run as usual.
+          # Skip only release-assembly/manual-fallback workflow changes in this
+          # fork. Platform build workflow edits still need validation. Use
+          # [skip ci] on the one-time five-workflow rollout commits on both
+          # branches; do not permanently exclude the platform workflows.
+          ignored='(\.md|(^|/)README)$'
+          if [ "$REPO" = msteele999/freedv-gui ]; then
+              ignored="$ignored|^\.github/workflows/(w2mws-release|release-radev2|cmake-macos-intel-fallback)\.yml$"
+              if [ "$EVENT" = push ]; then ACTION=synchronize; fi
+          fi
           if [ "$ACTION" = synchronize ] && [ "$TIER" != none ]; then
               if files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --jq '.files[].filename') \
                   && [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ]; then
                   echo "Changed by this push:"
                   printf '%s\n' "$files" | sed 's/^/  /'
-                  # (The same files paths-ignore skips: **.md and **/README.)
-                  if ! printf '%s\n' "$files" | grep -qvE '(\.md|(^|/)README)$'; then
-                      echo "Only documentation changed, so there's nothing new to build or test."
+                  # Documentation plus workflow-only changes in the W2MWS fork.
+                  if ! printf '%s\n' "$files" | grep -qvE "$ignored"; then
+                      echo "Only ignored documentation/workflow files changed, so there's nothing new to build or test."
                       TIER=none
                   fi
               else
