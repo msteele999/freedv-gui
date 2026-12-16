@@ -7,14 +7,14 @@
 // License:
 //
 //  This program is free software; you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License version 2.1,
+//  it under the terms of the GNU Lesser General Public License version 2.1,
 //  as published by the Free Software Foundation.  This program is
 //  distributed in the hope that it will be useful, but WITHOUT ANY
 //  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
+//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 //  License for more details.
 //
-//  You should have received a copy of the GNU General Public License
+//  You should have received a copy of the GNU Lesser General Public License
 //  along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 //==========================================================================
@@ -79,6 +79,7 @@ public:
 
     ConfigurationDataElement<bool> useUTCForReporting;
     
+    // Dial frequencies retain the existing W2MWS key and sideband convention.
     ConfigurationDataElement<std::vector<wxString> > reportingFrequencyList;
 
     ConfigurationDataElement<wxString> freedvReporterTxRowBackgroundColor;
@@ -110,6 +111,11 @@ public:
     // user, or read back from a list of them, goes through this before it
     // becomes a frequency, rather than having a made-up one cast out of it.
     static uint64_t DisplayedFrequencyToHz(wxString const& text, bool asKhz);
+
+    // The frequency, in Hz, that a frequency list entry gives as stored in
+    // the configuration -- always MHz in US format ("7.177000"), whatever the
+    // user's locale -- or false if it isn't one.
+    static bool StoredFrequencyToHz(wxString const& text, uint64_t& hz);
 
     // Text typed as a frequency (as for DisplayedFrequencyToHz), written as
     // the predefined frequency list holds it: to the nearest 100 Hz, which is

@@ -803,20 +803,23 @@ double radeBaselineLoss(int sampleRate, double seconds)
     utRxFeatureFile = rxFeatures;
     {
         char modelFile[1] = {0};
-        struct rade* dv = rade_open(modelFile, RADE_USE_C_ENCODER | RADE_USE_C_DECODER | RADE_VERBOSE_0);
-        assert(dv != nullptr);
-        LPCNetEncState* encState = lpcnet_encoder_create();
-        assert(encState != nullptr);
-        FARGANState fargan;
-        float zeros[320] = {0};
-        float inFeatures[5 * NB_TOTAL_FEATURES] = {0};
-        fargan_init(&fargan);
-        fargan_cont(&fargan, zeros, inFeatures);
+        auto dv = std::unique_ptr<struct rade, decltype(&rade_close)>(
+            rade_open(modelFile, RADE_USE_C_ENCODER | RADE_USE_C_DECODER | RADE_VERBOSE_0), &rade_close);
+        auto speechEnc = std::unique_ptr<rade_speech_enc, decltype(&rade_speech_enc_close)>(
+            rade_speech_enc_open(), &rade_speech_enc_close);
+        auto speechDec = std::unique_ptr<rade_speech_dec, decltype(&rade_speech_dec_close)>(
+            rade_speech_dec_open(), &rade_speech_dec_close);
+        if (!dv || !speechEnc || !speechDec)
+        {
+            utTxFeatureFile = oldTxFeatureFile;
+            utRxFeatureFile = oldRxFeatureFile;
+            return -1.0;
+        }
 
         {
-            RADETransmitStep tx(dv, encState);
+            RADETransmitStep tx(dv.get(), speechEnc.get());
             RADEReceiveStep rx(
-                dv, &fargan, nullptr,
+                dv.get(), speechDec.get(), nullptr,
                 +[](RADEReceiveStep*) FREEDV_NONBLOCKING {},
                 +[]() FREEDV_NONBLOCKING { return 0.0f; });
 
@@ -842,8 +845,6 @@ double radeBaselineLoss(int sampleRate, double seconds)
             }
         }
 
-        lpcnet_encoder_destroy(encState);
-        rade_close(dv);
     }
     utTxFeatureFile = oldTxFeatureFile;
     utRxFeatureFile = oldRxFeatureFile;

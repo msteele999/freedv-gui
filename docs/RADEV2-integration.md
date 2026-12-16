@@ -15,19 +15,24 @@ choose the same mode, with no automatic on-air mode detection.
 - Historical W2MWS Phase 1 baseline: `832af6e7`, originally using backend
   `9922bba3aed07c4b3d13ef7a4b003f917f253ded`.
 - The current common backend is pinned at
-  `f7a55fce6e4143f9bd11c63eaf361089c3a79cb2` in
-  `cmake/BuildFreeDVBackend.cmake`, with the Reporter refusal backport and
-  sideband APIs retained.
+  `b574f82b62d8e09a4213b9e83ee65ccc76b2b273` in
+  `cmake/BuildFreeDVBackend.cmake`. Reporter refusal, sideband and QSY APIs
+  are supplied natively and checked; obsolete backports are not applied.
 - RADEV2 GUI reference: `drowe67/freedv-gui`, `ms-rade-v2`, inspected at
   `4a3d37ba95ebf3f18c375b4966ff78e269e3f0fb`.
 - RADEV2 pipeline/text reference: `freedv/freedv-backend`, `radev2-dev`,
   `a1f2b4331c375cd73575616e78fa6993ffc16115`.
-- The current `rade_c` pin is
-  `77980d6eb02f16e3f59a60243b4d7578b364b67e`, including the RADE 2.4 mistuning
-  API, as declared in `cmake/PinRADE.cmake`. The original Phase 1 pin was
-  `c8a3dc156045cae2cd251e1a4be0c304c9ddf2f9`. The pinning script changes only
-  the fetched backend's RADE dependency declaration; it does not replace
-  backend pipeline, Reporter, audio, or utility sources.
+- The backend authoritatively pins `rade_c` at
+  `28d4483acf7e4926a198b55d4efe1727d1b8dec5` (public API 2.5, both modes),
+  and RNNoise at `fc853c0d8520e7d27d3c4347cd599eb4cc0f4387`.
+  RADE selects Opus 1.6.1's release archive with SHA256
+  `6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1`.
+  The old GUI-side RADE rewriting script is retired. The historical Phase 1
+  pin was `c8a3dc156045cae2cd251e1a4be0c304c9ddf2f9`.
+- Both modes use public `rade_speech_enc`/`rade_speech_dec` handles owned by
+  the interface. A speech frame is 160 samples at 16 kHz and 36 features;
+  modem aggregate sizes come from public queries on the selected instance.
+  RADEV2 does not include private Opus headers or inspect `struct rade`.
 
 The new files in `src/pipeline/radev2` are adapted from the pipeline/text
 reference above, retaining its license. Class, text API, and internal text
@@ -106,12 +111,14 @@ RADE text/callsign functionality are unaffected. See the
 
 ## Local validation to perform
 
-Reconfigure CMake before compiling: new pipeline sources and a changed
-dependency patch step must be generated. Prefer a fresh experimental build
+Reconfigure CMake before compiling: new pipeline sources and updated
+dependency selections must be generated. Prefer a fresh experimental build
 directory. Existing fetched-source overrides or disconnected dependency
 builds must also use the pinned codec revision; do not reuse an older
-`librade.dll` beside the new executable. The LLVM-MinGW toolchain and Opus pin
-are unchanged, and the added sources use the existing pipeline library.
+`librade.dll` beside the new executable. The LLVM-MinGW toolchain is
+preserved; the updated Opus archive is selected
+through the fixed backend/RADE revisions, and both modes use the existing
+pipeline library.
 
 No build, tests, or CMake reconfiguration were run for this merge reconciliation.
 After compiling locally:

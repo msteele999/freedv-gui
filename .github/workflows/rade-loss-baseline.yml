@@ -26,15 +26,14 @@ on:
         value: ${{ jobs.baseline.outputs.radae_commit }}
 
 env:
-  # Match cmake/PinRADE.cmake: the GUI uses this dual-mode revision. The baseline
-  # has to be measured with the rade_c the app under test links, or the loss
-  # test compares FreeDV against a codec it doesn't run. Move the two pins
-  # together.
-  RADE_C_COMMIT: 77980d6eb02f16e3f59a60243b4d7578b364b67e
+  # Match the approved backend's authoritative RADE pin, also verified by
+  # cmake/BuildFreeDVBackend.cmake. Compare the app with the codec it runs.
+  RADE_C_COMMIT: 28d4483acf7e4926a198b55d4efe1727d1b8dec5
   # drowe67/radae, branch main (loss.py and all.wav).
   RADAE_COMMIT: b9abf772ea1ba5c7763904d3492520ac45770420
   # Opus, as rade_c's own build pins it.
-  OPUS_URL: https://github.com/xiph/opus/archive/940d4e5af64351ca8ba8390df3f555484c567fbb.zip
+  OPUS_URL: https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
+  OPUS_URL_HASH: SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
 
 jobs:
   baseline:
@@ -52,8 +51,8 @@ jobs:
       run: |
           import os, re
           from pathlib import Path
-          source = Path("cmake/PinRADE.cmake").read_text()
-          pin = re.search(r'set\(rade_revision "([0-9a-f]{40})"\)', source)
+          source = Path("cmake/BuildFreeDVBackend.cmake").read_text()
+          pin = re.search(r'set\(RADE_C_GIT_TAG ([0-9a-f]{40})\)', source)
           if not pin or pin.group(1) != os.environ["RADE_C_COMMIT"]:
               raise SystemExit("Baseline rade_c revision does not match the GUI pin")
 
@@ -91,7 +90,7 @@ jobs:
       working-directory: ${{github.workspace}}
       run: |
           set -euxo pipefail
-          cmake -S rade_c -B rade_c/build -DCMAKE_BUILD_TYPE=Release -DOPUS_URL="$OPUS_URL"
+          cmake -S rade_c -B rade_c/build -DCMAKE_BUILD_TYPE=Release -DOPUS_URL="$OPUS_URL" -DOPUS_URL_HASH="$OPUS_URL_HASH"
           cmake --build rade_c/build -j$(nproc)
 
     - name: Compute RADE loss baseline

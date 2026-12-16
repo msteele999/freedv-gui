@@ -210,6 +210,15 @@ Hamlib comes with a default serial rate for each radio.  If your radio
 has a different serial rate change the Serial Rate drop down box to
 match your radio.
 
+Hamlib also chooses how the serial port's flow control is handled, which
+for some radios means waiting for a CTS line that never comes: USB to
+serial interfaces often carry only the TX, RX and ground wires.  If FreeDV
+times out while connecting to a radio that works with other programs,
+change the Serial Handshake drop down box to "None".  "Default" leaves
+whatever Hamlib has for the radio in place.  Importing settings from WSJT-X
+(or WS, JTDX or JS8Call) in the Setup Wizard brings its handshake setting
+across too.
+
 When **Test** is pressed, the "Serial Params" field is populated and
 displayed.  This will help track down any mismatches between Hamlib
 and your radio.
@@ -592,6 +601,9 @@ in W2MWS. Normal digital voice decoding and native RADE text/callsign handling
 are unaffected. The [README discontinuation notice](README.md#discontinuation-of-decoded-speech-speech-to-text)
 describes the controlled Windows RADEV1 CPU benchmark, legacy releases and
 end of transcription support.
+
+This experimental W2MWS client supports both RADEV1 and RADEV2. The table
+describes radio-channel performance, not application CPU utilization.
 
 RADE is a new mode with state-of-the-art performance, it is a contraction of Radio AutoencoDEr so-named because the modulation encoding uses a Machine-Learning method where the modulation and demodulation are achieved by training on a large number of speech samples over a modelled radio channel with typical propagation disturbances in phase and amplitude as found in HF radio. The speech is synthesised using the FARGAN neural vocoder (Frame-wise Auto-Regressive GAN) where GAN is a Generative Adversarial Network).
 
@@ -1017,8 +1029,12 @@ release. No new measured performance improvement is claimed for these changes.
 
 ## V3.0.0 TBD 2026
 
+The following entries retain upstream history and attribution. This W2MWS
+experimental implementation retains RADEV1 alongside RADEV2; statements
+about upstream mode changes do not remove either W2MWS mode.
+
 1. Enhancements:
-    * RADEV2: Standardize mode as USB. (PR #1397, #1454, #1654) - thanks @barjac!
+    * Upstream RADEV2: Standardize mode as USB (W2MWS retains sideband selection). (PR #1397, #1454, #1654) - thanks @barjac!
     * Combine all configuration into Settings->Edit Settings. (PR #1418, #1511)
     * Rework Easy Setup window into new Setup Wizard. (PR #1418, #1432, #1513)
     * Add ability to record both the raw and decoded RX audio. (PR #1501)
@@ -1032,7 +1048,7 @@ release. No new measured performance improvement is claimed for these changes.
     * Hamlib/OmniRig: add option to disable saving and restoring the radio's frequency on start and stop. (PR #1600)
     * RADE: fill in the missing high frequencies when transmitting with an 8 kHz mic (e.g. a Bluetooth headset). (PR #1614)
     * Settings: apply half duplex and the VOX tone immediately while running, allow changing the PTT key and TX/RX delay, and note which settings take effect the next time FreeDV starts. (PR #1631)
-    * Settings: apply every setting while running, restarting the audio or reconnecting to the radio and reporting services as needed, once back on receive. (PR #1632, #1649)
+    * Settings: apply every setting while running, restarting the audio or reconnecting to the radio and reporting services as needed, once back on receive. (PR #1632, #1649, #1690) - thanks @barjac!
     * FreeDV Reporter: report which sideband (USB or LSB) the radio is on, and show other stations' after their frequencies. (PR #1644)
     * Spectrum and Waterfall: show ">>>" or "<<<" beside the tuning line when a received RADEV2 signal is too far off the frequency FreeDV is tuned to. (PR #1664; in W2MWS these indicators apply only to RADEV2.)
     * Reporting: take callsigns of up to 32 characters, including prefixes and suffixes, which RADEV2 carries. (Longer callsigns take longer to appear to other stations.) (PR #1664)
@@ -1043,9 +1059,11 @@ release. No new measured performance improvement is claimed for these changes.
     * Settings and Setup Wizard: with reporting on, require a callsign and a valid grid square/locator before saving, and show a grid square that isn't one in red. The Setup Wizard says when a grid square imported from another program isn't one, instead of importing it. (PR #1655, #1659)
     * Settings: let a frequency too small to show, saved by an earlier version, be removed from the list. (PR #1660)
     * Settings and Setup Wizard: with reporting on, require a callsign FreeDV Reporter accepts, and show one it won't in red. The Setup Wizard says when a callsign imported from another program isn't one, instead of importing it. (PR #1670, #1672)
+    * Various memory safety improvements. (PR #1687)
 3. Build system:
     * Update wxWidgets to 3.4.0. (PR #1560, #1556, #1691)
     * CI: only build with PGO, run the tests and report coverage on merges; other pushes get unsigned packages to try out. (PR #1563, #1585)
+    * Various packaging improvements. (PR #1695, #1696, #1697)
 4. Other:
     * Remove legacy FreeDV modes (700D/700E/1600). (PR #1407, #1411, #1415)
     * Add automated tests of the user interface: Setup Wizard, FreeDV Reporter, Settings, main, Log QSO, Start Recording and Filter windows, plots, audio device errors, serial port PTT and rig control. (PR #1544, #1546, #1548, #1550, #1551, #1553, #1554, #1556, #1588, #1595)
@@ -1217,6 +1235,7 @@ release. No new measured performance improvement is claimed for these changes.
     * Windows audio thread timing improvements. (PR #1488)
     * Log when the sound server puts a PulseAudio stream on another device. (PR #1591)
     * Log from the audio threads without blocking them. (freedv-backend PR #60)
+    * Various packaging improvements. (PR #1693)
 
 ## V2.4.0 August 2026
 

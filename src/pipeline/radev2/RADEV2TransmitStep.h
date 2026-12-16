@@ -39,31 +39,21 @@
 
 #include <cstdio>
 #include <thread>
+#include <memory>
 #include <atomic>
 
-extern "C"
-{
-    #include "fargan_config.h"
-    #include "rade_api.h"
-}
-
 #include "IPipelineStep.h"
+#include "rade_api.h"
+#include "rade_speech.h"
 #include "pipeline/RADEFeatureExpander.h"
 #include "rade_v2_text.h"
 #include "util/GenericFIFO.h"
 #include "util/Semaphore.h"
 
-// TBD - need to wrap in "extern C" to avoid linker errors
-extern "C"
-{
-    #include "fargan.h"
-    #include "lpcnet.h"
-}
-
 class RADEV2TransmitStep : public IPipelineStep
 {
 public:
-    RADEV2TransmitStep(struct rade* dv, LPCNetEncState* encState, rade_v2_text_t textPtr = nullptr);
+    RADEV2TransmitStep(struct rade* dv, rade_speech_enc* speechEnc, rade_v2_text_t textPtr = nullptr);
     virtual ~RADEV2TransmitStep();
 
     virtual int getInputSampleRate() const FREEDV_NONBLOCKING override;
@@ -82,13 +72,12 @@ public:
 
 private:
     struct rade* dv_;
-    LPCNetEncState* encState_;
+    rade_speech_enc* speechEnc_;
     rade_v2_text_t textPtr_;
     GenericFIFO<short> inputSampleFifo_;
     PreAllocatedFIFO<short, RADE_MODEM_SAMPLE_RATE> outputSampleFifo_;
     float* featureList_;
     int featureListIdx_;
-    int arch_;
     std::atomic<bool> narrowbandInput_{false};
     bool expanderActive_ = false;
     std::unique_ptr<RADEFeatureExpander> featureExpander_;

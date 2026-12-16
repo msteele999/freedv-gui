@@ -26,6 +26,55 @@ std::string utRxFeatureFile;
 wxString utFreeDVMode;
 std::atomic<bool> g_bwExpandEnabled(false);
 
+#if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
+namespace StartupFault {
+enum class Point { None, Modem, V1Text, V2Text, Encoder, Decoder };
+std::atomic<Point> point{Point::None};
+std::atomic<int> live{0};
+bool consume(Point expected)
+{
+    return point.compare_exchange_strong(expected, Point::None);
+}
+}
+
+extern "C" struct rade* __real_rade_open(char*, int);
+extern "C" void __real_rade_close(struct rade*);
+extern "C" struct rade* __wrap_rade_open(char* model, int flags)
+{
+    if (StartupFault::consume(StartupFault::Point::Modem)) return nullptr;
+    auto handle = __real_rade_open(model, flags);
+    if (handle) ++StartupFault::live;
+    return handle;
+}
+extern "C" void __wrap_rade_close(struct rade* handle)
+{
+    if (handle) --StartupFault::live;
+    __real_rade_close(handle);
+}
+
+#define WRAP_STARTUP_HANDLE(openFn, closeFn, Handle, failure) \
+    extern "C" Handle __real_##openFn(void); \
+    extern "C" void __real_##closeFn(Handle); \
+    extern "C" Handle __wrap_##openFn(void) \
+    { \
+        if (StartupFault::consume(StartupFault::Point::failure)) return nullptr; \
+        auto handle = __real_##openFn(); \
+        if (handle) ++StartupFault::live; \
+        return handle; \
+    } \
+    extern "C" void __wrap_##closeFn(Handle handle) \
+    { \
+        if (handle) --StartupFault::live; \
+        __real_##closeFn(handle); \
+    }
+
+WRAP_STARTUP_HANDLE(rade_text_create, rade_text_destroy, rade_text_t, V1Text)
+WRAP_STARTUP_HANDLE(rade_v2_text_create, rade_v2_text_destroy, rade_v2_text_t, V2Text)
+WRAP_STARTUP_HANDLE(rade_speech_enc_open, rade_speech_enc_close, rade_speech_enc*, Encoder)
+WRAP_STARTUP_HANDLE(rade_speech_dec_open, rade_speech_dec_close, rade_speech_dec*, Decoder)
+#undef WRAP_STARTUP_HANDLE
+#endif
+
 namespace {
 
 constexpr int MODEM_SAMPLE_RATE = 8000;
@@ -272,13 +321,9 @@ bool reportsNamesAndSizes()
     result &= check("receive speech samples per frame", iface.dv.getRxNumSpeechSamples(), iface.dv.getTxNumSpeechSamples());
     result &= checkTrue("no receive modem samples per frame", iface.dv.getRxNumModemSamples() > 0);
 
-    // Room is needed for whichever is longer of a frame of voice and the end of over.
-    int withoutPipeline = iface.dv.getTxNNomModemSamples();
-    result &= checkTrue("no transmit modem samples per frame", withoutPipeline > 0);
-    {
-        auto tx = iface.transmitPipeline();
-        result &= checkTrue("transmit modem samples per frame shrank once transmitting", iface.dv.getTxNNomModemSamples() >= withoutPipeline);
-    }
+    // Room is needed for whichever is longer of a frame of voice and the end
+    // of over; see transmitFrameSizeOutlivesTheTransmitPipeline below.
+    result &= checkTrue("no transmit modem samples per frame", iface.dv.getTxNNomModemSamples() > 0);
 
     // RADE has no bit error statistics; fixed values keep the display sensible.
     result &= check("total bits", iface.dv.getTotalBits(), 1);
@@ -577,6 +622,254 @@ bool reliableTextAskedForBeforeStartingIsIgnored()
     return true;
 }
 
+// The figure for how big a transmit frame has to be doesn't depend on a
+// transmit pipeline happening to exist: the TX thread owns that pipeline and
+// frees it when the session ends, while other threads still ask for the size.
+bool transmitFrameSizeOutlivesTheTransmitPipelineForMode(RadeMode mode)
+{
+    Interface iface(false, mode);
+
+    int withoutPipeline = iface.dv.getTxNNomModemSamples();
+
+    auto tx = iface.transmitPipeline();
+    int withPipeline = iface.dv.getTxNNomModemSamples();
+
+    // The TX thread is done with the pipeline, which takes the RADE transmit
+    // step inside it with it.
+    tx.reset();
+
+    bool result = checkTrue("no transmit frame size before transmitting", withoutPipeline > 0);
+    result &= checkTrue("no transmit frame size while transmitting", withPipeline > 0);
+    result &= check("transmit frame size after the pipeline is gone",
+        iface.dv.getTxNNomModemSamples(), withPipeline);
+    return result;
+}
+
+bool transmitFrameSizeOutlivesTheTransmitPipeline()
+{
+    return transmitFrameSizeOutlivesTheTransmitPipelineForMode(RadeMode::RADEV1) &&
+           transmitFrameSizeOutlivesTheTransmitPipelineForMode(RadeMode::RADEV2);
+}
+
+// The UI writes the RX statistics block from handlers that can land after
+// another thread has stopped the modem (the Analog toggle clears the SNR
+// readout), so it has to outlive the session that filled it.
+bool rxStatsOutliveTheModemForMode(RadeMode mode)
+{
+    FreeDVInterface dv;
+
+    bool result = true;
+    result &= checkTrue("no RX statistics before starting", dv.getCurrentRxModemStats() != nullptr);
+
+    dv.start(100, false, false, mode);
+    dv.getCurrentRxModemStats()->snr_est = 12.0f;
+    dv.stop();
+
+    // The spectrum the receive pipeline computes needs the FFT the block was
+    // opened with; stopping mustn't leave the next session with a closed one.
+    result &= checkTrue("RX spectrum's FFT closed by stopping",
+        dv.getCurrentRxModemStats()->fft_cfg != nullptr);
+
+    // Written after the stop, as the UI can.
+    dv.getCurrentRxModemStats()->snr_est = 5.0f;
+    dv.getCurrentRxModemStats()->sync_metric = 0.75f;
+
+    dv.start(100, false, false, mode);
+    result &= check("RX SNR carried into the new session",
+        dv.getCurrentRxModemStats()->snr_est, 0.0f);
+    result &= check("RX sync metric carried into the new session",
+        dv.getCurrentRxModemStats()->sync_metric, 0.0f);
+    dv.stop();
+    return result;
+}
+
+bool rxStatsOutliveTheModem()
+{
+    return rxStatsOutliveTheModemForMode(RadeMode::RADEV1) &&
+           rxStatsOutliveTheModemForMode(RadeMode::RADEV2);
+}
+
+// A new callsign can be handed over on one thread (Settings, reporting
+// restarted mid-session) while another is turning the modem off.
+bool callsignChangeWhileAnotherThreadStopsForMode(RadeMode mode)
+{
+    Interface iface(true, mode);
+
+    std::atomic<bool> finished{false};
+    std::atomic<int> changes{0};
+
+    std::thread handingOverCallsign([&]() {
+        while (!finished.load(std::memory_order_acquire))
+        {
+            iface.dv.setReliableText("K6AQ");
+            changes.fetch_add(1, std::memory_order_relaxed);
+        }
+    });
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    iface.dv.stop();
+
+    finished.store(true, std::memory_order_release);
+    handingOverCallsign.join();
+
+    if (changes.load() == 0)
+    {
+        std::cout << "[no callsign change overlapped the stop] ";
+        return false;
+    }
+    return true;
+}
+
+bool callsignChangeWhileAnotherThreadStops()
+{
+    return callsignChangeWhileAnotherThreadStopsForMode(RadeMode::RADEV1) &&
+           callsignChangeWhileAnotherThreadStopsForMode(RadeMode::RADEV2);
+}
+
+// Queries may overlap UI/worker shutdown. They must never use a cached raw
+// modem or pipeline pointer after stop, nor block the audio callback.
+bool frameSizeQueriesRemainSafeWhileStoppingForMode(RadeMode mode)
+{
+    Interface iface(false, mode);
+    const int tx = iface.dv.getTxNNomModemSamples();
+    const int rx = iface.dv.getRxNumModemSamples();
+    const int speech = iface.dv.getTxNumSpeechSamples();
+    std::atomic<bool> done{false};
+    std::atomic<bool> entered{false};
+    std::atomic<bool> valid{true};
+    std::thread reader([&]() {
+        entered.store(true);
+        while (!done.load())
+        {
+            const int a = iface.dv.getTxNNomModemSamples();
+            const int b = iface.dv.getRxNumModemSamples();
+            const int c = iface.dv.getRxNumSpeechSamples();
+            if ((a != 0 && a != tx) || (b != 0 && b != rx) || (c != 0 && c != speech))
+                valid.store(false);
+        }
+    });
+    while (!entered.load()) std::this_thread::yield();
+    iface.dv.stop();
+    done.store(true);
+    reader.join();
+    return valid.load() && iface.dv.getTxNNomModemSamples() == 0 &&
+           iface.dv.getRxNumModemSamples() == 0 && iface.dv.getTxNumSpeechSamples() == 0 &&
+           iface.dv.getRxNumSpeechSamples() == 0;
+}
+
+bool frameSizeQueriesRemainSafeWhileStopping()
+{
+    return frameSizeQueriesRemainSafeWhileStoppingForMode(RadeMode::RADEV1) &&
+           frameSizeQueriesRemainSafeWhileStoppingForMode(RadeMode::RADEV2);
+}
+
+bool stoppedFrameSizesAreZeroForMode(RadeMode mode)
+{
+    FreeDVInterface dv;
+    if (dv.getTxNNomModemSamples() || dv.getRxNumModemSamples() ||
+        dv.getTxNumSpeechSamples() || dv.getRxNumSpeechSamples()) return false;
+    if (!dv.start(100, false, false, mode)) return false;
+    // A second start is rejected without replacing the live session.
+    if (dv.start(100, false, false, mode) || !dv.isRunning()) return false;
+    dv.stop();
+    dv.stop();
+    return !dv.isRunning() && dv.getTxNNomModemSamples() == 0 &&
+           dv.getRxNumModemSamples() == 0 && dv.getTxNumSpeechSamples() == 0 &&
+           dv.getRxNumSpeechSamples() == 0;
+}
+
+bool stoppedFrameSizesAreZero()
+{
+    return stoppedFrameSizesAreZeroForMode(RadeMode::RADEV1) &&
+           stoppedFrameSizesAreZeroForMode(RadeMode::RADEV2);
+}
+
+// Public frame contracts at the approved pin. No private RADE/Opus headers.
+bool bothModeFrameAndEooContracts()
+{
+    for (auto mode : RadeModes::selectable)
+    {
+        char model[1] = {0};
+        auto reference = std::unique_ptr<struct rade, decltype(&rade_close)>(
+            rade_open(model, RADE_USE_C_ENCODER | RADE_USE_C_DECODER | RADE_VERBOSE_0 |
+                      (mode == RadeMode::RADEV2 ? RADE_MODE_V2 : 0)), &rade_close);
+        if (!reference) return false;
+        const bool v2 = mode == RadeMode::RADEV2;
+        const int features = rade_n_features_in_out(reference.get());
+        const int eoo = rade_n_tx_eoo_out(reference.get());
+        if (!check("public features per modem frame", features, v2 ? 144 : 432) ||
+            !check("public modem samples per frame", rade_n_tx_out(reference.get()), v2 ? 320 : 960) ||
+            !check("public EOO samples", eoo, v2 ? 960 : 1152)) return false;
+        Interface iface(false, mode);
+        if (!iface.dv.isRunning()) return false;
+        if (!check("speech frame dimensions", iface.dv.getTxNumSpeechSamples(),
+                   (features / RADE_SPEECH_NB_FEATURES) * RADE_SPEECH_FRAME_SAMPLES) ||
+            !check("RX frame bound", iface.dv.getRxNumModemSamples(), rade_nin_max(reference.get())) ||
+            !check("EOO including 200 ms tail", iface.dv.getTxNNomModemSamples(), eoo + 1600)) return false;
+        auto tx = iface.transmitPipeline();
+        iface.dv.restartTxVocoder();
+        int samples = 0;
+        tx->execute(nullptr, 0, &samples);
+        if (!check("emitted EOO matches sizing contract", samples, eoo + 1600)) return false;
+        tx.reset();
+        if (!check("sizing survives pipeline destruction", iface.dv.getTxNNomModemSamples(), eoo + 1600)) return false;
+    }
+    return true;
+}
+
+bool stoppedModeChangesAndInvalidStartupCanRetry()
+{
+    FreeDVInterface dv;
+    for (int cycle = 0; cycle < 2; ++cycle)
+    {
+        for (auto mode : RadeModes::selectable)
+        {
+            const std::string previous = dv.getCurrentModeStr();
+            if (dv.start(100, true, false, static_cast<RadeMode>(-1)) || dv.isRunning()) return false;
+            if (!checkText("failed start preserves active identity", dv.getCurrentModeStr(), previous)) return false;
+            if (dv.getTxNNomModemSamples() || dv.getTxNumSpeechSamples() ||
+                dv.getRxNumModemSamples() || dv.getRxNumSpeechSamples()) return false;
+            if (!dv.start(100, true, false, mode)) return false;
+            if (!checkText("selected active identity", dv.getCurrentModeStr(), RadeModes::ProtocolName(mode))) return false;
+            dv.stop();
+            dv.stop();
+        }
+    }
+    return true;
+}
+
+#if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
+bool checkedStartupFailuresCleanUpAndRetry()
+{
+    struct Disarm { ~Disarm() { StartupFault::point.store(StartupFault::Point::None); } } disarm;
+    using Point = StartupFault::Point;
+    FreeDVInterface dv;
+    auto stats = dv.getCurrentRxModemStats();
+    auto fft = stats->fft_cfg;
+    for (auto mode : RadeModes::selectable)
+    {
+        for (auto point : { Point::Modem, mode == RadeMode::RADEV2 ? Point::V2Text : Point::V1Text,
+                            Point::Decoder, Point::Encoder })
+        {
+            const std::string previous = dv.getCurrentModeStr();
+            StartupFault::point.store(point);
+            if (dv.start(100, true, false, mode)) return false;
+            if (StartupFault::point.load() != Point::None || StartupFault::live.load() != 0) return false;
+            if (dv.isRunning() || dv.getTxNNomModemSamples() || dv.getTxNumSpeechSamples() ||
+                dv.getRxNumModemSamples() || dv.getRxNumSpeechSamples()) return false;
+            if (!checkText("failed initialization preserves identity", dv.getCurrentModeStr(), previous)) return false;
+            if (dv.getCurrentRxModemStats() != stats || stats->fft_cfg != fft) return false;
+            dv.stop();
+            if (!dv.start(100, true, false, mode)) return false;
+            if (!checkText("retry starts selected mode", dv.getCurrentModeStr(), RadeModes::ProtocolName(mode))) return false;
+            dv.stop();
+            if (StartupFault::live.load() != 0) return false;
+        }
+    }
+    return true;
+}
+#endif
+
 } // namespace
 
 int main()
@@ -594,6 +887,16 @@ int main()
     executeTestCase("destroyingARunningInterfaceStopsIt", destroyingARunningInterfaceStopsIt);
     executeTestCase("startingVerboseBringsTheInterfaceUp", startingVerboseBringsTheInterfaceUp);
     executeTestCase("reliableTextAskedForBeforeStartingIsIgnored", reliableTextAskedForBeforeStartingIsIgnored);
+    executeTestCase("transmitFrameSizeOutlivesTheTransmitPipeline", transmitFrameSizeOutlivesTheTransmitPipeline);
+    executeTestCase("rxStatsOutliveTheModem", rxStatsOutliveTheModem);
+    executeTestCase("callsignChangeWhileAnotherThreadStops", callsignChangeWhileAnotherThreadStops);
 
+    executeTestCase("frameSizeQueriesRemainSafeWhileStopping", frameSizeQueriesRemainSafeWhileStopping);
+    executeTestCase("stoppedFrameSizesAreZero", stoppedFrameSizesAreZero);
+    executeTestCase("bothModeFrameAndEooContracts", bothModeFrameAndEooContracts);
+    executeTestCase("stoppedModeChangesAndInvalidStartupCanRetry", stoppedModeChangesAndInvalidStartupCanRetry);
+#if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
+    executeTestCase("checkedStartupFailuresCleanUpAndRetry", checkedStartupFailuresCleanUpAndRetry);
+#endif
     return testResult();
 }

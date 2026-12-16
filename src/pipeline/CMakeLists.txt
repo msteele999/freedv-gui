@@ -20,7 +20,7 @@ add_library(fdv_audio_pipeline_extra STATIC
 )
 
 target_compile_options(fdv_audio_pipeline_extra PRIVATE ${WARNINGS_AS_ERRORS_FLAGS})
-target_link_libraries(fdv_audio_pipeline_extra PUBLIC fdv_audio_pipeline fdv_util samplerate rnnoise_inc)
+target_link_libraries(fdv_audio_pipeline_extra PUBLIC FreeDVBackend::fdv_audio_pipeline FreeDVBackend::fdv_util FreeDVBackend::samplerate FreeDVBackend::rnnoise)
 target_include_directories(fdv_audio_pipeline_extra PRIVATE ${CODEC2_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/..)
 target_include_directories(fdv_audio_pipeline_extra PRIVATE ${freedv_backend_SOURCE_DIR}/src)
 
@@ -32,7 +32,7 @@ endif(BOOTSTRAP_WXWIDGETS)
 
 if(UNITTEST)
 macro(DefinePipelineUnitTest utName)
-    DefineFreeDVUnitTest(pipeline ${utName} fdv_audio_pipeline_extra fdv_audio_pipeline fdv_util ${FREEDV_LINK_LIBS})
+    DefineFreeDVUnitTest(pipeline ${utName} fdv_audio_pipeline_extra FreeDVBackend::fdv_audio_pipeline FreeDVBackend::fdv_util ${FREEDV_LINK_LIBS})
     target_include_directories(${utName} PRIVATE ${CODEC2_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/..)
 
     # Some of the steps in fdv_audio_pipeline_extra use wxWidgets.
@@ -69,13 +69,31 @@ target_sources(TxRxThreadTest PRIVATE ../freedv_interface.cpp ../eq_design.cpp .
 target_link_libraries(TxRxThreadTest PRIVATE fdv_sox)
 # Real speech for its round trip cases: the recording that comes with the
 # RADE sources the build fetches (see freedv-backend's SpeechSample.h).
-include(ExternalProject)
-ExternalProject_Get_Property(build_rade SOURCE_DIR)
-target_compile_definitions(TxRxThreadTest PRIVATE SPEECH_WAV_PATH="${SOURCE_DIR}/wav/all.wav")
+if(TARGET build_rade)
+    include(ExternalProject)
+    ExternalProject_Get_Property(build_rade SOURCE_DIR)
+    set(_test_speech_wav "${SOURCE_DIR}/wav/all.wav")
+elseif(FREEDV_BACKEND_TEST_SPEECH_WAV)
+    set(_test_speech_wav "${FREEDV_BACKEND_TEST_SPEECH_WAV}")
+else()
+    message(FATAL_ERROR "TxRxThreadTest with installed RADE requires FREEDV_BACKEND_TEST_SPEECH_WAV")
+endif()
+target_compile_definitions(TxRxThreadTest PRIVATE SPEECH_WAV_PATH=\"${_test_speech_wav}\")
 
 # FreeDVInterface on its own.
 DefineUtilBackedPipelineUnitTest(FreeDVInterfaceTest)
 target_sources(FreeDVInterfaceTest PRIVATE ../freedv_interface.cpp)
+# Existing GNU-linker wrapping technique, confined to this Linux test target.
+# Production code contains no fault-injection hooks.
+if(UNIX AND NOT APPLE)
+    target_compile_definitions(FreeDVInterfaceTest PRIVATE FREEDV_TEST_WRAP_RADE_STARTUP=1)
+    foreach(_symbol rade_open rade_close rade_text_create rade_text_destroy
+                    rade_v2_text_create rade_v2_text_destroy
+                    rade_speech_enc_open rade_speech_enc_close
+                    rade_speech_dec_open rade_speech_dec_close)
+        target_link_options(FreeDVInterfaceTest PRIVATE "LINKER:--wrap=${_symbol}")
+    endforeach()
+endif()
 
 DefineUtilBackedPipelineUnitTest(ResamplePlotStepTest)
 

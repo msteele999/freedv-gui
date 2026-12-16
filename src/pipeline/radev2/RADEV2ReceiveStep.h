@@ -40,34 +40,24 @@
 #include <atomic>
 #include <cstdio>
 #include <thread>
+#include <memory>
 #include <functional>
 #include <cmath>
 
-extern "C"
-{
-    #include "fargan_config.h"
-}
-
 #include "IPipelineStep.h"
 #include "rade_api.h"
+#include "rade_speech.h"
 #include "rade_v2_text.h"
 #include "util/GenericFIFO.h"
 #include "util/Semaphore.h"
 #include "util/realtime_fp.h"
-
-// TBD - need to wrap in "extern C" to avoid linker errors
-extern "C"
-{
-    #include "fargan.h"
-    #include "lpcnet.h"
-}
 
 class RADEV2ReceiveStep : public IPipelineStep
 {
 public:
     RADEV2ReceiveStep(
         struct rade* dv,
-        FARGANState* fargan,
+        rade_speech_dec* speechDec,
         rade_v2_text_t textPtr,
         realtime_fp<void(RADEV2ReceiveStep*)> const& syncFn,
         realtime_fp<float()> const& freqOffsetFn);
@@ -89,7 +79,7 @@ private:
     std::atomic<int> syncState_;
     std::atomic<int> snr_;
     struct rade* dv_;
-    FARGANState* fargan_;
+    rade_speech_dec* speechDec_;
     GenericFIFO<short> inputSampleFifo_;
     float* pendingFeatures_;
     int pendingFeaturesIdx_;

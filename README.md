@@ -131,6 +131,16 @@ FreeDV integrations with particular radios (e.g. Flex and KA9Q) are maintained a
 
 The `wav` directory contains modulated audio test files for FreeDV (see the [User Manual](USER_MANUAL.md)).
 
+### Distribution packaging
+
+The default W2MWS release build uses bundled dependencies and a fixed backend
+revision. Linux installation also installs bundled librade and sets an
+installation RPATH; manuals are installed in `share/doc/freedv-gui`.
+Distribution packagers may use `-DFREEDV_SYSTEM_DEPS=ON` and
+`-DFREEDV_USE_SYSTEM_BACKEND=ON` for compatible installed dependencies.
+The backend must provide the public RADE speech API and Reporter sideband,
+QSY and refusal APIs. These options are separate from our bundled releases.
+
 ## Releases
 
 ### Stable W2MWS

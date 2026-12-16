@@ -273,6 +273,14 @@ class="header-section-number">2.3.2.1</span> Hamlib</h4>
 <p>Hamlib comes with a default serial rate for each radio. If your radio
 has a different serial rate change the Serial Rate drop down box to
 match your radio.</p>
+<p>Hamlib also chooses how the serial port’s flow control is handled,
+which for some radios means waiting for a CTS line that never comes: USB
+to serial interfaces often carry only the TX, RX and ground wires. If
+FreeDV times out while connecting to a radio that works with other
+programs, change the Serial Handshake drop down box to “None”. “Default”
+leaves whatever Hamlib has for the radio in place. Importing settings
+from WSJT-X (or WS, JTDX or JS8Call) in the Setup Wizard brings its
+handshake setting across too.</p>
 <p>When <strong>Test</strong> is pressed, the “Serial Params” field is
 populated and displayed. This will help track down any mismatches
 between Hamlib and your radio.</p>
@@ -731,7 +739,7 @@ SSB and Skype as anchors for a rough guide to audio quality:</p>
 <td>RADEV2</td>
 <td style="text-align: center;">-5</td>
 <td style="text-align: center;">8/10</td>
-<td style="text-align: center;">low</td>
+<td style="text-align: center;">medium</td>
 <td style="text-align: center;">8000</td>
 <td style="text-align: center;">7/10</td>
 </tr>
@@ -1342,8 +1350,9 @@ class="header-section-number">19.2</span> V3.0.0 TBD 2026</h2>
 <ol type="1">
 <li>Enhancements:
 <ul>
-<li>RADEV2: Standardize mode as USB. (PR #1397, #1454, #1654) - thanks
-<span class="citation" data-cites="barjac">@barjac</span>!</li>
+<li>Upstream RADEV2: Standardize mode as USB (W2MWS retains sideband selection). (PR
+#1397, #1454, #1654) - thanks <span class="citation"
+data-cites="barjac">@barjac</span>!</li>
 <li>Combine all configuration into Settings-&gt;Edit Settings. (PR
 #1418, #1511)</li>
 <li>Rework Easy Setup window into new Setup Wizard. (PR #1418, #1432,
@@ -1374,7 +1383,8 @@ running, allow changing the PTT key and TX/RX delay, and note which
 settings take effect the next time FreeDV starts. (PR #1631)</li>
 <li>Settings: apply every setting while running, restarting the audio or
 reconnecting to the radio and reporting services as needed, once back on
-receive. (PR #1632, #1649)</li>
+receive. (PR #1632, #1649, #1690) - thanks <span class="citation"
+data-cites="barjac">@barjac</span>!</li>
 <li>FreeDV Reporter: report which sideband (USB or LSB) the radio is on,
 and show other stations’ after their frequencies. (PR #1644)</li>
 <li>Spectrum and Waterfall: show “&gt;&gt;&gt;” or “&lt;&lt;&lt;” beside
@@ -1405,6 +1415,7 @@ version, be removed from the list. (PR #1660)</li>
 FreeDV Reporter accepts, and show one it won’t in red. The Setup Wizard
 says when a callsign imported from another program isn’t one, instead of
 importing it. (PR #1670, #1672)</li>
+<li>Various memory safety improvements. (PR #1687)</li>
 </ul></li>
 <li>Build system:
 <ul>
@@ -1412,6 +1423,7 @@ importing it. (PR #1670, #1672)</li>
 <li>CI: only build with PGO, run the tests and report coverage on
 merges; other pushes get unsigned packages to try out. (PR #1563,
 #1585)</li>
+<li>Various packaging improvements. (PR #1695, #1696, #1697)</li>
 </ul></li>
 <li>Other:
 <ul>
@@ -1775,6 +1787,7 @@ SetThreadDescription. (freedv-backend PR #60)</li>
 device. (PR #1591)</li>
 <li>Log from the audio threads without blocking them. (freedv-backend PR
 #60)</li>
+<li>Various packaging improvements. (PR #1693)</li>
 </ul></li>
 </ol>
 <h2 data-number="19.5" id="v2.4.0-august-2026"><span
