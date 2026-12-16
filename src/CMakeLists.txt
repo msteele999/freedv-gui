@@ -61,10 +61,12 @@ macro(DefineFreeDVUnitTest prefix utName)
         add_dependencies(${utName} ${FREEDV_STATIC_DEPS})
     endif(FREEDV_STATIC_DEPS)
 
-    # Needed to find codec2/RADE when they're built as part of FreeDV.
-    set_target_properties(
-        ${utName}
-        PROPERTIES BUILD_RPATH "${CMAKE_BUILD_RPATH};${CODEC2_BUILD_DIR}/src;${rade_BINARY_DIR}/src")
+    # Needed to find librade when it's built as part of FreeDV.
+    if(rade_BINARY_DIR)
+        set_target_properties(
+            ${utName}
+            PROPERTIES BUILD_RPATH "${CMAKE_BUILD_RPATH};${rade_BINARY_DIR}/src")
+    endif()
 
     add_test(NAME ${prefix}_${utName} COMMAND ${CMAKE_CURRENT_BINARY_DIR}/${utName})
     freedv_set_test_pass_criteria(${prefix}_${utName})
@@ -95,10 +97,10 @@ add_subdirectory(rig_control)
 add_subdirectory(sox)
 
 if(UNITTEST)
-DefineFreeDVUnitTest(gui EqDesignTest fdv_sox fdv_util)
+DefineFreeDVUnitTest(gui EqDesignTest fdv_sox FreeDVBackend::fdv_util)
 target_sources(EqDesignTest PRIVATE eq_design.cpp sox_biquad.c)
 
-DefineFreeDVUnitTest(gui VoiceKeyerFileCacheTest fdv_util ${FREEDV_LINK_LIBS})
+DefineFreeDVUnitTest(gui VoiceKeyerFileCacheTest FreeDVBackend::fdv_util ${FREEDV_LINK_LIBS})
 target_sources(VoiceKeyerFileCacheTest PRIVATE voicekeyer_cache.cpp)
 target_include_directories(VoiceKeyerFileCacheTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 FreeDVUnitTestUsesWxWidgets(VoiceKeyerFileCacheTest)
@@ -155,10 +157,10 @@ if(WIN32)
     # Windows single-config builds place freedv.exe in this binary directory.
     add_custom_target(freedv_runtime_dependencies
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${rade_BINARY_DIR}/src/librade${CMAKE_SHARED_LIBRARY_SUFFIX}"
+            "$<TARGET_FILE:rade::rade>"
             "${CMAKE_CURRENT_BINARY_DIR}"
         VERBATIM)
-    add_dependencies(freedv_runtime_dependencies build_rade)
+    add_dependencies(freedv_runtime_dependencies rade::rade)
     add_dependencies(freedv freedv_runtime_dependencies)
 endif(WIN32)
 
@@ -180,10 +182,10 @@ endif(TARGET freedv_translations)
 
 if(APPLE)
 target_compile_options(FreeDV PRIVATE ${WARNINGS_AS_ERRORS_FLAGS})
-target_link_libraries(FreeDV fdv_audio fdv_audio_pipeline fdv_audio_pipeline_extra fdv_config fdv_gui_controls fdv_gui_dialogs fdv_gui_util fdv_logging fdv_os_wrapper fdv_rig_control fdv_reporting fdv_sox fdv_util git_version)
+target_link_libraries(FreeDV fdv_audio FreeDVBackend::fdv_audio_pipeline fdv_audio_pipeline_extra fdv_config fdv_gui_controls fdv_gui_dialogs fdv_gui_util fdv_logging FreeDVBackend::fdv_os_wrapper fdv_rig_control FreeDVBackend::fdv_reporting fdv_sox FreeDVBackend::fdv_util git_version)
 else(APPLE)
 target_compile_options(freedv PRIVATE ${WARNINGS_AS_ERRORS_FLAGS})
-target_link_libraries(freedv fdv_audio fdv_audio_pipeline fdv_audio_pipeline_extra fdv_config fdv_gui_controls fdv_gui_dialogs fdv_gui_util fdv_logging fdv_os_wrapper fdv_rig_control fdv_reporting fdv_sox fdv_util git_version)
+target_link_libraries(freedv fdv_audio FreeDVBackend::fdv_audio_pipeline fdv_audio_pipeline_extra fdv_config fdv_gui_controls fdv_gui_dialogs fdv_gui_util fdv_logging FreeDVBackend::fdv_os_wrapper fdv_rig_control FreeDVBackend::fdv_reporting fdv_sox FreeDVBackend::fdv_util git_version)
 endif(APPLE)
 
 # Add dependencies for other statically built libraries, if applicable.
@@ -328,6 +330,10 @@ else(APPLE)
 install(TARGETS freedv
     RUNTIME DESTINATION bin
 )
+# (Set when librade's installed along with FreeDV: see BuildFreeDVBackend.cmake.)
+if(FREEDV_INSTALL_RPATH)
+    set_target_properties(freedv PROPERTIES INSTALL_RPATH "${FREEDV_INSTALL_RPATH}")
+endif()
 endif(APPLE)
 
 # Custom commands to build OSX images.

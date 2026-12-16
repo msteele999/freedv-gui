@@ -108,6 +108,16 @@ Those instructions cover Linux, Windows cross-compilation, macOS, audio driver s
 
 Upstream localization also requires gettext to compile translation catalogs. Install `gettext` with the build dependencies on Linux and macOS (using apt, dnf, MacPorts, or Homebrew), and include it in Windows cross-compilation environments. macOS application bundles package translations in their Resources directory.
 
+### Distribution packaging
+
+The default W2MWS release build uses bundled dependencies and a fixed backend
+revision. Linux installation also installs bundled librade and sets an
+installation RPATH; manuals are installed in `share/doc/freedv-gui`.
+Distribution packagers may use `-DFREEDV_SYSTEM_DEPS=ON` and
+`-DFREEDV_USE_SYSTEM_BACKEND=ON` for compatible installed dependencies.
+The backend must provide the public RADE speech API and Reporter sideband,
+QSY and refusal APIs. These options are separate from our bundled releases.
+
 ## Releases
 
 ### Stable W2MWS

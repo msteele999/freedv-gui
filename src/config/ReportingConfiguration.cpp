@@ -7,14 +7,14 @@
 // License:
 //
 //  This program is free software; you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License version 2.1,
+//  it under the terms of the GNU Lesser General Public License version 2.1,
 //  as published by the Free Software Foundation.  This program is
 //  distributed in the hope that it will be useful, but WITHOUT ANY
 //  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
+//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 //  License for more details.
 //
-//  You should have received a copy of the GNU General Public License
+//  You should have received a copy of the GNU Lesser General Public License
 //  along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 //==========================================================================
@@ -113,46 +113,21 @@ ReportingConfiguration::ReportingConfiguration()
         std::vector<uint64_t> freqs;
         for (auto& val : list)
         {
-            // Frequencies are unfortunately saved in US format (legacy behavior). We need 
-            // to manually parse and convert to Hz, then output MHz values in the user's current
-            // locale.
-            wxStringTokenizer tok(val, ".");
-            wxString wholeNumber = tok.GetNextToken();
-            wxString fraction = "0";
-            if (tok.HasMoreTokens())
-            {
-                fraction = tok.GetNextToken();
-            }
-
-            if (fraction.Length() < 6)
-            {
-                fraction += wxString('0', 6 - fraction.Length());
-            }
-
-            // Only what FreeDV writes is taken: digits on each side. Anything
-            // else written into the file (a sign, a word, a number too big
-            // to be a frequency) is dropped rather than turned into one, and
-            // digits past the sixth after the point (below 1 Hz) are ignored.
-            unsigned long long mhz = 0;
-            unsigned long long hz = 0;
-            fraction.Truncate(6);
-            if (!wholeNumber.IsNumber() || !fraction.IsNumber() ||
-                wholeNumber.StartsWith("-") || fraction.StartsWith("-") ||
-                !wholeNumber.ToULongLong(&mhz) || !fraction.ToULongLong(&hz) ||
-                mhz > MAX_FREQUENCY_HZ / 1000000)
+            // Frequencies are unfortunately saved in US format (legacy
+            // behavior), so they're parsed by hand rather than in the user's
+            // locale, then output as MHz (or kHz) values in that locale below.
+            uint64_t hz = 0;
+            if (!StoredFrequencyToHz(val, hz))
             {
                 continue;
             }
-            // (One under 50 Hz would be shown as no frequency at all,
-            // "0.0000" or "0.0", which nothing could select to remove. A
-            // list entry that isn't a frequency is saved as 0, and this is
-            // where it's dropped again.)
-            uint64_t freq = mhz * 1000000 + hz;
-            if (freq < 50)
+
+            if (hz < 50)
             {
                 continue;
             }
-            freqs.push_back(freq);
+
+            freqs.push_back(hz);
         }
 
         // Shown in ascending order, whatever order an older config has them in.
@@ -198,10 +173,18 @@ ReportingConfiguration::ReportingConfiguration()
 void ReportingConfiguration::load(wxConfigBase* config)
 {
     // Migration: Save old parameters so that they can be copied over to the new locations.
-    auto oldPskEnable = config->ReadBool(wxT("/PSKReporter/Enable"), false); 
-    auto oldPskCallsign = config->Read(wxT("/PSKReporter/Callsign"), wxT(""));
-    auto oldGridSquare = config->Read(wxT("/PSKReporter/GridSquare"), wxT(""));
-    auto oldFreqStr = config->Read(wxT("/PSKReporter/FrequencyHzStr"), wxT("0"));
+    // (Read as saved, like every string load_() reads: nothing here is meant
+    // to name an environment variable.)
+    auto oldPskEnable = config->ReadBool(wxT("/PSKReporter/Enable"), false);
+    wxString oldPskCallsign;
+    wxString oldGridSquare;
+    wxString oldFreqStr;
+    {
+        DisableEnvVarExpansion disableExpansion(config);
+        oldPskCallsign = config->Read(wxT("/PSKReporter/Callsign"), wxT(""));
+        oldGridSquare = config->Read(wxT("/PSKReporter/GridSquare"), wxT(""));
+        oldFreqStr = config->Read(wxT("/PSKReporter/FrequencyHzStr"), wxT("0"));
+    }
     reportingEnabled.setDefaultVal(oldPskEnable);
     reportingCallsign.setDefaultVal(oldPskCallsign);
     reportingGridSquare.setDefaultVal(oldGridSquare);
@@ -248,6 +231,8 @@ void ReportingConfiguration::load(wxConfigBase* config)
     // we get the values formatted as kHz (if so configured).
     load_(config, reportingFrequencyAsKhz);
     
+    // W2MWS stores dial frequencies for its selected sideband. Preserve the
+    // existing key and values; an upstream USB-convention shift is not valid.
     load_(config, reportingFrequencyList);
     
     load_(config, manualFrequencyReporting);
@@ -292,9 +277,15 @@ void ReportingConfiguration::load(wxConfigBase* config)
         csvLogFilePath.setWithoutProcessing(defaultPath + wxFILE_SEP_PATH + logFileName);
     }
 
-    // Special load handling for reporting below.
-    wxString freqStr = config->Read(reportingFrequency.getElementName(), oldFreqStr);
-    reportingFrequency.setWithoutProcessing(atoll(freqStr.ToUTF8()));
+    // Special load handling for reporting below. (Read as saved, like the
+    // other strings here.)
+    wxString freqStr;
+    {
+        DisableEnvVarExpansion disableExpansion(config);
+        freqStr = config->Read(reportingFrequency.getElementName(), oldFreqStr);
+    }
+    uint64_t freq = atoll(freqStr.ToUTF8());
+    reportingFrequency.setWithoutProcessing(freq);
 }
 
 void ReportingConfiguration::save(wxConfigBase* config)
@@ -358,6 +349,39 @@ void ReportingConfiguration::save(wxConfigBase* config)
     // to date by the main window rather than edited in Settings.)
     wxString tempFreqStr = wxString::Format(wxT("%" PRIu64), reportingFrequency.getWithoutProcessing());
     config->Write(reportingFrequency.getElementName(), tempFreqStr);
+}
+
+bool ReportingConfiguration::StoredFrequencyToHz(wxString const& text, uint64_t& hz)
+{
+    wxStringTokenizer tok(text, ".");
+    wxString wholeNumber = tok.GetNextToken();
+    wxString fraction = "0";
+    if (tok.HasMoreTokens())
+    {
+        fraction = tok.GetNextToken();
+    }
+
+    if (fraction.Length() < 6)
+    {
+        fraction += wxString('0', 6 - fraction.Length());
+    }
+
+    // Only what FreeDV writes is taken: digits on each side. Anything
+    // else written into the file (a sign, a word, a number too big
+    // to be a frequency) is rejected rather than turned into one, and
+    // digits past the sixth after the point (below 1 Hz) are ignored.
+    unsigned long long mhz = 0;
+    unsigned long long fractionHz = 0;
+    fraction.Truncate(6);
+    if (!wholeNumber.IsNumber() || !fraction.IsNumber() ||
+        wholeNumber.StartsWith("-") || fraction.StartsWith("-") ||
+        !wholeNumber.ToULongLong(&mhz) || !fraction.ToULongLong(&fractionHz) ||
+        mhz > MAX_FREQUENCY_HZ / 1000000)
+    {
+        return false;
+    }
+    hz = mhz * 1000000 + fractionHz;
+    return true;
 }
 
 uint64_t ReportingConfiguration::DisplayedFrequencyToHz(wxString const& text, bool asKhz)

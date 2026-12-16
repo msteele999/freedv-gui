@@ -1,8 +1,11 @@
 #include <wx/init.h>
+#include <wx/intl.h>
 #include <wx/stdpaths.h>
 #include <wx/dir.h>
+#include <wx/utils.h>
 
 #include <cstdlib>
+#include <cinttypes>
 
 #include "../FreeDVConfiguration.h"
 #include "ConfigTestCommon.h"
@@ -347,12 +350,12 @@ bool frequencyListLoadsInConfiguredUnits()
 {
     // The units have to be known before the list can be presented. The list
     // is also shown in ascending order, whatever order the config has it in.
-    auto config = makeTestConfig("[Reporting]\nFrequencyAsKHz=1\nFrequencyList=14.236000,7.177000\n");
+    auto config = makeTestConfig("[Reporting]\nFrequencyList=14.236000,7.177000\nFrequencyAsKHz=1\n");
     ReportingConfiguration reporting;
     reporting.load(config.get());
     if (!check("list in kHz", reporting.reportingFrequencyList.get(), StringList { "7177.0", "14236.0" })) return false;
 
-    config = makeTestConfig("[Reporting]\nFrequencyAsKHz=0\nFrequencyList=14.236000,7.177000\n");
+    config = makeTestConfig("[Reporting]\nFrequencyList=14.236000,7.177000\nFrequencyAsKHz=0\n");
     ReportingConfiguration reportingInMhz;
     reportingInMhz.load(config.get());
     return check("list in MHz", reportingInMhz.reportingFrequencyList.get(), StringList { "7.1770", "14.2360" });
@@ -386,6 +389,126 @@ bool frequencyListSurvivesRestart()
         ReportingConfiguration reportingAfterRestart;
         reportingAfterRestart.load(reloaded.get());
         if (!check("list", reportingAfterRestart.reportingFrequencyList.get(), sortedList)) return false;
+    }
+    return true;
+}
+
+// Default and user-defined W2MWS dial frequencies retain their original
+// values and key through save/reload, including frequencies below 10 MHz.
+static const char* LEGACY_LIST = "1.870000,1.997000,3.803000,3.950000,5.403500,7.177000,7.178000,7.200000,14.236000";
+
+bool frequencyListPreservesW2mwsDialFrequencies()
+{
+    auto config = makeTestConfig(wxString("[Reporting]\nFrequencyList=") + LEGACY_LIST + "\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    StringList expected { "1.8700", "1.9970", "3.8030", "3.9500", "5.4035",
+                          "7.1770", "7.1780", "7.2000", "14.2360" };
+    if (!check("unchanged dial frequencies", reporting.reportingFrequencyList.get(), expected)) return false;
+    reporting.save(config.get());
+    if (!check("existing key", config->Read("/Reporting/FrequencyList", ""), LEGACY_LIST)) return false;
+    auto reloaded = reload(*config);
+    ReportingConfiguration afterRestart;
+    afterRestart.load(reloaded.get());
+    return check("unchanged after restart", afterRestart.reportingFrequencyList.get(), expected);
+}
+
+bool frequencyListKeepsDistinctDialFrequencies()
+{
+    auto config = makeTestConfig("[Reporting]\nFrequencyList=7.177000,7.178000\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    reporting.save(config.get());
+    return check("distinct dial frequencies", config->Read("/Reporting/FrequencyList", ""), "7.177000,7.178000");
+}
+
+bool emptyLegacyFrequencyListStaysEmpty()
+{
+    auto config = makeTestConfig("[Reporting]\nFrequencyList=\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    return check("list", reporting.reportingFrequencyList.get(), StringList {});
+}
+
+// Invalid frequency entries are discarded, and the configuration store must
+// read literal strings rather than expand them into valid frequencies.
+bool legacyFrequencyListIsNotEnvExpanded()
+{
+    wxSetEnv("FREEDVTEST_FREQ_LIST_VAR", "7.177000");
+    auto config = makeTestConfig("[Reporting]\nFrequencyList=1.870000,$FREEDVTEST_FREQ_LIST_VAR\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    bool const ok = check("literal frequency list", reporting.reportingFrequencyList.get(),
+                          StringList { "1.8700" });
+    wxUnsetEnv("FREEDVTEST_FREQ_LIST_VAR");
+    return ok;
+}
+
+// Likewise the old PSK Reporter settings copied over to the new names.
+bool legacyPskReporterSettingsAreNotEnvExpanded()
+{
+    wxSetEnv("FREEDVTEST_PSK_VAR", "expanded");
+    auto config = makeTestConfig(
+        "[PSKReporter]\nEnable=1\nCallsign=$FREEDVTEST_PSK_VAR\nGridSquare=$FREEDVTEST_PSK_VAR\nFrequencyHzStr=14236000\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    bool const ok = check("callsign", reporting.reportingCallsign.get(), wxString("$FREEDVTEST_PSK_VAR")) &&
+                    check("grid square", reporting.reportingGridSquare.get(), wxString("$FREEDVTEST_PSK_VAR"));
+    wxUnsetEnv("FREEDVTEST_PSK_VAR");
+    return ok;
+}
+
+// And the reporting frequency: one that names an environment variable isn't
+// whatever that variable holds.
+bool reportingFrequencyIsNotEnvExpanded()
+{
+    wxSetEnv("FREEDVTEST_FREQ_VAR", "14236000");
+    auto config = makeTestConfig("[Reporting]\nFrequency=$FREEDVTEST_FREQ_VAR\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    bool const ok = check("frequency", reporting.reportingFrequency.get(), (uint64_t)0);
+    wxUnsetEnv("FREEDVTEST_FREQ_VAR");
+    return ok;
+}
+
+// The stored list is always US format ("7.177000"), whatever the user's
+// locale. In German, where '.' groups thousands, reading it in the locale
+// would give 7,177,000 MHz instead of the intended unchanged dial value.
+bool frequencyListPreservesValuesAcrossLocales()
+{
+    wxLocale german;
+    if (!german.Init(wxLANGUAGE_GERMAN, wxLOCALE_DONT_LOAD_DEFAULT))
+    {
+        std::cout << "(German locale not available here; skipped) ";
+        return true;
+    }
+
+    auto config = makeTestConfig(wxString("[Reporting]\nFrequencyList=") + LEGACY_LIST + "\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    reporting.save(config.get());
+    return check("saved list", config->Read("/Reporting/FrequencyList", ""), LEGACY_LIST);
+}
+
+// Saved frequencies remain readable under the same keys used by prior
+// W2MWS releases, with no list-driven conversion of the reporting frequency.
+bool reportingFrequencyPreservesW2mwsDialValue()
+{
+    for (uint64_t frequency : { UINT64_C(1987000), UINT64_C(3950000), UINT64_C(5403500),
+                               UINT64_C(7177000), UINT64_C(14236000) })
+    {
+        auto config = makeTestConfig(wxString::Format("[Reporting]\nFrequency=%" PRIu64 "\nFrequencyList=%s\n",
+                                     frequency, wxString::FromUTF8(LEGACY_LIST)));
+        ReportingConfiguration reporting;
+        reporting.load(config.get());
+        if (!check("unchanged reporting frequency", reporting.reportingFrequency.get(), frequency)) return false;
+        reporting.save(config.get());
+        auto reloaded = reload(*config);
+        ReportingConfiguration afterRestart;
+        afterRestart.load(reloaded.get());
+        if (!check("previous-version key", reloaded->Read("/Reporting/Frequency", ""),
+                   wxString::Format("%" PRIu64, frequency))) return false;
+        if (!check("unchanged after restart", afterRestart.reportingFrequency.get(), frequency)) return false;
     }
     return true;
 }
@@ -632,6 +755,14 @@ int main()
     executeTestCase("reportingFrequencySurvivesRestart", reportingFrequencySurvivesRestart);
     executeTestCase("frequencyListLoadsInConfiguredUnits", frequencyListLoadsInConfiguredUnits);
     executeTestCase("frequencyListSurvivesRestart", frequencyListSurvivesRestart);
+    executeTestCase("frequencyListPreservesW2mwsDialFrequencies", frequencyListPreservesW2mwsDialFrequencies);
+    executeTestCase("frequencyListKeepsDistinctDialFrequencies", frequencyListKeepsDistinctDialFrequencies);
+    executeTestCase("emptyLegacyFrequencyListStaysEmpty", emptyLegacyFrequencyListStaysEmpty);
+    executeTestCase("legacyFrequencyListIsNotEnvExpanded", legacyFrequencyListIsNotEnvExpanded);
+    executeTestCase("legacyPskReporterSettingsAreNotEnvExpanded", legacyPskReporterSettingsAreNotEnvExpanded);
+    executeTestCase("reportingFrequencyIsNotEnvExpanded", reportingFrequencyIsNotEnvExpanded);
+    executeTestCase("frequencyListPreservesValuesAcrossLocales", frequencyListPreservesValuesAcrossLocales);
+    executeTestCase("reportingFrequencyPreservesW2mwsDialValue", reportingFrequencyPreservesW2mwsDialValue);
     executeTestCase("hamlibPttPortDefaultsToSerialPort", hamlibPttPortDefaultsToSerialPort);
     executeTestCase("voiceKeyerFileMigratesFromFullPath", voiceKeyerFileMigratesFromFullPath);
     executeTestCase("voiceKeyerFileWithoutExtensionMigrates", voiceKeyerFileWithoutExtensionMigrates);

@@ -7,14 +7,14 @@
 // License:
 //
 //  This program is free software; you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License version 2.1,
+//  it under the terms of the GNU Lesser General Public License version 2.1,
 //  as published by the Free Software Foundation.  This program is
 //  distributed in the hope that it will be useful, but WITHOUT ANY
 //  WARRANTY; without even the implied warranty of MERCHANTABILITY or
-//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public
+//  FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
 //  License for more details.
 //
-//  You should have received a copy of the GNU General Public License
+//  You should have received a copy of the GNU Lesser General Public License
 //  along with this program; if not, see <http://www.gnu.org/licenses/>.
 //
 //==========================================================================
@@ -34,23 +34,12 @@
 #include <future>
 #include <atomic>
 
-extern "C" 
-{
-    #include "fargan_config.h"
-}
-
 #include "pipeline/modem_stats.h"
 
 // RADE required include files
 #include "rade_api.h"
+#include "rade_speech.h"
 #include "pipeline/rade_text.h"
-
-// TBD - need to wrap in "extern C" to avoid linker errors
-extern "C"
-{
-    #include "fargan.h"
-    #include "lpcnet.h"
-}
 
 #include "util/IRealtimeHelper.h"
 #include "freedv_sanitizers.h"
@@ -67,7 +56,7 @@ public:
     FreeDVInterface();
     virtual ~FreeDVInterface();
     
-    void start(int fifoSizeMs, bool usingReliableText, bool verbose = false);
+    bool start(int fifoSizeMs, bool usingReliableText, bool verbose = false);
     void stop();
     bool isRunning() const { return rade_.load() != nullptr; }
     
@@ -138,13 +127,22 @@ private:
     
     std::string receivedReliableText_;
     std::mutex reliableTextMutex_;
+
+    // Serializes handle creation, cleanup and callsign handoff. Processing
+    // threads must be joined before stop(); real-time size queries use only
+    // cached atomic values and never dereference a potentially closing handle.
+    std::mutex modemLifetimeMutex_;
+    void stopLocked_(); // caller already owns modemLifetimeMutex_
+    std::atomic<int> txSpeechSamples_{0};
+    std::atomic<int> txModemFrameSamples_{0};
+    std::atomic<int> rxModemFrameSamples_{0};
   
     // Atomic because isRunning() is read from the UI (e.g. the reporter
     // dialog's queued actions) while start()/stop() run on the
     // Start/Stop worker threads.
     std::atomic<struct rade*> rade_;
-    FARGANState fargan_;
-    LPCNetEncState *lpcnetEncState_; 
+    rade_speech_dec* speechDec_;
+    rade_speech_enc* speechEnc_;
     RADETransmitStep *radeTxStep_;
     std::atomic<int> sync_;
     std::atomic<int> radeSnr_;

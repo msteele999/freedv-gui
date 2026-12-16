@@ -683,6 +683,7 @@ bool MainFrame::OpenHamlibRig() {
     
     wxString port = wxGetApp().appConfiguration.rigControlConfiguration.hamlibSerialPort;
     wxString pttPort = wxGetApp().appConfiguration.rigControlConfiguration.hamlibPttSerialPort;
+    wxString handshake = wxGetApp().appConfiguration.rigControlConfiguration.hamlibSerialHandshake;
     auto pttType = (HamlibRigController::PttType)wxGetApp().appConfiguration.rigControlConfiguration.hamlibPTTType.get();
     
     int serial_rate = wxGetApp().appConfiguration.rigControlConfiguration.hamlibSerialRate;
@@ -696,36 +697,42 @@ bool MainFrame::OpenHamlibRig() {
                 wxGetApp().appConfiguration.rigControlConfiguration.hamlibSaveRestoreFrequency,
             wxGetApp().appConfiguration.rigControlConfiguration.hamlibEnableFreqChangesOnly,
             wxGetApp().appConfiguration.rigControlConfiguration.hamlibForceRTSOn,
-            wxGetApp().appConfiguration.rigControlConfiguration.hamlibForceDTROn);
+            wxGetApp().appConfiguration.rigControlConfiguration.hamlibForceDTROn,
+            std::string((const char*)handshake.mb_str(wxConvUTF8)));
 
         // Hamlib also controls PTT.
         firstFreqUpdateOnConnect_ = false;
         
-        tmp->onRigError += [this, source = std::weak_ptr<IRigController>(tmp)](IRigController*, std::string const& err)
+        // Gate enqueueing while the frame lives; reject obsolete controllers
+        // again when the queued callback runs, including startup failures.
+        auto gate = rigCallbackGate_;
+        tmp->onRigError += [this, gate, source = std::weak_ptr<IRigController>(tmp)](IRigController*, std::string const& err)
         {
-            CallAfter([this, source, err]() {
-                if (!IsCurrentRigErrorSource(source, snapshotRigFrequencyController()))
-                    return;
-                // TRANSLATORS: %s is the error message returned by Hamlib.
-                wxString fullErr = wxString::Format(_("Hamlib radio control error: %s"), wxString::FromUTF8(err.c_str()));
-                wxMessageBox(fullErr, _("Error"), wxOK | wxICON_ERROR, this);
+            gate->run([&]() {
+                CallAfter([this, source, err]() {
+                    if (!IsCurrentRigErrorSource(source, snapshotRigFrequencyController()))
+                        return;
+                    // TRANSLATORS: %s is the error message returned by Hamlib.
+                    wxString fullErr = wxString::Format(_("Hamlib radio control error: %s"), wxString::FromUTF8(err.c_str()));
+                    wxMessageBox(fullErr, _("Error"), wxOK | wxICON_ERROR, this);
+                });
             });
         };
 
-        tmp->onRigConnected += [&](IRigController* ptr) {
-            onRadioConnected_(ptr);
+        tmp->onRigConnected += [this, gate](IRigController* ptr) {
+            gate->run([&]() { onRadioConnected_(ptr); });
         };
 
-        tmp->onRigDisconnected += [&](IRigController* ptr) {
-            onRadioDisconnected_(ptr);
+        tmp->onRigDisconnected += [this, gate](IRigController* ptr) {
+            gate->run([&]() { onRadioDisconnected_(ptr); });
         };
 
-        tmp->onFreqModeChange += [&](IRigFrequencyController* ptr, uint64_t freq, IRigFrequencyController::Mode mode) {
-            onFrequencyModeChange_(ptr, freq, mode);
+        tmp->onFreqModeChange += [this, gate](IRigFrequencyController* ptr, uint64_t freq, IRigFrequencyController::Mode mode) {
+            gate->run([&]() { onFrequencyModeChange_(ptr, freq, mode); });
         };
         
-        tmp->onPttChange += [&](IRigPttController*, bool state) {
-            onRigPttChange_(state);
+        tmp->onPttChange += [this, gate](IRigPttController*, bool state) {
+            gate->run([&]() { onRigPttChange_(state); });
         };
         // Publish once the handlers are wired but before connecting: this
         // runs on either the UI thread (Settings) or the "TurningOn" worker,
@@ -755,31 +762,35 @@ void MainFrame::OpenOmniRig()
     // OmniRig also controls PTT. Wire handlers on the local object first,
     // then publish under the handle lock; this runs on either the UI
     // thread (Settings) or the "TurningOn" worker.
-    tmp->onRigError += [this](IRigController*, std::string err)
+    // (Each through rigCallbackGate_, as the controller can outlive us.)
+    auto gate = rigCallbackGate_;
+    tmp->onRigError += [this, gate](IRigController*, std::string err)
     {
-        CallAfter([&, err]() {
-            // TRANSLATORS: %s is the error message returned by OmniRig.
-            wxString fullErr = wxString::Format(_("Couldn't connect to Radio with OmniRig: %s"), wxString::FromUTF8(err.c_str()));
-            wxMessageBox(fullErr, _("Error"), wxOK | wxICON_ERROR, this);
+        gate->run([&]() {
+            CallAfter([&, err]() {
+                // TRANSLATORS: %s is the error message returned by OmniRig.
+                wxString fullErr = wxString::Format(_("Couldn't connect to Radio with OmniRig: %s"), wxString::FromUTF8(err.c_str()));
+                wxMessageBox(fullErr, _("Error"), wxOK | wxICON_ERROR, this);
+            });
         });
     };
 
-    tmp->onRigConnected += [&](IRigController* ptr) {
-        onRadioConnected_(ptr);
+    tmp->onRigConnected += [this, gate](IRigController* ptr) {
+        gate->run([&]() { onRadioConnected_(ptr); });
     };
 
-    tmp->onRigDisconnected += [&](IRigController* ptr) {
-        onRadioDisconnected_(ptr);
+    tmp->onRigDisconnected += [this, gate](IRigController* ptr) {
+        gate->run([&]() { onRadioDisconnected_(ptr); });
     };
 
-    tmp->onFreqModeChange += [&](IRigFrequencyController* ptr, uint64_t freq, IRigFrequencyController::Mode mode) {
-        onFrequencyModeChange_(ptr, freq, mode);
+    tmp->onFreqModeChange += [this, gate](IRigFrequencyController* ptr, uint64_t freq, IRigFrequencyController::Mode mode) {
+        gate->run([&]() { onFrequencyModeChange_(ptr, freq, mode); });
     };
 
     if (!snapshotRigPttController())
     {
-        tmp->onPttChange += [&](IRigPttController*, bool state) {
-            onRigPttChange_(state);
+        tmp->onPttChange += [this, gate](IRigPttController*, bool state) {
+            gate->run([&]() { onRigPttChange_(state); });
         };
         publishRigPttController(tmp);
     }
@@ -1367,6 +1378,59 @@ void MainFrame::OnTOTTimer(wxTimerEvent&)
     }
 }
 
+//-------------------------------------------------------------------------
+// applyTotSettingsMidTx_()
+// The TOT reads its settings when TX starts. Apply changes made in the
+// Settings dialog during TX (OK or Apply) to the TOT already running.
+//-------------------------------------------------------------------------
+void MainFrame::applyTotSettingsMidTx_()
+{
+    // Not transmitting, or TX starting/ending: togglePTT() handles the TOT.
+    if (!g_tx.load(std::memory_order_acquire) || txChangeoverOccurring_)
+        return;
+
+    auto& rigConfig = wxGetApp().appConfiguration.rigControlConfiguration;
+    bool enabled = rigConfig.totTimerEnabled && rigConfig.totTimerSecs > 0;
+
+    if (!enabled)
+    {
+        if (m_totCurrentDurationMs <= 0)
+            return;
+
+        log_info("Time-Out Timer (TOT) disabled during TX");
+        if (m_totTimer.IsRunning())
+            m_totTimer.Stop();
+        if (m_totWarningTimer.IsRunning())
+            m_totWarningTimer.Stop();
+        if (m_totWarningDialog_)
+        {
+            auto dlg = m_totWarningDialog_;
+            m_totWarningDialog_ = nullptr;
+            dlg->Destroy();
+        }
+        m_totCurrentDurationMs = 0;
+        stopTotBeep_();
+        return;
+    }
+
+    int newMs = rigConfig.totTimerSecs * 1000;
+
+    if (m_totCurrentDurationMs <= 0 || newMs != m_totCurrentDurationMs)
+    {
+        // Enabled, or length changed, during TX: start the new period from now.
+        log_info("Time-Out Timer (TOT) %s during TX -- restarting (%d seconds)",
+                 m_totCurrentDurationMs <= 0 ? "enabled" : "changed",
+                 rigConfig.totTimerSecs.get());
+        m_totTxStartTime = std::chrono::high_resolution_clock::now();
+        m_totCurrentDurationMs = newMs;
+        m_totTimer.Start(newMs, wxTIMER_ONE_SHOT);
+        if (!m_totWarningTimer.IsRunning())
+            m_totWarningTimer.Start(500, wxTIMER_CONTINUOUS);
+        // OnTOTWarningTimer() closes or updates any warning already showing
+        // and resets the beep.
+    }
+}
+
 void MainFrame::OnPttKeyPollTimer(wxTimerEvent&)
 {
     if (!PttKeyDown_)
@@ -1413,6 +1477,9 @@ void MainFrame::OnTOTWarningTimer(wxTimerEvent&)
                     m_totWarningDialog_ = nullptr;
                     
                     if (!g_tx.load(std::memory_order_acquire) || m_totCurrentDurationMs <= 0)
+                        return;
+                    if (!wxGetApp().appConfiguration.rigControlConfiguration.totTimerEnabled ||
+                        wxGetApp().appConfiguration.rigControlConfiguration.totTimerSecs <= 0)
                         return;
 
                     m_totCurrentDurationMs = wxGetApp().appConfiguration.rigControlConfiguration.totTimerSecs * 1000;
