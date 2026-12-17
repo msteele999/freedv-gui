@@ -242,21 +242,22 @@ else(ENABLE_UBSAN OR ENABLE_TSAN OR ENABLE_ASAN OR ENABLE_RTSAN)
 set(SANITIZERS_ENABLED FALSE)
 endif(ENABLE_UBSAN OR ENABLE_TSAN OR ENABLE_ASAN OR ENABLE_RTSAN)
 
-# Sets how a test passes. Without sanitizers, it passes when its output
-# matches the optional pass regex (or, if none is given, when it exits
-# successfully). With them, the builds are too slow for the tests' own
-# checks to mean much, so a test passes as long as no sanitizer reported
-# anything: what it exits with is ignored, though it still fails if it
-# crashes or times out. Must be called from the directory that added the test.
+# Functional exit status remains authoritative, including under sanitizers.
+# Explicit unsupported-test skips and existing timeout settings are unchanged.
 function(freedv_set_test_pass_criteria testName)
-    set(passRegex "${ARGN}")
     if(SANITIZERS_ENABLED)
         set_tests_properties(${testName} PROPERTIES
-            PASS_REGULAR_EXPRESSION ".*"
             FAIL_REGULAR_EXPRESSION "WARNING: ThreadSanitizer|ERROR: ThreadSanitizer|FATAL: ThreadSanitizer|ERROR: AddressSanitizer|ERROR: LeakSanitizer|ERROR: RealtimeSanitizer|UndefinedBehaviorSanitizer|runtime error:")
-    elseif(passRegex)
-        set_tests_properties(${testName} PROPERTIES PASS_REGULAR_EXPRESSION "${passRegex}")
     endif()
+endfunction()
+
+# CTest's PASS_REGULAR_EXPRESSION ignores nonzero exit status. Check required
+# output in a test-only wrapper instead, preserving both acceptance conditions.
+function(freedv_add_output_checked_test testName passRegex)
+    add_test(NAME ${testName} COMMAND ${CMAKE_COMMAND}
+        "-DPASS_REGEX=${passRegex}" -P "${CMAKE_SOURCE_DIR}/cmake/RunOutputCheckedTest.cmake"
+        -- ${ARGN})
+    freedv_set_test_pass_criteria(${testName})
 endfunction()
 
 if(SIGN_WINDOWS_BINARIES)
@@ -877,6 +878,20 @@ if(UNITTEST AND WIN32)
     set(FREEDV_UNIT_TEST_OUTPUT_DIR ${CMAKE_BINARY_DIR}/unit_tests)
     file(GENERATE OUTPUT ${FREEDV_UNIT_TEST_LIST_FILE} CONTENT "$<JOIN:${_unit_test_files},\n>\n")
 
+    # Keep ExternalProject's generic SOURCE_DIR variable local to discovery.
+    function(freedv_unit_test_speech_path output)
+        if(TARGET build_rade)
+            include(ExternalProject)
+            ExternalProject_Get_Property(build_rade SOURCE_DIR)
+            set(${output} "${SOURCE_DIR}/wav/all.wav" PARENT_SCOPE)
+        elseif(FREEDV_BACKEND_TEST_SPEECH_WAV)
+            set(${output} "${FREEDV_BACKEND_TEST_SPEECH_WAV}" PARENT_SCOPE)
+        else()
+            message(FATAL_ERROR "Relocated unit tests require FREEDV_BACKEND_TEST_SPEECH_WAV")
+        endif()
+    endfunction()
+    freedv_unit_test_speech_path(FREEDV_UNIT_TEST_SPEECH_WAV)
+
     configure_file(cmake/CollectUnitTests.cmake.in cmake/CollectUnitTests.cmake @ONLY)
     add_custom_target(collect_unit_tests
         COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/CollectUnitTests.cmake
@@ -887,50 +902,45 @@ if(UNITTEST)
 # The below tests are currently Linux/macOS-only. A PowerShell version of fullduplex_* 
 # for Windows is implemented in tests/TestFreeDVFullDuplex.ps1.
 macro(DefineAudioTest utName)
-    add_test(NAME fullduplex_${utName} 
-             COMMAND sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_zeros.sh txrx ${utName}") 
-    freedv_set_test_pass_criteria(fullduplex_${utName} "Got 1 sync changes")
+    freedv_add_output_checked_test(fullduplex_${utName} "Got 1 sync changes"
+        sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_zeros.sh txrx ${utName}")
 endmacro()
 
 DefineAudioTest(RADEV1)
 
 # The -txfile/-txoutfile and -rxfile/-rxoutfile unit-test options.
-add_test(NAME ut_file_recording
-         COMMAND sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_ut_recording.sh")
-freedv_set_test_pass_criteria(ut_file_recording "PASS: file input and output")
+freedv_add_output_checked_test(ut_file_recording "PASS: file input and output"
+    sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_ut_recording.sh")
 
 if(NOT ENABLE_RTSAN)
 # Note: loading/saving feature files is currently not RT-safe
-add_test(NAME rade_loss
-         COMMAND sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_loss.sh")
-freedv_set_test_pass_criteria(rade_loss "PASS")
+freedv_add_output_checked_test(rade_loss "PASS"
+    sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_loss.sh")
 endif(NOT ENABLE_RTSAN)
 
-add_test(NAME rade_reporting_clean COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh)
-freedv_set_test_pass_criteria(rade_reporting_clean "Reporting callsign ZZ0ZZZ @ SNR")
+freedv_add_output_checked_test(rade_reporting_clean "Reporting callsign ZZ0ZZZ @ SNR"
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh)
 
-add_test(NAME rade_reporting_awgn COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh awgn)
-freedv_set_test_pass_criteria(rade_reporting_awgn "Reporting callsign ZZ0ZZZ @ SNR")
+freedv_add_output_checked_test(rade_reporting_awgn "Reporting callsign ZZ0ZZZ @ SNR"
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh awgn)
 
-add_test(NAME rade_reporting_mpp COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh mpp)
-freedv_set_test_pass_criteria(rade_reporting_mpp "Reporting callsign ZZ0ZZZ @ SNR")
+freedv_add_output_checked_test(rade_reporting_mpp "Reporting callsign ZZ0ZZZ @ SNR"
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh mpp)
 
 # The icon files for each platform: that they hold FreeDV's icon, in the sizes
 # each looks for, and have been remade since contrib/icon last changed (see
 # contrib/icon/update-icons.sh). The same everywhere, so not run on Windows.
 if(NOT WIN32)
-add_test(NAME icon_files
-         COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/test_icon_files.py ${CMAKE_CURRENT_SOURCE_DIR})
-set_tests_properties(icon_files PROPERTIES PASS_REGULAR_EXPRESSION "Icon files OK")
+freedv_add_output_checked_test(icon_files "Icon files OK"
+    python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/test_icon_files.py ${CMAKE_CURRENT_SOURCE_DIR})
 endif(NOT WIN32)
 
 # The icon that macOS shows for FreeDV.app (in the Finder, the Dock and so on)
 # on the version of macOS it's run on. CI also runs this on older versions of
 # macOS than it builds on (see .github/workflows/cmake-macos.yml).
 if(APPLE)
-add_test(NAME macos_app_icon
-         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test/test_macos_app_icon.sh ${CMAKE_BINARY_DIR}/src/FreeDV.app)
-set_tests_properties(macos_app_icon PROPERTIES PASS_REGULAR_EXPRESSION "PASS")
+freedv_add_output_checked_test(macos_app_icon "PASS"
+    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_macos_app_icon.sh ${CMAKE_BINARY_DIR}/src/FreeDV.app)
 endif(APPLE)
 
 # GUI tests: Python scripts that drive FreeDV's user interface (see test/gui).
@@ -938,9 +948,8 @@ endif(APPLE)
 # (ctest -LE gui) as a group. On macOS, they need four loopback audio devices
 # (see test/gui/freedvtest/audio.py), and skip (exit code 77) what can't be
 # done there. They take over the screen, keyboard focus and mouse pointer
-# while they run. In sanitizer builds, as with the other tests, only a
-# sanitizer's report in FreeDV's output fails them (the scripts show that
-# output whenever there's one in it).
+# while they run. Functional failures remain failures under sanitizers;
+# the scripts also expose the application's sanitizer diagnostics.
 if(LINUX OR APPLE)
 foreach(scenario first_run second_run receive_only odd_starting_points cancel auto_select radio_control hamlib_start reporting invalid_grid_square saved_invalid_grid_square invalid_callsign saved_invalid_callsign import import_more)
     add_test(NAME gui_setup_wizard_${scenario}

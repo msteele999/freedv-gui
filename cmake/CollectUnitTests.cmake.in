@@ -71,3 +71,15 @@ endwhile()
 
 list(LENGTH _tests _num_tests)
 message("Collected ${_num_tests} unit tests into ${UNIT_TEST_OUTPUT_DIR}")
+
+# This fixture is required by the speech round-trip and suppression tests.
+set(_speech "@FREEDV_UNIT_TEST_SPEECH_WAV@")
+if(NOT EXISTS "${_speech}")
+    message(FATAL_ERROR "Required speech fixture is missing: ${_speech}")
+endif()
+file(SHA256 "${_speech}" _speech_sha256)
+if(NOT _speech_sha256 STREQUAL "88cad4597e0b3be99d70ffd216e4f0c0b83fe353017dad369893068260f1fc5a")
+    message(FATAL_ERROR "Speech fixture differs from the approved RADE recording")
+endif()
+configure_file("${_speech}" "${UNIT_TEST_OUTPUT_DIR}/all.wav" COPYONLY)
+file(WRITE "${UNIT_TEST_OUTPUT_DIR}/all.wav.sha256" "${_speech_sha256}  all.wav\n")

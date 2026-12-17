@@ -328,10 +328,8 @@ jobs:
   #
   # They're built both without and with sanitizers, the latter in the same
   # combinations as build-sanitizer above (llvm-mingw has no ASan for aarch64).
-  # Some of them (TxRxThreadTest) depend on timing, which the sanitizer builds
-  # are too slow for, so as with ctest on macOS/Linux the sanitizer variants
-  # fail only on a sanitizer report, a crash or a timeout (see -SanitizerMode
-  # in RunUnitTests.ps1).
+  # Functional exit failures remain fatal under instrumentation. Sanitizer
+  # reports, crashes and timeouts are additional failures (RunUnitTests.ps1).
   #
   # On a pull request (the "pr" tier), only the plain x86_64 variant, which is
   # also the one the GUI tests use.
@@ -540,10 +538,24 @@ jobs:
       shell: bash
       working-directory: ${{github.workspace}}
       run: |
-          set -eux
-          git clone -b dr-tx-bpf --depth 1 https://github.com/freedv/rade_c rade_c
+          set -euxo pipefail
+          git init -q rade_c
+          git -C rade_c fetch --depth 1 https://github.com/freedv/rade_c 28d4483acf7e4926a198b55d4efe1727d1b8dec5
+          git -C rade_c checkout -q --detach FETCH_HEAD
+          test "$(git -C rade_c rev-parse HEAD)" = 28d4483acf7e4926a198b55d4efe1727d1b8dec5
+          # Match the approved application's authoritative backend/RADE recipe.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gui = Path("cmake/BuildFreeDVBackend.cmake").read_text()
+          assert 'set(FREEDV_BACKEND_GIT_TAG "b574f82b62d8e09a4213b9e83ee65ccc76b2b273"' in gui
+          assert "set(RADE_C_GIT_TAG 28d4483acf7e4926a198b55d4efe1727d1b8dec5)" in gui
+          opus = Path("rade_c/cmake/BuildOpus.cmake").read_text()
+          assert "set(RADE_OPUS_VERSION 1.6.1)" in opus and "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1" in opus
+          PY
           cmake -S rade_c -B rade_c/build -DCMAKE_BUILD_TYPE=Release \
-              -DOPUS_URL=https://github.com/xiph/opus/archive/940d4e5af64351ca8ba8390df3f555484c567fbb.zip
+              -DOPUS_URL=https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz \
+              -DOPUS_URL_HASH=SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
           cmake --build rade_c/build -j$(nproc)
 
     - name: Compute RADE loss threshold
@@ -551,15 +563,20 @@ jobs:
       shell: bash
       working-directory: ${{github.workspace}}
       run: |
-          set -eux
-          git clone -b main --depth 1 https://github.com/drowe67/radae.git rade_src
+          set -euxo pipefail
+          git init -q rade_src
+          git -C rade_src fetch --depth 1 https://github.com/drowe67/radae.git b9abf772ea1ba5c7763904d3492520ac45770420
+          git -C rade_src checkout -q --detach FETCH_HEAD
+          test "$(git -C rade_src rev-parse HEAD)" = b9abf772ea1ba5c7763904d3492520ac45770420
+          echo "88cad4597e0b3be99d70ffd216e4f0c0b83fe353017dad369893068260f1fc5a  rade_src/wav/all.wav" | sha256sum -c -
+          cmp rade_src/wav/all.wav rade_c/wav/all.wav
           python3 -m venv rade-venv
           . ./rade-venv/bin/activate
           pip3 install torch --index-url https://download.pytorch.org/whl/cpu
           pip3 install matplotlib
 
           TOOLS="$PWD/rade_c/build/src"
-          # rade_tx_wav requires 16 kHz mono 16-bit PCM (all.wav already is).
+          # RADEV1: omit --v2. The corpus is byte-identical to pinned RADE all.wav.
           sox rade_src/wav/all.wav -r 16000 -c 1 -b 16 -e signed-integer baseline_in.wav
           LD_LIBRARY_PATH="$TOOLS" "$TOOLS/rade_tx_wav" -f baseline_txfeatures.f32 baseline_in.wav baseline_tx.wav
           LD_LIBRARY_PATH="$TOOLS" "$TOOLS/rade_rx_wav" -f baseline_rxfeatures.f32 baseline_tx.wav baseline_decoded.wav
@@ -791,14 +808,8 @@ jobs:
         ${{ needs.scope.outputs.tier == 'full' && '[{"runner": "windows-2022", "arch": "x86_64"}, {"runner": "windows-11-arm", "arch": "aarch64"}]' || '[{"runner": "windows-2022", "arch": "x86_64"}]' }}
       loss-threshold: ${{ needs.rade-loss-baseline.outputs.threshold }}
 
-  # Runs the same test suite as `test`, but against the sanitizer-instrumented
-  # builds from `build-sanitizer`. These builds are slower and less reliable
-  # for real-time audio than a plain Release build (the same reason macOS/Linux
-  # CI treat sanitizer runs as observational rather than pass/fail-gating --
-  # see SANITIZERS_ENABLED in CMakeLists.txt), so the test-execution steps are
-  # continue-on-error: what we actually care about here is whether a sanitizer
-  # catches a real memory-safety/UB bug (an abort with a diagnostic in the
-  # log), not whether a loss threshold was met under instrumentation overhead.
+  # Run the same functional suite with sanitizer diagnostic checks. Keep the
+  # existing sanitizer timeout allowances, but do not suppress failed verdicts.
   test-sanitizer:
     needs: [build-sanitizer, rade-loss-baseline, scope]
     if: ${{ needs.scope.outputs.tier == 'full' }}

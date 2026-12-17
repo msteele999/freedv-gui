@@ -83,6 +83,85 @@ $LossTolerance = 1.10
     case the caller should fall back to $FallbackLossThreshold. Mirrors compute_loss_threshold() in
     test/test_rade_loss.sh.
 #>
+# Diagnostic I/O is best effort and never supplies the functional verdict.
+$script:soxDiagnostics = New-Object 'System.Collections.Generic.List[object]'
+function Write-SoxDiagnosticNote([string]$text) {
+    try { [Console]::Error.WriteLine($text) } catch {}
+}
+
+function Write-SoxDiagnosticFile([string]$path, [string]$text) {
+    try {
+        [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))
+    } catch {
+        Write-SoxDiagnosticNote "Could not write diagnostic file ${path}: $_"
+    }
+}
+
+function Start-DiagnosticSoxProcess($process, [string]$label) {
+    $process.StartInfo.RedirectStandardOutput = $true
+    $process.StartInfo.RedirectStandardError = $true
+    $directory = $process.StartInfo.WorkingDirectory
+    if (-not $directory) { $directory = (Get-Location).Path }
+    $record = @{ label = $label; executable = $process.StartInfo.FileName;
+        arguments = [string]$process.StartInfo.Arguments; process = $process;
+        directory = $directory; stdout = $null; stderr = $null; capture_error = $null }
+    # Preserve the original launch exception and process exit code. Diagnostic
+    # registration/draining errors after launch must not change the test result.
+    [void]$process.Start()
+    try {
+        $script:soxDiagnostics.Add($record)
+        $record.stdout = $process.StandardOutput.ReadToEndAsync()
+        $record.stderr = $process.StandardError.ReadToEndAsync()
+    } catch {
+        $record.capture_error = [string]$_
+        Write-SoxDiagnosticNote "Could not initialize SoX diagnostic capture: $_"
+    }
+}
+
+function Save-SoxDiagnostics {
+    # One shared deadline, not a timeout per stream or child. Do not terminate
+    # children, wait for process exit, or wait indefinitely for pipe completion.
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $index = 0
+    try {
+        foreach ($record in $script:soxDiagnostics) {
+            $prefix = Join-Path $record.directory "sox-$index-$($record.label)"
+            try {
+                $exited = $record.process.HasExited
+                $exitCode = if ($exited) { $record.process.ExitCode } else { $null }
+                $tasks = [Threading.Tasks.Task[]]@(@($record.stdout, $record.stderr) |
+                    Where-Object { $_ -is [Threading.Tasks.Task] })
+                $remaining = [Math]::Max(0, 3000 - [int]$clock.ElapsedMilliseconds)
+                if ($exited -and $tasks.Count -gt 0 -and $remaining -gt 0) {
+                    try { [void][Threading.Tasks.Task]::WaitAll($tasks, $remaining) } catch {}
+                }
+                $complete = $true
+                $streamStates = @{}
+                foreach ($stream in @('stdout', 'stderr')) {
+                    $task = $record[$stream]
+                    $streamStates[$stream] = if ($null -eq $task) { "unavailable" } else { [string]$task.Status }
+                    if ($null -ne $task -and $task.Status -eq [Threading.Tasks.TaskStatus]::RanToCompletion) {
+                        # Result is read only after successful completion: no wait.
+                        Write-SoxDiagnosticFile "$prefix.$stream.log" $task.Result
+                    } else {
+                        $complete = $false
+                    }
+                }
+                $metadata = @{ executable = $record.executable; arguments = $record.arguments;
+                    process_exited = $exited; exit_code = $exitCode; pipe_reads_complete = $complete; stream_states = $streamStates;
+                    capture_error = $record.capture_error; total_drain_wait_budget_ms = 3000;
+                    note = "Existing test harness owns child lifetime; diagnostics never determine its verdict" }
+                Write-SoxDiagnosticFile "$prefix.json" ($metadata | ConvertTo-Json)
+            } catch {
+                Write-SoxDiagnosticNote "Could not finish SoX diagnostic capture: $_"
+            }
+            $index++
+        }
+    } catch {
+        Write-SoxDiagnosticNote "Could not enumerate SoX diagnostic captures: $_"
+    }
+}
+
 function Get-RadeLossThreshold {
     param (
         $current_loc,
@@ -111,7 +190,7 @@ function Get-RadeLossThreshold {
         return $null
     }
 
-    $allWav = Join-Path $current_loc "rade_src\wav\all.wav"
+    $allWav = Join-Path $current_loc "rade_loss_src\wav\all.wav"
     if (-not (Test-Path $allWav)) {
         Write-Host "Could not find $allWav for baseline computation."
         return $null
@@ -126,24 +205,24 @@ function Get-RadeLossThreshold {
     # rade_tx_wav requires 16 kHz mono 16-bit PCM (all.wav already is); normalise defensively.
     # Output of the native tools is captured (not left on the pipeline) so it can't corrupt the return value.
     $toolOut = & sox.exe $allWav -r 16000 -c 1 -b 16 -e signed-integer $baseIn 2>&1
+    Write-SoxDiagnosticFile (Join-Path $current_loc "sox-baseline-resample.log") ($toolOut -join [Environment]::NewLine)
     if ($LASTEXITCODE -ne 0) { Write-Host "$toolOut"; return $null }
 
     # Prepend the tools directory to PATH so librade.dll resolves next to the executables.
     $oldPath = $env:PATH
     $env:PATH = "$toolsDir;$env:PATH"
     try {
-        # --v2 to match the mode FreeDV runs: src/freedv_interface.cpp opens RADE
-        # with RADE_MODE_V2 unconditionally on this branch, whatever the -utmode label.
-        $toolOut = & (Join-Path $toolsDir "rade_tx_wav.exe") --v2 -f $baseTxF $baseIn $baseTxWav 2>&1
+        # Match the actual stable RADEV1 TX/RX mode: do not pass --v2.
+        $toolOut = & (Join-Path $toolsDir "rade_tx_wav.exe") -f $baseTxF $baseIn $baseTxWav 2>&1
         if ($LASTEXITCODE -ne 0) { Write-Host "$toolOut"; return $null }
-        $toolOut = & (Join-Path $toolsDir "rade_rx_wav.exe") --v2 -f $baseRxF $baseTxWav $baseDecoded 2>&1
+        $toolOut = & (Join-Path $toolsDir "rade_rx_wav.exe") -f $baseRxF $baseTxWav $baseDecoded 2>&1
         if ($LASTEXITCODE -ne 0) { Write-Host "$toolOut"; return $null }
     }
     finally {
         $env:PATH = $oldPath
     }
 
-    $baselineOutput = & $PythonBinary (Join-Path $current_loc "rade_src\loss.py") $baseTxF $baseRxF --clip_start 100 --clip_end 300 2>&1
+    $baselineOutput = & $PythonBinary (Join-Path $current_loc "rade_loss_src\loss.py") $baseTxF $baseRxF --clip_start 100 --clip_end 300 2>&1
     Write-Host "software-only baseline: $baselineOutput"
 
     $m = [regex]::Match(($baselineOutput -join "`n"), 'loss:\s*([0-9]+\.?[0-9]*)')
@@ -193,7 +272,7 @@ function Invoke-RadeLossAttempt {
 
     $playProcess = New-Object System.Diagnostics.Process
     $playProcess.StartInfo = $playPsi
-    [void]$playProcess.Start()
+    Start-DiagnosticSoxProcess $playProcess "play"
 
     # Read output from RX run
     $err_output = $process.StandardError.ReadToEnd();
@@ -225,7 +304,7 @@ function Invoke-RadeLossAttempt {
     $lossPsi.RedirectStandardOutput = $true
     $lossPsi.FileName = $PythonBinary
     $lossPsi.WorkingDirectory = $current_loc
-    $lossPsi.Arguments = @("`"$current_loc\rade_src\loss.py`" `"$current_loc\txfeatures.f32`" `"$current_loc\rxfeatures.f32`" --loss_test $LossThreshold --clip_start 100 --clip_end 300")
+    $lossPsi.Arguments = @("`"$current_loc\rade_loss_src\loss.py`" `"$current_loc\txfeatures.f32`" `"$current_loc\rxfeatures.f32`" --loss_test $LossThreshold --clip_start 100 --clip_end 300")
 
     $lossProcess = New-Object System.Diagnostics.Process
     $lossProcess.StartInfo = $lossPsi
@@ -261,13 +340,31 @@ function Test-RadeLoss {
 
     $current_loc = Get-Location
 
-    # Clone radae repo (contains the test audio and the loss.py comparison tool) if not already present.
-    if (-not (Test-Path "$current_loc\rade_src")) {
-        & git.exe clone -b main https://github.com/drowe67/radae.git "$current_loc\rade_src"
+    # Keep the metric/corpus aligned with the reusable baseline, without resetting an existing checkout.
+    $radaeCommit = if ($env:RADE_RADAE_COMMIT) { $env:RADE_RADAE_COMMIT } else { "b9abf772ea1ba5c7763904d3492520ac45770420" }
+    if ($radaeCommit -notmatch '^[0-9a-f]{40}$') { throw "Invalid radae baseline revision" }
+    $corpus = Join-Path $current_loc "rade_loss_src"
+    if (-not (Test-Path $corpus)) {
+        & git.exe init -q $corpus
+        if ($LASTEXITCODE -ne 0) { throw "Could not create loss corpus checkout" }
+        & git.exe -C $corpus fetch --depth 1 https://github.com/drowe67/radae.git $radaeCommit
+        if ($LASTEXITCODE -ne 0) { throw "Could not fetch loss corpus" }
+        & git.exe -C $corpus checkout -q --detach FETCH_HEAD
+        if ($LASTEXITCODE -ne 0) { throw "Could not populate loss corpus" }
     }
+    & git.exe -C $corpus cat-file -e "${radaeCommit}^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        & git.exe -C $corpus fetch --depth 1 https://github.com/drowe67/radae.git $radaeCommit
+        if ($LASTEXITCODE -ne 0) { throw "Could not fetch baseline corpus revision" }
+    }
+    & git.exe -C $corpus diff --quiet $radaeCommit -- loss.py wav/all.wav radae
+    if ($LASTEXITCODE -ne 0) { throw "rade_loss_src metric/corpus differs from the baseline revision" }
+    $env:PYTHONPATH = "$corpus;$env:PYTHONPATH"
+    if ((Get-FileHash -LiteralPath (Join-Path $corpus "wav/all.wav") -Algorithm SHA256).Hash.ToLowerInvariant() -ne
+        "88cad4597e0b3be99d70ffd216e4f0c0b83fe353017dad369893068260f1fc5a") { throw "Loss corpus differs from the approved RADE speech recording" }
 
     # Resample test file to 48 kHz. Needed for CI environment to reduce CPU usage.
-    & sox.exe "$current_loc\rade_src\wav\all.wav" -r 48000 "$current_loc\tx_in.wav"
+    & sox.exe "$current_loc\rade_loss_src\wav\all.wav" -r 48000 "$current_loc\tx_in.wav"
 
     # Resolve the loss threshold: use -LossThreshold when supplied, otherwise derive it from the
     # software-only baseline (see .DESCRIPTION), falling back to a fixed value if that can't be done.
@@ -307,7 +404,7 @@ function Test-RadeLoss {
 
     $recordProcess = New-Object System.Diagnostics.Process
     $recordProcess.StartInfo = $recordPsi
-    [void]$recordProcess.Start()
+    Start-DiagnosticSoxProcess $recordProcess "record"
 
     # Start freedv.exe in TX mode
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -349,16 +446,21 @@ function Test-RadeLoss {
     # As well as reducing the amount of audio that needs to be played back, it also helps
     # ensure we don't accidentally run into a potential RADEV2 bug (https://github.com/freedv/rade_c/issues/8)
     # Note: commands adapted from https://digitalcardboard.com/blog/2009/08/25/the-sox-of-silence/
+    try {
+        [IO.File]::Copy("$current_loc\test.wav", "$current_loc\test-original.wav", $true)
+    } catch {
+        Write-SoxDiagnosticNote "Could not preserve the original TX recording: $_"
+    }
     $recordPsi.Arguments = @("test.wav test_stripped.wav silence 1 0.1 1% reverse")
     $stripProcess = New-Object System.Diagnostics.Process
     $stripProcess.StartInfo = $recordPsi
-    [void]$stripProcess.Start()
+    Start-DiagnosticSoxProcess $stripProcess "trim"
     $stripProcess.WaitForExit()
 
     $recordPsi.Arguments = @("test_stripped.wav test.wav silence 1 0.1 1% reverse")
     $stripProcess = New-Object System.Diagnostics.Process
     $stripProcess.StartInfo = $recordPsi
-    [void]$stripProcess.Start()
+    Start-DiagnosticSoxProcess $stripProcess "trim"
     $stripProcess.WaitForExit()
 
     # Restart FreeDV in RX mode, reading live from the sound card so that any dropouts introduced by the
@@ -373,14 +475,19 @@ function Test-RadeLoss {
 $passes = 0
 $fails = 0
 
-$result = Test-RadeLoss `
-    -RadioToComputerDevice $RadioToComputerDevice `
-    -ComputerToSpeakerDevice $ComputerToSpeakerDevice `
-    -MicrophoneToComputerDevice $MicrophoneToComputerDevice `
-    -ComputerToRadioDevice $ComputerToRadioDevice `
-    -LossThreshold $LossThreshold `
-    -RadeCToolsDir $RadeCToolsDir `
-    -PythonBinary $PythonBinary
+try {
+    $result = Test-RadeLoss `
+        -RadioToComputerDevice $RadioToComputerDevice `
+        -ComputerToSpeakerDevice $ComputerToSpeakerDevice `
+        -MicrophoneToComputerDevice $MicrophoneToComputerDevice `
+        -ComputerToRadioDevice $ComputerToRadioDevice `
+        -LossThreshold $LossThreshold `
+        -RadeCToolsDir $RadeCToolsDir `
+        -PythonBinary $PythonBinary
+} finally {
+    Save-SoxDiagnostics
+}
+
 if ($result -eq $true)
 {
     $passes++

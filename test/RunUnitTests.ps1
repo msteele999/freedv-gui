@@ -7,10 +7,8 @@
   reports which of them failed. A test fails if it exits with anything other than zero or if it
   takes longer than the allowed time.
 
-  With -SanitizerMode, for builds with sanitizers, the tests' own checks are ignored, as the
-  builds are too slow for them to mean much: a test fails only if a sanitizer reports something
-  in its output, it crashes or it takes longer than the allowed time. (ctest does the same for
-  sanitizer builds on Linux and macOS; see freedv_set_test_pass_criteria in CMakeLists.txt.)
+  With -SanitizerMode, sanitizer diagnostics fail a test in addition to nonzero exit status,
+  crashes and timeouts. Instrumentation does not excuse functional failures.
 
   The folder is expected to be the one produced by the
   "collect_unit_tests" build target, which also contains the DLLs that the tests need.
@@ -42,7 +40,7 @@ param (
     $TimeoutSeconds = 900,
 
     [switch]
-    # The tests were built with sanitizers: only sanitizer reports, crashes and timeouts fail them.
+    # Also fail on sanitizer reports, including reports followed by exit status zero.
     $SanitizerMode
 )
 
@@ -60,6 +58,16 @@ $tests = @(Get-ChildItem -Path $TestFolder -Filter "*Test.exe" | Sort-Object Nam
 if ($tests.Count -eq 0) {
     Write-Host "No unit tests found in $TestFolder"
     exit 1
+}
+
+$fixture = Join-Path $TestFolder "all.wav"
+$fixtureHash = Join-Path $TestFolder "all.wav.sha256"
+$expectedFixture = "88cad4597e0b3be99d70ffd216e4f0c0b83fe353017dad369893068260f1fc5a"
+if (-not (Test-Path -LiteralPath $fixture -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $fixtureHash -PathType Leaf) -or
+    (Get-Content -LiteralPath $fixtureHash -Raw).Trim() -ne "$expectedFixture  all.wav" -or
+    (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedFixture) {
+    throw "Required speech fixture is missing or does not match the approved recording"
 }
 
 $failed = @()
@@ -104,7 +112,8 @@ foreach ($test in $tests) {
             $failed += $test.Name
         }
         elseif ($process.ExitCode -ne 0) {
-            Write-Host "=== $($test.Name): passed, no sanitizer reports (its own checks failed with exit code $($process.ExitCode), $seconds seconds)"
+            Write-Host "=== $($test.Name): FAILED (functional exit code $($process.ExitCode), $seconds seconds)"
+            $failed += $test.Name
         }
         else {
             Write-Host "=== $($test.Name): passed ($seconds seconds)"

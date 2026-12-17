@@ -2585,8 +2585,8 @@ public:
     {
         if (!roundTrip.ran)
         {
-            std::cout << "[skipped: no speech recording to send] ";
-            return true;
+            std::cout << "[required speech recording unavailable] ";
+            return false;
         }
 
         if (getenv("FREEDV_TEST_VERBOSE") != nullptr)
@@ -3458,6 +3458,11 @@ int main()
     // isn't allowed on the real-time paths that some of these tests then log
     // from (with g_dump_fifo_state set). Get that over with here.
     log_info("Starting TxRxThread tests");
+    if (loadSpeech16k(1.0).size() != 16000)
+    {
+        std::cerr << "Required 16 kHz speech recording is missing or unreadable" << std::endl;
+        return 1;
+    }
 
     freedvInterface.start(100, false);
 
