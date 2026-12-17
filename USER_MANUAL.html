@@ -4,18 +4,20 @@ class="header-section-number">1</span> Introduction</h1>
 macOS for running FreeDV on a desktop PC or laptop.</p>
 <p>This is a live document. Notes on new FreeDV features are being added
 as they are developed.</p>
-<h2 data-number="1.1" id="w2mws-radev2-experimental-release-.14"><span
+<h2 data-number="1.1" id="w2mws-radev2-experimental-release-.15"><span
 class="header-section-number">1.1</span> W2MWS RADEV2 Experimental
-Release .14</h2>
+Release .15</h2>
 <p>This manual describes experimental release
-<code>v3.0-dev-W2MWS-radev2.14</code>, application version
-<code>3.0.0-dev-W2MWS-radev2.14</code>. It incorporates upstream
-<code>v3.0-dev</code> through commit <code>7f6b05a4</code> and
-applicable documentation improvements from W2MWS stable .24
-(<code>6c45355e</code>). This experimental client supports both RADEV1
-and RADEV2; stable W2MWS remains RADEV1-only. RADEV2 remains
-experimental and intended for testing. The existing experimental
-expiration behavior and application/package identity are retained.</p>
+<code>v3.0-dev-W2MWS-radev2.15</code>,<br />
+application version <code>3.0.0-dev-W2MWS-radev2.15</code>. It
+incorporates upstream <code>v3.0-dev</code> through commit
+<code>22155a3c</code>, via W2MWS stable integration
+<code>3196e355</code> and experimental merge <code>11f2c71c</code>. This
+experimental client supports both RADEV1 and RADEV2; stable W2MWS
+remains RADEV1-only. RADEV2 remains experimental and intended for
+testing. The existing experimental expiration behavior and
+application/package identity are retained. See the release notes for
+changes and outstanding validation.</p>
 <h2 data-number="1.2"
 id="discontinuation-of-decoded-speech-speech-to-text"><span
 class="header-section-number">1.2</span> Discontinuation of Decoded
@@ -29,7 +31,7 @@ included.</p>
 96% lower application CPU utilization after removal of the transcription
 engine. The former implementation incurred significant overhead even
 with its window closed. This is a previously measured application CPU
-result, not a new .14 performance claim or a modem sensitivity
+result, not a new .15 performance claim or a modem sensitivity
 measurement.</p>
 <p>Users wishing to retain transcription may continue using stable
 <code>v3.0-dev-W2MWS.21</code> or experimental
@@ -739,7 +741,7 @@ SSB and Skype as anchors for a rough guide to audio quality:</p>
 <td>RADEV2</td>
 <td style="text-align: center;">-5</td>
 <td style="text-align: center;">8/10</td>
-<td style="text-align: center;">medium</td>
+<td style="text-align: center;">low</td>
 <td style="text-align: center;">8000</td>
 <td style="text-align: center;">7/10</td>
 </tr>
@@ -784,6 +786,9 @@ text/callsign handling are unaffected. The <a
 href="README.md#discontinuation-of-decoded-speech-speech-to-text">README
 discontinuation notice</a> describes the controlled Windows RADEV1 CPU
 benchmark, legacy releases and end of transcription support.</p>
+<p>This experimental W2MWS client supports both RADEV1 and RADEV2. The
+table describes radio-channel performance, not application CPU
+utilization.</p>
 <p>RADE is a new mode with state-of-the-art performance, it is a
 contraction of Radio AutoencoDEr so-named because the modulation
 encoding uses a Machine-Learning method where the modulation and
@@ -1269,9 +1274,26 @@ if desired.</p>
 <h1 data-number="17" id="converting-this-document-to-pdf"><span
 class="header-section-number">17</span> Converting this document to
 PDF</h1>
-<p>For the Linux inclined:</p>
-<pre><code>$ pandoc USER_MANUAL.md -o USER_MANUAL.pdf &quot;-fmarkdown-implicit_figures -o&quot; \
---from=markdown -V geometry:margin=.4in --toc --highlight-style=espresso</code></pre>
+<p>Use the existing Pandoc/LaTeX process from the repository root, with
+the final reviewed release source checked out. The PDF title records the
+source commit and generation date; generate HTML and PDF from the same
+Markdown snapshot. These commands match the rendering options in
+<code>.github/workflows/update_freedv_manual.yml</code>:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="va">git_hash</span><span class="op">=</span><span class="va">$(</span><span class="fu">git</span> describe <span class="at">--always</span> HEAD<span class="va">)</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="va">manual_date</span><span class="op">=</span><span class="va">$(</span><span class="fu">date</span> <span class="st">&quot;+%b %d %Y&quot;</span><span class="va">)</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">pandoc</span> USER_MANUAL.md <span class="at">-o</span> USER_MANUAL.pdf <span class="at">-fmarkdown-implicit_figures</span> <span class="dt">\</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from</span><span class="op">=</span>markdown <span class="at">-V</span> geometry:margin=1in <span class="at">--toc</span> <span class="at">--highlight-style</span><span class="op">=</span>espresso <span class="dt">\</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--number-sections</span> <span class="dt">\</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">-V</span> title:<span class="st">&quot;FreeDV User Manual\linebreak </span><span class="va">${manual_date}</span><span class="st"> </span><span class="va">${git_hash}</span><span class="st">&quot;</span> <span class="dt">\</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">-H</span> disable_float.tex</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pandoc</span> <span class="at">-o</span> USER_MANUAL.html <span class="at">-fmarkdown-implicit_figures</span> <span class="at">--from</span><span class="op">=</span>markdown <span class="dt">\</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--number-sections</span> USER_MANUAL.md</span></code></pre></div>
+<p>Pandoc, a working LaTeX PDF engine and its required packages must
+already be available. Keep <code>disable_float.tex</code>, linked images
+and the recorded Pandoc/LaTeX versions with the generation environment.
+Do not reuse a PDF from an earlier release. The workflow also contains
+commit/push steps; those are separate from local document generation and
+are not needed to render these files.</p>
 <h1 data-number="18" id="glossary"><span
 class="header-section-number">18</span> Glossary</h1>
 <table>
@@ -1304,8 +1326,89 @@ speech codec bits</td>
 </table>
 <h1 data-number="19" id="release-notes"><span
 class="header-section-number">19</span> Release Notes</h1>
-<h2 data-number="19.1" id="w2mws-radev2-experimental-.14"><span
+<h2 data-number="19.1" id="w2mws-radev2-experimental-.15"><span
 class="header-section-number">19.1</span> W2MWS RADEV2 Experimental
+.15</h2>
+<p>Release tag: <code>v3.0-dev-W2MWS-radev2.15</code>. Application
+version: <code>3.0.0-dev-W2MWS-radev2.15</code>. Upstream integration
+baseline: <code>v3.0-dev</code> through <code>22155a3c</code>,
+integrated through W2MWS stable <code>3196e355</code> and experimental
+merge <code>11f2c71c</code>.</p>
+<ul>
+<li><p>Integrate checked modem initialization and shutdown/lifetime
+safety changes in both modes. Failed initialization leaves the modem
+stopped and permits retry; statistics and FFT storage outlive a modem
+session, frame-size queries use cached atomic dimensions, and callsign
+handoff is serialized with startup and cleanup. Session resources are
+released after processing workers stop.</p></li>
+<li><p>Use the public RADE speech encoder/decoder API for RADEV1 and
+RADEV2, replacing private LPCNet/FARGAN headers and GUI-side
+architecture selection. This is normal digital voice processing, not
+speech-to-text transcription. Retain mode-specific frames, RADEV2
+feature expansion and recording, RX gap/reset behavior, narrowband
+handling and the separate warmup modem.</p></li>
+<li><p>Align the fixed dependency set with stable:<br />
+freedv-backend
+<code>b574f82b62d8e09a4213b9e83ee65ccc76b2b273</code>,<br />
+RADE <code>28d4483acf7e4926a198b55d4efe1727d1b8dec5</code>,<br />
+RNNoise <code>fc853c0d8520e7d27d3c4347cd599eb4cc0f4387</code>, and Opus
+1.6.1. The Opus release archive SHA256 is:</p>
+<pre class="text"><code>6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1</code></pre>
+<p>The backend’s RADE pin is authoritative; the previous GUI
+pin-rewriting mechanism and obsolete Reporter refusal backport are
+retired. Required public speech, EOO sizing, Reporter sideband, QSY and
+refusal APIs remain checked.</p></li>
+<li><p>Add Hamlib Serial Handshake selection in Settings and Setup
+Wizard, including WSJT-X-family import. “Default” preserves Hamlib’s
+existing choice for the radio; existing configurations receive no forced
+handshake change.</p></li>
+<li><p>Improve application of transmit timeout settings while operating,
+retaining the existing TX termination, EOO and drain paths. Preserve
+partial FIFO reads, silence padding, post-EOO VOX suppression, drain
+deadlines and TX reentry guards.</p></li>
+<li><p>Integrate audio and controller lifetime improvements: Windows COM
+ownership and WASAPI valid-bit handling, CoreAudio buffer allocation,
+PortAudio device initialization, OmniRig COM/lifetime handling, Test PTT
+cleanup and oversized audio-buffer protections. Callback lifetime gates
+supplement existing stale controller and session checks; independent
+Hamlib readback/command notification handling and uncached
+confirmed-mode readback remain intact.</p></li>
+<li><p>Improve Linux installation and distribution dependency handling,
+including versioned librade shared libraries, symlinks, runtime search
+paths and standard documentation placement. Bundled dependencies remain
+the release default; compatible installed-backend/dependency options
+serve distribution packagers.</p></li>
+<li><p>Preserve both selectable modes, RADEV1 as default, selection
+while stopped and persistence across sessions, separate configurable
+Reporter servers and RADEV2 compound callsigns/data symbols. RADEV1 EOO
+callsign limits and the modes’ over-the-air incompatibility remain.
+Sideband selection, delayed QSY, DIG-L fallback, frequency-only
+restoration and TX safeguards are retained.</p></li>
+<li><p>Preserve <code>/Reporting/FrequencyList</code>, existing default
+and user-defined dial frequencies and stored reporting frequency. The
+upstream automatic 3 kHz migration is deliberately excluded; neither
+mode shifts saved frequencies. Locale-independent parsing and literal
+configuration reads remain.</p></li>
+<li><p>Retain Independent and Notebook workspaces, themes, Reporter,
+Callsign Watchlist, native RADE text/callsigns, recording/playback and
+voice keyer. Decoded Speech remains permanently discontinued. The
+approximately 96% CPU reduction is the earlier controlled Windows RADEV1
+transcription-removal benchmark, not a new .15 measurement or a modem
+sensitivity figure.</p></li>
+<li><p>Preserve automatic Windows/Linux CI, local universal macOS builds
+and validation, optional manual hosted macOS builds, and existing
+release assembly integrity/provenance checks. This preparation does not
+create a tag or release.</p></li>
+</ul>
+<p>These changes have not been built or runtime-validated during release
+preparation. They do not establish fixes for reported modem shutdown
+crashes, USB audio errors, COM6 errors, the underlying intermittent
+Hamlib protocol error or missing macOS SNR axis labels. No new measured
+performance improvement is claimed. The retained Cocoa correction also
+requires validation in the new release build; the earlier .14 notes
+below describe that release’s status.</p>
+<h2 data-number="19.2" id="w2mws-radev2-experimental-.14"><span
+class="header-section-number">19.2</span> W2MWS RADEV2 Experimental
 .14</h2>
 <p>Release tag: <code>v3.0-dev-W2MWS-radev2.14</code>. Application
 version: <code>3.0.0-dev-W2MWS-radev2.14</code>. Upstream integration
@@ -1345,13 +1448,17 @@ transcription remains permanently discontinued as described above.</li>
 <p>The reported missing SNR plot axis labels on macOS are not claimed
 fixed by this release. No new measured performance improvement is
 claimed for these changes.</p>
-<h2 data-number="19.2" id="v3.0.0-tbd-2026"><span
-class="header-section-number">19.2</span> V3.0.0 TBD 2026</h2>
+<h2 data-number="19.3" id="v3.0.0-tbd-2026"><span
+class="header-section-number">19.3</span> V3.0.0 TBD 2026</h2>
+<p>The following entries retain upstream history and attribution. This
+W2MWS experimental implementation retains RADEV1 alongside RADEV2;
+statements about upstream mode changes do not remove either W2MWS
+mode.</p>
 <ol type="1">
 <li>Enhancements:
 <ul>
-<li>Upstream RADEV2: Standardize mode as USB (W2MWS retains sideband selection). (PR
-#1397, #1454, #1654) - thanks <span class="citation"
+<li>Upstream RADEV2: Standardize mode as USB (W2MWS retains sideband
+selection). (PR #1397, #1454, #1654) - thanks <span class="citation"
 data-cites="barjac">@barjac</span>!</li>
 <li>Combine all configuration into Settings-&gt;Edit Settings. (PR
 #1418, #1511)</li>
@@ -1465,8 +1572,8 @@ removed due to low use; upstream also removed RADEV1 in favour of
 RADEV2. The W2MWS experimental client retains RADEV1 alongside RADEV2.
 FreeDV 2.4.x remains available for the older 700D/700E/1600
 modes.</em></p>
-<h2 data-number="19.3" id="v2.4.2-tbd-2026"><span
-class="header-section-number">19.3</span> V2.4.2 TBD 2026</h2>
+<h2 data-number="19.4" id="v2.4.2-tbd-2026"><span
+class="header-section-number">19.4</span> V2.4.2 TBD 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1556,8 +1663,8 @@ sharing a hub. (PR #1652)</li>
 when freedv-backend checks them. (PR #1682)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.4" id="v2.4.1-october-2026"><span
-class="header-section-number">19.4</span> V2.4.1 October 2026</h2>
+<h2 data-number="19.5" id="v2.4.1-october-2026"><span
+class="header-section-number">19.5</span> V2.4.1 October 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1790,8 +1897,8 @@ device. (PR #1591)</li>
 <li>Various packaging improvements. (PR #1693)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.5" id="v2.4.0-august-2026"><span
-class="header-section-number">19.5</span> V2.4.0 August 2026</h2>
+<h2 data-number="19.6" id="v2.4.0-august-2026"><span
+class="header-section-number">19.6</span> V2.4.0 August 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1904,8 +2011,8 @@ data-cites="barjac">@barjac</span>!</li>
 #1435)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.6" id="earlier-than-v2.3.0"><span
-class="header-section-number">19.6</span> Earlier than V2.3.0</h2>
+<h2 data-number="19.7" id="earlier-than-v2.3.0"><span
+class="header-section-number">19.7</span> Earlier than V2.3.0</h2>
 <p>See <a
 href="https://github.com/freedv/freedv-gui/blob/master/CHANGELOG_OLD.md">this</a>
 for more information about changes in versions prior to 2.3.0.</p>

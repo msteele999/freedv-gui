@@ -67,6 +67,7 @@ jobs:
         shell: python
         run: |
           from decimal import Decimal, InvalidOperation
+          import base64
           import hashlib
           import json
           import os
@@ -380,9 +381,12 @@ jobs:
                       manifest["dmg"]["size"] == dmg.stat().st_size and
                       manifest["dmg"]["sha256"] == sha256(dmg), "Fallback DMG manifest/checksum mismatch")
 
-          # Schema-v1 checks reused from the approved standalone local assembler.
+          # Retain historical schema-v1 evidence only for its original releases.
+          # New releases require the reviewed schema-v2 validator and dependency contract.
           # The trusted manifest digest binds its native validation evidence to these DMG bytes.
-          VALIDATOR_SHA256 = "c87fc4f00ab4de1473a79319b6a1dd6e494e6f3d6fb94ccecce263c8f463d69c"
+          LOCAL_VALIDATOR_SHA256 = {1: "c87fc4f00ab4de1473a79319b6a1dd6e494e6f3d6fb94ccecce263c8f463d69c",
+                                    2: "fcfe0950e4bf5d3d8546215f73472ffdff8f2d65277db01bb009f9c9b3e07fc7"}
+          LEGACY_LOCAL_TAGS = {"v3.0-dev-W2MWS.24", "v3.0-dev-W2MWS-radev2.14"}
           ARCHES = {"x86_64", "arm64"}
           LOCAL_MACOS = os.environ["MACOS_SOURCE"] == "local"
           require(os.environ["MACOS_SOURCE"] in ("local", "ci"), "Invalid macOS source")
@@ -424,13 +428,157 @@ jobs:
               require(not path.is_absolute() and ".." not in path.parts and (root or value != "."),
                       f"Unsafe inventory path: {value!r}")
 
+          def validate_local_v2(manifest, spec):
+              require(manifest.get("validation_profile") == "w2mws-local-macos-release-v2" and
+                      manifest.get("final_integrity_rechecks_passed") is True,
+                      "Missing approved local validation profile/final rechecks")
+              require(manifest["build_configuration"]["configuration"].get("CMAKE_GENERATOR") == "Unix Makefiles",
+                      "Local schema-v2 profile requires the reviewed Makefiles build layout")
+              release = manifest["release_spec"]
+              number = int(spec["tag"].rsplit(".", 1)[1])
+              require(release["release_type"] == ("experimental" if EXPERIMENTAL else "stable") and
+                      release["release_number"] == number and release["application_version"] == spec["application_version"],
+                      "Local release derivation mismatch")
+              # Bind numeric metadata to the tagged source convention, including the
+              # experimental legacy counter. Do not silently substitute the tag suffix.
+              data = api(f"contents/CMakeLists.txt?ref={spec['build_commit']}")
+              require(data.get("encoding") == "base64", "Missing source identity metadata")
+              source_cmake = base64.b64decode(data["content"]).decode("utf-8")
+              counter = re.search(r"set\(W2MWS_RELEASE_NUMBER ([0-9]+)\)", source_cmake)
+              name = re.search(r'set\(FREEDV_APPLICATION_NAME "([^"]+)"\)', source_cmake)
+              identifier = re.search(r'set\(FREEDV_APPLICATION_IDENTIFIER "([^"]+)"\)', source_cmake)
+              require(counter and name and identifier, "Missing source bundle convention")
+              require(EXPERIMENTAL or int(counter[1]) == number, "Stable release counter mismatch")
+              identity = {
+                  "CFBundleIdentifier": identifier[1], "CFBundleName": name[1], "CFBundleDisplayName": name[1],
+                  "CFBundleExecutable": "FreeDV", "CFBundleVersion": f"3.0.{counter[1]}",
+                  "CFBundleShortVersionString": "3.0.0", "CFBundleLongVersionString": spec["application_version"],
+                  "CFBundleGetInfoString": spec["application_version"],
+              }
+              require(release["bundle_metadata"] == identity and
+                      release["bundle_version_basis"]["source_W2MWS_RELEASE_NUMBER"] == int(counter[1]),
+                      "Local expected metadata differs from source")
+              for bundle in (manifest["generated_application"], manifest["packaged_application"]):
+                  require(bundle["identity"] == identity, "Local observed bundle metadata mismatch")
+
+              def evidence(record):
+                  require(isinstance(record.get("path"), str) and record["path"] and
+                          re.fullmatch(r"[0-9a-f]{64}", record.get("sha256", "")) and
+                          isinstance(record.get("size"), int) and record["size"] >= 0,
+                          "Invalid local evidence-file binding")
+
+              native = manifest["native_build_environment"]
+              require(native["host_architecture"] == "arm64" and native["cross_compiling"] is False and
+                      manifest["observed_validation_toolchain"]["machine"] == "arm64", "Missing native ARM64 build evidence")
+              evidence(native)
+              runtime = manifest["runtime_testing"]
+              require(runtime["application_version"] == spec["application_version"] and
+                      runtime["build_commit"] == spec["build_commit"] and runtime["dmg_sha256"] == spec["sha256"] and
+                      runtime.get("source") and runtime.get("coverage") and runtime.get("reported_at_utc"),
+                      "Human runtime report is not bound to this release/build/DMG")
+              timestamp = datetime.fromisoformat(runtime["reported_at_utc"].replace("Z", "+00:00"))
+              require(timestamp.tzinfo is not None and timestamp.utcoffset().total_seconds() == 0 and
+                      timestamp <= datetime.now(timezone.utc), "Invalid human runtime-report timestamp")
+              evidence(runtime["evidence_input"])
+              evidence(manifest["ci_artifact_references"]["input"])
+              expected_commits = {
+                  "backend": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+                  "rade": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+                  "rnnoise": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387",
+              }
+              expected_archives = {
+                  "opus": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+                  "wxwidgets": "e23668b201f7be4379db70006e307414657a1739300c3720f5915947533031f9",
+              }
+              dep = manifest["dependencies"]
+              require(dep["status"] == "passed" and dep["expected_git_commits"] == expected_commits and
+                      dep["expected_archive_sha256"] == expected_archives, "Dependency contract mismatch")
+              require(sorted(item["commit"] for item in dep["git_checkouts"]) == sorted([
+                  expected_commits["backend"], expected_commits["rade"], expected_commits["rnnoise"], expected_commits["rnnoise"]]) and
+                  all(item["tracked_clean"] is True for item in dep["git_checkouts"]), "Wrong populated dependency revisions")
+              for item in dep["recipe_declarations"].values():
+                  evidence(item)
+              scope = dep["integrity_recheck_scope"]
+              require(scope["method"] == "targeted_final_integrity" and scope["hash_bound_files"] > 0 and
+                      scope["stat_bound_inputs_outputs"] > 0 and scope["literal_symlinks"] >= 0 and
+                      scope["selected_path_aliases"] > 0,
+                      "Missing equivalent targeted final dependency rechecks")
+              configurations = dep["autotools_configurations"]
+              require(set(configurations) == {"build_opus_x86", "build_opus_arm", "build_rnnoise_x86", "build_rnnoise_arm"},
+                      "Missing per-slice Autotools configurations")
+              for record in configurations.values():
+                  evidence(record["makefile"])
+                  evidence(record["configuration_log"])
+                  require(set(record["generated_configuration"]) == {"config.h", "config.status", "libtool"},
+                          "Missing generated Autotools output evidence")
+                  for generated in record["generated_configuration"].values():
+                      evidence(generated)
+                  for generated in record["optional_generated_metadata"].values():
+                      evidence(generated)
+                  for generated in record["autotools_support"].values():
+                      evidence(generated)
+              sources = dep["archive_sources"]
+              require(set(sources["opus"]) == ARCHES, "Missing per-architecture Opus sources")
+              for kind, record in [("wxwidgets", sources["wxwidgets"])] + [("opus", v) for v in sources["opus"].values()]:
+                  require(record["status"] == "passed" and record["archive"]["sha256"] == expected_archives[kind] and
+                          record["verified_regular_members"] > 0 and
+                          re.fullmatch(r"[0-9a-f]{64}", record["member_sha256_digest"]), "Incomplete archive/source evidence")
+                  evidence(record["archive"])
+                  if kind == "opus":
+                      require(type(record["opus_patch_applications"]) is int and record["opus_patch_applications"] >= 1,
+                              "Missing exact Opus patch reconstruction evidence")
+                  modified = record["approved_modified_members"]
+                  require((kind == "opus" and "dnn/nnet.c" in modified) or
+                          (kind == "wxwidgets" and "src/osx/cocoa/window.mm" in modified), "Missing approved source patch")
+              require(set(dep["external_project_completions"]) == {
+                  "rade", "build_opus_x86", "build_opus_arm", "build_rnnoise_x86", "build_rnnoise_arm"},
+                  "Missing completed dependency build records")
+              for record in dep["external_project_completions"].values():
+                  evidence(record)
+              libraries = dep["built_libraries"]
+              require(set(libraries) == {"rade", "opus", "rnnoise", "build_opus_x86", "build_opus_arm",
+                       "build_rnnoise_x86", "build_rnnoise_arm", "backend_0", "backend_1", "backend_2", "backend_3"},
+                      "Missing/unknown built dependency evidence")
+              require({libraries[f"backend_{i}"]["path"].rsplit("/", 1)[-1] for i in range(4)} == {
+                  "libfdv_audio_pipeline.a", "libfdv_reporting.a", "libfdv_os_wrapper.a", "libfdv_util.a"},
+                  "Wrong populated backend library targets")
+              for key, record in libraries.items():
+                  evidence(record)
+                  arches = {"x86_64"} if key.endswith("_x86") else {"arm64"} if key.endswith("_arm") else ARCHES
+                  require(set(record["architectures"]) == arches and len(record["architectures"]) == len(arches),
+                          "Wrong dependency library architecture evidence")
+              cocoa = dep["cocoa_production_patch"]
+              require(cocoa["status"] == "passed", "Missing production Cocoa patch evidence")
+              patch_data = api(f"contents/cmake/wxWidgets-Direct2D-color-font.patch?ref={spec['build_commit']}")
+              require(patch_data.get("encoding") == "base64" and
+                      hashlib.sha256(base64.b64decode(patch_data["content"])).hexdigest() == cocoa["patch"]["sha256"],
+                      "Cocoa patch evidence differs from selected source")
+              for key in ("patch", "patched_source", "compiled_object", "linked_core_archive"):
+                  evidence(cocoa[key])
+              require(cocoa["cmake_binding"]["target"] == "wxcore" and
+                      cocoa["cmake_binding"]["source"] == cocoa["patched_source"]["path"] and
+                      cocoa["cmake_binding"]["object"] == cocoa["compiled_object"]["path"],
+                      "Cocoa object is not bound to the selected source/target")
+              evidence(cocoa["cmake_binding"]["dependency_record"])
+              evidence(cocoa["cmake_binding"]["target_flags"])
+              require(set(cocoa["compiled_object"]["architectures"]) == ARCHES and
+                      set(cocoa["linked_core_archive"]["architectures"]) == ARCHES and
+                      cocoa["patched_source"]["sha256"] == sources["wxwidgets"]["approved_modified_members"]["src/osx/cocoa/window.mm"],
+                      "Cocoa source/object/library evidence mismatch")
+              require(dep["selected_link_commands_and_responses"], "Missing selected native link commands")
+              for record in dep["selected_link_commands_and_responses"]:
+                  evidence(record)
+
           def validate_local_manifest(spec, manifest_path, dmg):
               manifest = read_json(manifest_path)
+              schema = manifest.get("schema_version")
               require(manifest.get("schema") == "freedv-local-macos-validation" and
-                      manifest.get("schema_version") == 1 and manifest.get("status") == "passed" and
-                      manifest.get("provenance_kind") == "local", "Not a passed local macOS manifest")
-              require(manifest.get("validator", {}).get("sha256") == VALIDATOR_SHA256,
-                      "Local manifest was not produced by the approved corrected validator")
+                      type(schema) is int and schema in LOCAL_VALIDATOR_SHA256 and manifest.get("status") == "passed" and
+                      manifest.get("provenance_kind") == "local", "Not a passed approved local macOS manifest")
+              require(schema != 1 or spec["tag"] in LEGACY_LOCAL_TAGS,
+                      "Historical validator cannot validate a new release")
+              require(manifest.get("validator", {}).get("sha256") == LOCAL_VALIDATOR_SHA256[schema],
+                      "Local manifest validator hash does not match its reviewed schema contract")
               require(manifest.get("release_tag") == spec["tag"] and
                       manifest.get("expected_build_commit") == spec["build_commit"] and
                       manifest.get("expected_release_commit") == spec["release_commit"], "Local manifest release mismatch")
@@ -535,6 +683,8 @@ jobs:
                       else:
                           require(edge["system"] is False and edge["resolved"] in paths,
                                   "Dependency does not resolve to a bundled validated Mach-O")
+              if schema == 2:
+                  validate_local_v2(manifest, spec)
               return manifest
 
           def existing_release():
@@ -782,7 +932,7 @@ jobs:
                                ("id", "name", "digest", "size_in_bytes", "workflow_run")}
                                for slot, artifact in chosen.items()},
               "macos": {"kind": "local", "manifest": manifest_name,
-                        "manifest_sha256": trusted_hash, "validator_sha256": VALIDATOR_SHA256,
+                        "manifest_sha256": trusted_hash, "validator_sha256": local_manifest["validator"]["sha256"],
                         "build_commit": local_manifest["expected_build_commit"],
                         "runtime_testing": local_manifest["runtime_testing"],
                         "scope": "Native validation occurred on the Mac. CI verifies the trusted manifest and DMG bytes; it does not repeat native validation."}

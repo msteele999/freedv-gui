@@ -5,15 +5,15 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
-## W2MWS RADEV2 Experimental Release .14
+## W2MWS RADEV2 Experimental Release .15
 
-This manual describes experimental release `v3.0-dev-W2MWS-radev2.14`, application
-version `3.0.0-dev-W2MWS-radev2.14`. It incorporates upstream `v3.0-dev` through
-commit `7f6b05a4` and applicable documentation improvements from W2MWS stable .24
-(`6c45355e`). This experimental client supports both RADEV1 and RADEV2; stable
+This manual describes experimental release `v3.0-dev-W2MWS-radev2.15`,\
+application version `3.0.0-dev-W2MWS-radev2.15`. It incorporates upstream `v3.0-dev` through
+commit `22155a3c`, via W2MWS stable integration `3196e355` and experimental merge
+`11f2c71c`. This experimental client supports both RADEV1 and RADEV2; stable
 W2MWS remains RADEV1-only. RADEV2 remains experimental and intended for testing.
 The existing experimental expiration behavior and application/package identity
-are retained.
+are retained. See the release notes for changes and outstanding validation.
 
 ## Discontinuation of Decoded Speech (Speech-to-Text)
 
@@ -25,7 +25,7 @@ processing engine are no longer included.
 Controlled Windows RADEV1 decoding benchmarks measured approximately 96% lower
 application CPU utilization after removal of the transcription engine. The former
 implementation incurred significant overhead even with its window closed. This
-is a previously measured application CPU result, not a new .14 performance claim
+is a previously measured application CPU result, not a new .15 performance claim
 or a modem sensitivity measurement.
 
 Users wishing to retain transcription may continue using stable
@@ -978,11 +978,29 @@ if desired.
 
 # Converting this document to PDF
 
-For the Linux inclined:
+Use the existing Pandoc/LaTeX process from the repository root, with the final
+reviewed release source checked out. The PDF title records the source commit
+and generation date; generate HTML and PDF from the same Markdown snapshot.
+These commands match the rendering options in
+`.github/workflows/update_freedv_manual.yml`:
+
+```sh
+git_hash=$(git describe --always HEAD)
+manual_date=$(date "+%b %d %Y")
+pandoc USER_MANUAL.md -o USER_MANUAL.pdf -fmarkdown-implicit_figures \
+  --from=markdown -V geometry:margin=1in --toc --highlight-style=espresso \
+  --number-sections \
+  -V title:"FreeDV User Manual\linebreak ${manual_date} ${git_hash}" \
+  -H disable_float.tex
+pandoc -o USER_MANUAL.html -fmarkdown-implicit_figures --from=markdown \
+  --number-sections USER_MANUAL.md
 ```
-$ pandoc USER_MANUAL.md -o USER_MANUAL.pdf "-fmarkdown-implicit_figures -o" \
---from=markdown -V geometry:margin=.4in --toc --highlight-style=espresso
-```
+
+Pandoc, a working LaTeX PDF engine and its required packages must already be
+available. Keep `disable_float.tex`, linked images and the recorded Pandoc/LaTeX
+versions with the generation environment. Do not reuse a PDF from an earlier
+release. The workflow also contains commit/push steps; those are separate from
+local document generation and are not needed to render these files.
 
 # Glossary
 
@@ -993,6 +1011,76 @@ FEC | Forward Error Correction - extra bits to we send to protect the speech cod
 LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 # Release Notes
+
+## W2MWS RADEV2 Experimental .15
+
+Release tag: `v3.0-dev-W2MWS-radev2.15`. Application version: `3.0.0-dev-W2MWS-radev2.15`.
+Upstream integration baseline: `v3.0-dev` through `22155a3c`, integrated through
+W2MWS stable `3196e355` and experimental merge `11f2c71c`.
+
+* Integrate checked modem initialization and shutdown/lifetime safety changes in
+  both modes. Failed initialization leaves the modem stopped and permits retry;
+  statistics and FFT storage outlive a modem session, frame-size queries use
+  cached atomic dimensions, and callsign handoff is serialized with startup and
+  cleanup. Session resources are released after processing workers stop.
+* Use the public RADE speech encoder/decoder API for RADEV1 and RADEV2, replacing
+  private LPCNet/FARGAN headers and GUI-side architecture selection. This is
+  normal digital voice processing, not speech-to-text transcription. Retain
+  mode-specific frames, RADEV2 feature expansion and recording, RX gap/reset
+  behavior, narrowband handling and the separate warmup modem.
+* Align the fixed dependency set with stable:\
+  freedv-backend `b574f82b62d8e09a4213b9e83ee65ccc76b2b273`,\
+  RADE `28d4483acf7e4926a198b55d4efe1727d1b8dec5`,\
+  RNNoise `fc853c0d8520e7d27d3c4347cd599eb4cc0f4387`, and Opus 1.6.1.
+  The Opus release archive SHA256 is:
+
+  ```text
+  6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+  ```
+
+  The backend's RADE pin is authoritative; the previous GUI pin-rewriting
+  mechanism and obsolete Reporter refusal backport are retired. Required public
+  speech, EOO sizing, Reporter sideband, QSY and refusal APIs remain checked.
+* Add Hamlib Serial Handshake selection in Settings and Setup Wizard, including
+  WSJT-X-family import. "Default" preserves Hamlib's existing choice for the
+  radio; existing configurations receive no forced handshake change.
+* Improve application of transmit timeout settings while operating, retaining
+  the existing TX termination, EOO and drain paths. Preserve partial FIFO reads,
+  silence padding, post-EOO VOX suppression, drain deadlines and TX reentry guards.
+* Integrate audio and controller lifetime improvements: Windows COM ownership
+  and WASAPI valid-bit handling, CoreAudio buffer allocation, PortAudio device
+  initialization, OmniRig COM/lifetime handling, Test PTT cleanup and oversized
+  audio-buffer protections. Callback lifetime gates supplement existing stale
+  controller and session checks; independent Hamlib readback/command notification
+  handling and uncached confirmed-mode readback remain intact.
+* Improve Linux installation and distribution dependency handling, including
+  versioned librade shared libraries, symlinks, runtime search paths and standard
+  documentation placement. Bundled dependencies remain the release default;
+  compatible installed-backend/dependency options serve distribution packagers.
+* Preserve both selectable modes, RADEV1 as default, selection while stopped and
+  persistence across sessions, separate configurable Reporter servers and RADEV2
+  compound callsigns/data symbols. RADEV1 EOO callsign limits and the modes'
+  over-the-air incompatibility remain. Sideband selection, delayed QSY, DIG-L
+  fallback, frequency-only restoration and TX safeguards are retained.
+* Preserve `/Reporting/FrequencyList`, existing default and user-defined dial
+  frequencies and stored reporting frequency. The upstream automatic 3 kHz
+  migration is deliberately excluded; neither mode shifts saved frequencies.
+  Locale-independent parsing and literal configuration reads remain.
+* Retain Independent and Notebook workspaces, themes, Reporter, Callsign
+  Watchlist, native RADE text/callsigns, recording/playback and voice keyer.
+  Decoded Speech remains permanently discontinued. The approximately 96% CPU
+  reduction is the earlier controlled Windows RADEV1 transcription-removal
+  benchmark, not a new .15 measurement or a modem sensitivity figure.
+* Preserve automatic Windows/Linux CI, local universal macOS builds and
+  validation, optional manual hosted macOS builds, and existing release assembly
+  integrity/provenance checks. This preparation does not create a tag or release.
+
+These changes have not been built or runtime-validated during release
+preparation. They do not establish fixes for reported modem shutdown crashes,
+USB audio errors, COM6 errors, the underlying intermittent Hamlib protocol error
+or missing macOS SNR axis labels. No new measured performance improvement is
+claimed. The retained Cocoa correction also requires validation in the new
+release build; the earlier .14 notes below describe that release's status.
 
 ## W2MWS RADEV2 Experimental .14
 

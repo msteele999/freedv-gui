@@ -80,16 +80,28 @@ The `wav` directory contains test files of modulated audio that you can use to t
 
 ## Experimental Development Branch
 
-Experimental release `v3.0-dev-W2MWS-radev2.14` (application version
-`3.0.0-dev-W2MWS-radev2.14`) follows `.13`. It incorporates upstream `v3.0-dev`
-through `7f6b05a4`, including wxWidgets 3.4.0 and the first-frequency-update
-initialization fix, together with the W2MWS Cocoa static-box geometry correction
-and improved Hamlib readback/command error notification handling.
+Experimental release `v3.0-dev-W2MWS-radev2.15` (application version
+`3.0.0-dev-W2MWS-radev2.15`) follows `.14`. It incorporates upstream `v3.0-dev`
+through `22155a3c`, via the integrated W2MWS stable branch at `3196e355` and the
+experimental merge at `11f2c71c`.
 
-The Cocoa correction still requires runtime validation. The underlying Hamlib
-protocol error remains unresolved, and missing macOS SNR axis labels are not
-claimed fixed. No new measured performance improvement is claimed. See the
-[user manual release notes](USER_MANUAL.md#w2mws-radev2-experimental-.14).
+This release integrates public RADE speech APIs and updated fixed backend,
+RADE, RNNoise and Opus dependencies; checked modem initialization and lifecycle
+handling for both modes; configurable Hamlib serial handshaking; improved
+transmit timeout handling; audio device and rig-controller lifetime improvements;
+and Linux installation and dependency packaging improvements. It retains
+wxWidgets 3.4.0, the W2MWS Cocoa geometry correction, and existing W2MWS features.
+
+These source changes do not establish that outstanding tester-reported modem
+shutdown crashes, USB audio errors, COM6 errors, the underlying Hamlib protocol
+error or missing macOS SNR labels are fixed. No new measured performance
+improvement or runtime validation of this integration is claimed. See the
+[user manual release notes](USER_MANUAL.md#w2mws-radev2-experimental-.15).
+
+Release production retains automatic Windows/Linux CI, locally built and
+validated universal macOS installers, and the existing release assembly,
+checksums and provenance requirements. Optional manually dispatched hosted
+macOS builds remain available.
 
 The `experimental/radev2` branch supports both RADEV1 and RADEV2. Select the mode while the modem is stopped; the selection persists across sessions. The modes use separate Reporter servers and are not interoperable over the air, so both stations must select the same mode. RADEV1 retains its limit of eight transmitted callsign characters at end of over; RADEV2 supports longer compound callsigns of up to 32 characters.
 
