@@ -4,31 +4,31 @@
 <g font-family="Segoe UI, Arial, sans-serif" fill="#0f172a">
 <text x="20" y="29" font-size="20" fill="#0f172a" text-anchor="start">Downloads by platform</text>
 <text x="20" y="49" font-size="12" fill="#475569" text-anchor="start">All published assets · cumulative downloads</text>
-<path d="M 120 158 L 120.000 75.000 A 83 83 0 1 1 40.711 182.541 Z" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
+<path d="M 120 158 L 120.000 75.000 A 83 83 0 1 1 41.494 184.940 Z" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>
 <rect x="250" y="75" width="12" height="12" rx="2" fill="#2563eb"/>
 <text x="274" y="85" font-size="13" fill="#0f172a" text-anchor="start">Windows x64</text>
-<text x="698" y="85" font-size="13" fill="#0f172a" text-anchor="end">2,080 (70.2%)</text>
-<path d="M 120 158 L 40.711 182.541 A 83 83 0 0 1 37.235 151.756 Z" fill="#0891b2" stroke="#ffffff" stroke-width="2"/>
+<text x="698" y="85" font-size="13" fill="#0f172a" text-anchor="end">2,217 (69.7%)</text>
+<path d="M 120 158 L 41.494 184.940 A 83 83 0 0 1 37.051 155.089 Z" fill="#0891b2" stroke="#ffffff" stroke-width="2"/>
 <rect x="250" y="104" width="12" height="12" rx="2" fill="#0891b2"/>
 <text x="274" y="114" font-size="13" fill="#0f172a" text-anchor="start">Windows ARM64</text>
-<text x="698" y="114" font-size="13" fill="#0f172a" text-anchor="end">177 (6.0%)</text>
-<path d="M 120 158 L 37.235 151.756 A 83 83 0 0 1 71.814 90.420 Z" fill="#15803d" stroke="#ffffff" stroke-width="2"/>
+<text x="698" y="114" font-size="13" fill="#0f172a" text-anchor="end">185 (5.8%)</text>
+<path d="M 120 158 L 37.051 155.089 A 83 83 0 0 1 69.492 92.137 Z" fill="#15803d" stroke="#ffffff" stroke-width="2"/>
 <rect x="250" y="133" width="12" height="12" rx="2" fill="#15803d"/>
 <text x="274" y="143" font-size="13" fill="#0f172a" text-anchor="start">Linux x64</text>
-<text x="698" y="143" font-size="13" fill="#0f172a" text-anchor="end">413 (13.9%)</text>
-<path d="M 120 158 L 71.814 90.420 A 83 83 0 0 1 87.608 81.582 Z" fill="#65a30d" stroke="#ffffff" stroke-width="2"/>
+<text x="698" y="143" font-size="13" fill="#0f172a" text-anchor="end">446 (14.0%)</text>
+<path d="M 120 158 L 69.492 92.137 A 83 83 0 0 1 85.483 82.518 Z" fill="#65a30d" stroke="#ffffff" stroke-width="2"/>
 <rect x="250" y="162" width="12" height="12" rx="2" fill="#65a30d"/>
 <text x="274" y="172" font-size="13" fill="#0f172a" text-anchor="start">Linux ARM64</text>
-<text x="698" y="172" font-size="13" fill="#0f172a" text-anchor="end">103 (3.5%)</text>
-<path d="M 120 158 L 87.608 81.582 A 83 83 0 0 1 114.019 75.216 Z" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
+<text x="698" y="172" font-size="13" fill="#0f172a" text-anchor="end">114 (3.6%)</text>
+<path d="M 120 158 L 85.483 82.518 A 83 83 0 0 1 112.301 75.358 Z" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>
 <rect x="250" y="191" width="12" height="12" rx="2" fill="#7c3aed"/>
 <text x="274" y="201" font-size="13" fill="#0f172a" text-anchor="start">macOS</text>
-<text x="698" y="201" font-size="13" fill="#0f172a" text-anchor="end">155 (5.2%)</text>
-<path d="M 120 158 L 114.019 75.216 A 83 83 0 0 1 120.000 75.000 Z" fill="#64748b" stroke="#ffffff" stroke-width="2"/>
+<text x="698" y="201" font-size="13" fill="#0f172a" text-anchor="end">170 (5.3%)</text>
+<path d="M 120 158 L 112.301 75.358 A 83 83 0 0 1 120.000 75.000 Z" fill="#64748b" stroke="#ffffff" stroke-width="2"/>
 <rect x="250" y="220" width="12" height="12" rx="2" fill="#64748b"/>
 <text x="274" y="230" font-size="13" fill="#0f172a" text-anchor="start">Other / Unknown</text>
-<text x="698" y="230" font-size="13" fill="#0f172a" text-anchor="end">34 (1.1%)</text>
+<text x="698" y="230" font-size="13" fill="#0f172a" text-anchor="end">47 (1.5%)</text>
 <circle cx="120" cy="158" r="55" fill="#ffffff"/>
-<text x="120" y="156" font-size="19" fill="#0f172a" text-anchor="middle">2,962</text>
+<text x="120" y="156" font-size="19" fill="#0f172a" text-anchor="middle">3,179</text>
 <text x="120" y="176" font-size="11" fill="#475569" text-anchor="middle">downloads</text>
 </g></svg>
