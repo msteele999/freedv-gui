@@ -85,6 +85,85 @@ $LossTolerance = 0.10
     its feature loss (the baseline). Returns $null if the tools, test corpus or loss figure can't be found, in
     which case the test fails. Mirrors compute_baseline_loss() in test/test_rade_loss.sh.
 #>
+# Diagnostic I/O is best effort and never supplies the functional verdict.
+$script:soxDiagnostics = New-Object 'System.Collections.Generic.List[object]'
+function Write-SoxDiagnosticNote([string]$text) {
+    try { [Console]::Error.WriteLine($text) } catch {}
+}
+
+function Write-SoxDiagnosticFile([string]$path, [string]$text) {
+    try {
+        [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))
+    } catch {
+        Write-SoxDiagnosticNote "Could not write diagnostic file ${path}: $_"
+    }
+}
+
+function Start-DiagnosticSoxProcess($process, [string]$label) {
+    $process.StartInfo.RedirectStandardOutput = $true
+    $process.StartInfo.RedirectStandardError = $true
+    $directory = $process.StartInfo.WorkingDirectory
+    if (-not $directory) { $directory = (Get-Location).Path }
+    $record = @{ label = $label; executable = $process.StartInfo.FileName;
+        arguments = [string]$process.StartInfo.Arguments; process = $process;
+        directory = $directory; stdout = $null; stderr = $null; capture_error = $null }
+    # Preserve the original launch exception and process exit code. Diagnostic
+    # registration/draining errors after launch must not change the test result.
+    [void]$process.Start()
+    try {
+        $script:soxDiagnostics.Add($record)
+        $record.stdout = $process.StandardOutput.ReadToEndAsync()
+        $record.stderr = $process.StandardError.ReadToEndAsync()
+    } catch {
+        $record.capture_error = [string]$_
+        Write-SoxDiagnosticNote "Could not initialize SoX diagnostic capture: $_"
+    }
+}
+
+function Save-SoxDiagnostics {
+    # One shared deadline, not a timeout per stream or child. Do not terminate
+    # children, wait for process exit, or wait indefinitely for pipe completion.
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $index = 0
+    try {
+        foreach ($record in $script:soxDiagnostics) {
+            $prefix = Join-Path $record.directory "sox-$index-$($record.label)"
+            try {
+                $exited = $record.process.HasExited
+                $exitCode = if ($exited) { $record.process.ExitCode } else { $null }
+                $tasks = [Threading.Tasks.Task[]]@(@($record.stdout, $record.stderr) |
+                    Where-Object { $_ -is [Threading.Tasks.Task] })
+                $remaining = [Math]::Max(0, 3000 - [int]$clock.ElapsedMilliseconds)
+                if ($exited -and $tasks.Count -gt 0 -and $remaining -gt 0) {
+                    try { [void][Threading.Tasks.Task]::WaitAll($tasks, $remaining) } catch {}
+                }
+                $complete = $true
+                $streamStates = @{}
+                foreach ($stream in @('stdout', 'stderr')) {
+                    $task = $record[$stream]
+                    $streamStates[$stream] = if ($null -eq $task) { "unavailable" } else { [string]$task.Status }
+                    if ($null -ne $task -and $task.Status -eq [Threading.Tasks.TaskStatus]::RanToCompletion) {
+                        # Result is read only after successful completion: no wait.
+                        Write-SoxDiagnosticFile "$prefix.$stream.log" $task.Result
+                    } else {
+                        $complete = $false
+                    }
+                }
+                $metadata = @{ executable = $record.executable; arguments = $record.arguments;
+                    process_exited = $exited; exit_code = $exitCode; pipe_reads_complete = $complete; stream_states = $streamStates;
+                    capture_error = $record.capture_error; total_drain_wait_budget_ms = 3000;
+                    note = "Existing test harness owns child lifetime; diagnostics never determine its verdict" }
+                Write-SoxDiagnosticFile "$prefix.json" ($metadata | ConvertTo-Json)
+            } catch {
+                Write-SoxDiagnosticNote "Could not finish SoX diagnostic capture: $_"
+            }
+            $index++
+        }
+    } catch {
+        Write-SoxDiagnosticNote "Could not enumerate SoX diagnostic captures: $_"
+    }
+}
+
 function Read-LossProcess {
     param ([System.Diagnostics.Process]$Process)
     $stdout = $Process.StandardOutput.ReadToEndAsync()
@@ -139,6 +218,7 @@ function Get-RadeBaselineLoss {
     # rade_tx_wav requires 16 kHz mono 16-bit PCM (all.wav already is); normalise defensively.
     # Output of the native tools is captured (not left on the pipeline) so it can't corrupt the return value.
     $toolOut = & sox.exe $allWav -r 16000 -c 1 -b 16 -e signed-integer $baseIn 2>&1
+    Write-SoxDiagnosticFile (Join-Path $current_loc "sox-baseline-resample.log") ($toolOut -join [Environment]::NewLine)
     if ($LASTEXITCODE -ne 0) { Write-Host "$toolOut"; return $null }
 
     # Prepend the tools directory to PATH so librade.dll resolves next to the executables.
@@ -212,7 +292,7 @@ function Invoke-RadeLossAttempt {
     $playProcess = New-Object System.Diagnostics.Process
     $script:lossProcesses.Add($playProcess)
     $playProcess.StartInfo = $playPsi
-    [void]$playProcess.Start()
+    Start-DiagnosticSoxProcess $playProcess "play"
 
     # Read output from RX run
     $captured = Read-LossProcess $process
@@ -391,7 +471,7 @@ function Test-RadeLoss {
     $recordProcess = New-Object System.Diagnostics.Process
     $script:lossProcesses.Add($recordProcess)
     $recordProcess.StartInfo = $recordPsi
-    [void]$recordProcess.Start()
+    Start-DiagnosticSoxProcess $recordProcess "record"
 
     # Start freedv.exe in TX mode
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -438,11 +518,16 @@ function Test-RadeLoss {
     # As well as reducing the amount of audio that needs to be played back, it also helps
     # ensure we don't accidentally run into a potential RADEV2 bug (https://github.com/freedv/rade_c/issues/8)
     # Note: commands adapted from https://digitalcardboard.com/blog/2009/08/25/the-sox-of-silence/
+    try {
+        [IO.File]::Copy("$current_loc\test.wav", "$current_loc\test-original.wav", $true)
+    } catch {
+        Write-SoxDiagnosticNote "Could not preserve the original TX recording: $_"
+    }
     $recordPsi.Arguments = @("test.wav test_stripped.wav silence 1 0.1 1% reverse")
     $stripProcess = New-Object System.Diagnostics.Process
     $script:lossProcesses.Add($stripProcess)
     $stripProcess.StartInfo = $recordPsi
-    [void]$stripProcess.Start()
+    Start-DiagnosticSoxProcess $stripProcess "trim"
     $stripProcess.WaitForExit()
     if ($stripProcess.ExitCode -ne 0) { throw "Could not trim TX recording" }
 
@@ -450,7 +535,7 @@ function Test-RadeLoss {
     $stripProcess = New-Object System.Diagnostics.Process
     $script:lossProcesses.Add($stripProcess)
     $stripProcess.StartInfo = $recordPsi
-    [void]$stripProcess.Start()
+    Start-DiagnosticSoxProcess $stripProcess "trim"
     $stripProcess.WaitForExit()
     if ($stripProcess.ExitCode -ne 0) { throw "Could not trim TX recording" }
 
@@ -480,6 +565,7 @@ try {
     Write-Host "FAIL"
     $result = $false
 } finally {
+    Save-SoxDiagnostics
     foreach ($child in $script:lossProcesses) {
         try {
             if (-not $child.HasExited) { $child.Kill() }

@@ -328,10 +328,8 @@ jobs:
   #
   # They're built both without and with sanitizers, the latter in the same
   # combinations as build-sanitizer above (llvm-mingw has no ASan for aarch64).
-  # Some of them (TxRxThreadTest) depend on timing, which the sanitizer builds
-  # are too slow for, so as with ctest on macOS/Linux the sanitizer variants
-  # fail only on a sanitizer report, a crash or a timeout (see -SanitizerMode
-  # in RunUnitTests.ps1).
+  # Functional exit failures remain fatal under instrumentation. Sanitizer
+  # reports, crashes and timeouts are additional failures (RunUnitTests.ps1).
   #
   # On a pull request (the "pr" tier), only the plain x86_64 variant, which is
   # also the one the GUI tests use.
@@ -745,14 +743,8 @@ jobs:
       rade-c-commit: ${{ needs.rade-loss-baseline.outputs.rade_c_commit }}
       radae-commit: ${{ needs.rade-loss-baseline.outputs.radae_commit }}
 
-  # Runs the same test suite as `test`, but against the sanitizer-instrumented
-  # builds from `build-sanitizer`. These builds are slower and less reliable
-  # for real-time audio than a plain Release build (the same reason macOS/Linux
-  # CI treat sanitizer runs as observational rather than pass/fail-gating --
-  # see SANITIZERS_ENABLED in CMakeLists.txt), so the test-execution steps are
-  # continue-on-error: what we actually care about here is whether a sanitizer
-  # catches a real memory-safety/UB bug (an abort with a diagnostic in the
-  # log), not whether a loss threshold was met under instrumentation overhead.
+  # Run the same functional suite with sanitizer diagnostic checks. Keep the
+  # existing sanitizer timeout allowances, but do not suppress failed verdicts.
   test-sanitizer:
     needs: [build-sanitizer, rade-loss-baseline, scope]
     if: ${{ !cancelled() && needs.build-sanitizer.result == 'success' && needs.scope.outputs.tier == 'full' }}

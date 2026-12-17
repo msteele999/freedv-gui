@@ -818,6 +818,7 @@ double radeBaselineLoss(int sampleRate, double seconds)
 
         {
             RADETransmitStep tx(dv.get(), speechEnc.get());
+            tx.setNarrowbandInput(sampleRate <= 8000);
             RADEReceiveStep rx(
                 dv.get(), speechDec.get(), nullptr,
                 +[](RADEReceiveStep*) FREEDV_NONBLOCKING {},
@@ -2443,7 +2444,7 @@ public:
         double secondsToSync = -1;  // of signal received before sync was found
         int syncLosses = 0;         // times sync went away before the signal ended
         double loss = -1;           // between the features sent and received (clipped as rade_loss does)
-        double baselineLoss = -1;   // RADE V2 on its own with the same speech, measured the same way
+        double baselineLoss = -1;   // RADEV1 reference with matching narrowband policy and loss measurement
         double lossOnceGoing = -1;  // ...leaving out the first two seconds received
         int framesSent = 0;
         int framesReceived = 0;
@@ -2754,8 +2755,8 @@ public:
     {
         if (!roundTrip.ran)
         {
-            std::cout << "[skipped: no speech recording to send] ";
-            return true;
+            std::cout << "[required speech recording unavailable] ";
+            return false;
         }
 
         if (getenv("FREEDV_TEST_VERBOSE") != nullptr)
@@ -3635,6 +3636,11 @@ int main()
     // isn't allowed on the real-time paths that some of these tests then log
     // from (with g_dump_fifo_state set). Get that over with here.
     log_info("Starting TxRxThread tests");
+    if (loadSpeech16k(1.0).size() != 16000)
+    {
+        std::cerr << "Required 16 kHz speech recording is missing or unreadable" << std::endl;
+        return 1;
+    }
 
     freedvInterface.start(100, false);
 

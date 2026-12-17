@@ -138,16 +138,13 @@ jobs:
 
     - uses: ./.github/actions/configure-windows-crash-dumps
 
-    # The three test steps below always tee to a *.log file. Only
-    # sanitizer-mode actually consumes those logs (via "Check for sanitizer
-    # errors" and "Upload test logs" below), but writing them unconditionally
-    # keeps the step body identical between the standard and sanitizer runs.
+    # Functional failures are fatal for every variant. Explicit status
+    # conditions still run the remaining tests and preserve failure evidence.
     - name: Test RADE
       id: test-rade
       shell: pwsh
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
       if: ${{ !cancelled() }}
-      continue-on-error: ${{ inputs['sanitizer-mode'] }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
       run: |
           .\TestFreeDVFullDuplex.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -ModeToTest ${{ inputs['mode-to-test'] }} -NumberOfRuns 1 *>&1 | Tee-Object -FilePath fullduplex.log
@@ -157,7 +154,6 @@ jobs:
       shell: pwsh
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
       if: ${{ !cancelled() }}
-      continue-on-error: ${{ inputs['sanitizer-mode'] }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
       env:
         LOSS_BASELINE: ${{ inputs['loss-baseline'] }}
@@ -174,27 +170,22 @@ jobs:
           .\TestFreeDVRadeLoss.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" @thresholdArgs *>&1 | Tee-Object -FilePath rade_loss.log
 
     # Reporting reuses test.wav, so preserve the failed loss round trip first.
-    - name: Upload failed RADE Loss evidence
-      uses: actions/upload-artifact@v7
-      if: ${{ !cancelled() && steps.test-rade-loss.outcome == 'failure' }}
-      with:
-        name: rade-loss-failure-${{ inputs['sanitizer-mode'] && format('{0}-{1}', matrix.sanitizer_name, matrix.arch) || matrix.arch }}
-        path: |
-          ${{github.workspace}}/FreeDV-Install-Location/bin/rade_loss.log
-          ${{github.workspace}}/FreeDV-Install-Location/bin/freedv_tx.log
-          ${{github.workspace}}/FreeDV-Install-Location/bin/freedv_rx.log
-          ${{github.workspace}}/FreeDV-Install-Location/bin/tx_in.wav
-          ${{github.workspace}}/FreeDV-Install-Location/bin/test.wav
-          ${{github.workspace}}/FreeDV-Install-Location/bin/test_stripped.wav
-          ${{github.workspace}}/FreeDV-Install-Location/bin/txfeatures.f32
-          ${{github.workspace}}/FreeDV-Install-Location/bin/rxfeatures.f32
-        if-no-files-found: warn
+    # Reporting reuses test.wav: preserve the loss recording first. This local
+    # copy creates no artifact on a successful job, including sanitizer jobs.
+    - name: Preserve loss-test evidence before reporting
+      continue-on-error: true # Diagnostics cannot replace the functional verdict.
+      if: ${{ !cancelled() }}
+      shell: pwsh
+      run: |
+          $source = Join-Path $env:GITHUB_WORKSPACE 'FreeDV-Install-Location\bin'
+          $destination = Join-Path $env:GITHUB_WORKSPACE 'audio-failure\loss'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          Get-ChildItem -LiteralPath $source -File | Where-Object {
+              $_.Extension -in '.wav', '.f32', '.log' -or $_.Name -like 'sox-*.json'
+          } | Copy-Item -Destination $destination
 
-    # Assemble the RADE integration verification report from the run above.
-    # Once per OS (x86_64 leg only), with the baseline the test above used
-    # (from its log). Only meaningful for the standard build --
-    # sanitizer builds are observational (see the continue-on-error note
-    # below), not a fair comparison against the software-only baseline.
+    # Supplemental human-readable report for standard x64. Its advisory
+    # generation never replaces the independent gating audio-test steps.
     - name: Generate RADE verification report
       shell: pwsh
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
@@ -226,20 +217,11 @@ jobs:
       shell: pwsh
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
       if: ${{ !cancelled() }}
-      continue-on-error: ${{ inputs['sanitizer-mode'] }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
       run: |
           .\TestFreeDVReporting.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" *>&1 | Tee-Object -FilePath reporting.log
 
-    # The three test steps above are continue-on-error (sanitizer-mode only)
-    # so an ordinary loss-threshold miss (expected under instrumentation
-    # overhead, same leniency ctest gives sanitizer builds on macOS/Linux via
-    # SANITIZERS_ENABLED) doesn't stop the other tests from running or fail
-    # the job by itself. But that also means a *real* sanitizer abort would
-    # otherwise pass silently, since continue-on-error suppresses the job's
-    # conclusion, not just the step's outcome -- so explicitly scan every
-    # test's captured output for a sanitizer report and fail for real if one
-    # is found.
+    # Detect sanitizer diagnostics even when the child exits successfully.
     - name: Check for sanitizer errors
       id: check-sanitizer-errors
       if: ${{ inputs['sanitizer-mode'] && !cancelled() }}
@@ -293,10 +275,45 @@ jobs:
         path: ${{github.workspace}}\CrashDumps\*.dmp
         if-no-files-found: ignore
 
-    - name: Upload test logs
+    - name: Record failed audio-test identities
+      continue-on-error: true # Diagnostics cannot replace the functional verdict.
+      if: ${{ failure() && !cancelled() }}
+      shell: pwsh
+      env:
+        TEST_VARIANT: ${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}
+      run: |
+          $bin = Join-Path $env:GITHUB_WORKSPACE 'FreeDV-Install-Location\bin'
+          $destination = Join-Path $env:GITHUB_WORKSPACE 'audio-failure'
+          New-Item -ItemType Directory -Path $destination -Force | Out-Null
+          $files = @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Extension -in '.exe', '.dll' })
+          $files += @(Get-ChildItem -LiteralPath $env:GITHUB_WORKSPACE -Filter '*.exe' -File)
+          $identities = @($files | ForEach-Object {
+              @{ path = $_.FullName; size = $_.Length;
+                 sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant();
+                 product_version = $_.VersionInfo.ProductVersion }
+          })
+          $sourceCommit = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Could not identify checked-out workflow source' }
+          $cmake = Get-Content (Join-Path $env:GITHUB_WORKSPACE 'cmake/BuildFreeDVBackend.cmake') -Raw
+          @{ schema = 'freedv-audio-failure-diagnostics'; schema_version = 1;
+             checkout_commit = $sourceCommit; workflow_sha = $env:GITHUB_SHA;
+             run_id = $env:GITHUB_RUN_ID; run_attempt = $env:GITHUB_RUN_ATTEMPT;
+             workflow_ref = $env:GITHUB_WORKFLOW_REF; variant = $env:TEST_VARIANT;
+             runner_os = $env:RUNNER_OS; runner_architecture = $env:RUNNER_ARCH;
+             binaries = $identities;
+             recipe_declarations_only = [regex]::Matches($cmake, '[0-9a-f]{40}') | ForEach-Object { $_.Value } | Sort-Object -Unique
+          } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $destination 'identities.json')
+          & sox.exe --version *>&1 | Set-Content (Join-Path $destination 'sox-version.log')
+
+    - name: Upload failed audio-test diagnostics
+      continue-on-error: true # Diagnostics cannot replace the functional verdict.
       uses: actions/upload-artifact@v7
-      if: ${{ inputs['sanitizer-mode'] && always() }}
+      if: ${{ failure() && !cancelled() }}
       with:
-        name: sanitizer-logs-${{ matrix.sanitizer_name }}-${{ matrix.arch }}
-        path: ${{github.workspace}}\FreeDV-Install-Location\bin\*.log
-        if-no-files-found: ignore
+        name: audio-failure-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
+        path: |
+          ${{github.workspace}}/audio-failure/
+          ${{github.workspace}}/FreeDV-Install-Location/bin/*.log
+          ${{github.workspace}}/FreeDV-Install-Location/bin/sox-*.json
+        if-no-files-found: error
+        retention-days: 14
