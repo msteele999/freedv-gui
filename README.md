@@ -82,7 +82,30 @@ The `wav` directory contains test files of modulated audio that you can use to t
 
 The `w2mws` branch is the stable W2MWS release branch. It retains Independent and Notebook workspaces, themes, Reporter, Callsign Watchlist, and RADEV1 operation while incorporating compatible upstream improvements.
 
-Stable release `v3.0-dev-W2MWS.24` follows `.23`. Version `.22` was intentionally skipped between `.21` and `.23` to maintain the established numbering offset between stable and RADEV2 experimental releases.
+Stable release `v3.0-dev-W2MWS.25` (application version
+`3.0.0-dev-W2MWS.25`) follows `.24`. It incorporates upstream `v3.0-dev` through
+`22155a3c`, integrated at W2MWS stable commit `3196e355`. Stable remains
+RADEV1-only; RADEV2 is available separately in experimental releases. Version
+`.22` was intentionally skipped between `.21` and `.23` to maintain the
+established numbering offset between stable and RADEV2 experimental releases.
+
+This release integrates public RADE speech APIs and updated fixed backend,
+RADE, RNNoise and Opus dependencies; checked modem initialization and lifecycle
+handling; configurable Hamlib serial handshaking; improved transmit timeout
+handling; audio device and rig-controller lifetime improvements; and Linux
+installation and dependency packaging improvements. It retains wxWidgets 3.4.0,
+the W2MWS Cocoa geometry correction, and existing W2MWS features.
+
+These source changes do not establish that outstanding tester-reported modem
+shutdown crashes, USB audio errors, COM6 errors, the underlying Hamlib protocol
+error or missing macOS SNR labels are fixed. No new measured performance
+improvement or runtime validation of this integration is claimed. See the
+[user manual release notes](USER_MANUAL.md#w2mws-stable-.25).
+
+Release production retains automatic Windows/Linux CI, locally built and
+validated universal macOS installers, and the existing release assembly,
+checksums and provenance requirements. Optional manually dispatched hosted
+macOS builds remain available.
 
 ## Relationship to FreeDV
 
