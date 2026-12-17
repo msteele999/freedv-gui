@@ -2953,6 +2953,66 @@ def test_mode_specific_reporting():
                                description="FreeDV to stop reporting before switching")
             quit_and_check_log(app)
 
+    # Equal hostnames must still replace the session when the mode changes.
+    _check_shared_server_reporting()
+
+
+def _check_shared_server_reporting():
+    """Both startup modes and reconnects use one socket and the active mode."""
+    with audio_devices(), ReporterServer() as server:
+        viewer = server.viewer()
+        for initial in (0, 1):
+            settings = reporter_settings(server.hostname, **{
+                "/Reporting/FreeDV/RADEV2/Hostname": server.hostname,
+                "/Modem/SelectedRadeMode": initial + 1,
+            })
+            settings.update(audio_settings())
+            with freedvtest.start(settings=settings) as app:
+                open_reporter(app)
+                previous_sid = None
+                for step, index in enumerate((initial, 1 - initial, initial)):
+                    mode = "RADEV1" if index == 0 else "RADEV2"
+                    app.set_value("main.choiceRadeMode", index=index)
+                    app.wait_until(lambda: server.freedv_connection_count == 1, timeout=15,
+                                   description="one connection to the shared server")
+                    start_modem(app)
+                    app.wait_until(lambda: viewer.callsigns() == [CALLSIGN_OF_FREEDV], timeout=15,
+                                   description="one visible station on the shared server")
+                    sid = viewer.sid_of(CALLSIGN_OF_FREEDV)
+                    check(sid != previous_sid, "Previous mode's Reporter session survived")
+                    viewer.wait_for_event("tx_report", CALLSIGN_OF_FREEDV,
+                                          lambda data: data["sid"] == sid and data["mode"] == mode)
+                    check_equal(server.freedv_connection_count, 1, "Shared server connection count")
+                    message = "Shared server %s step %d" % (mode, step)
+                    app.set_value("reporter.cbStatusMessage", message)
+                    app.click("reporter.btnSend")
+                    viewer.wait_for_event("message_update", CALLSIGN_OF_FREEDV,
+                                          lambda data: data["sid"] == sid and data["message"] == message)
+                    if step == 1:
+                        # The backend must also retain the active mode on a new
+                        # socket after an interruption of the shared endpoint.
+                        server.interrupt_freedv()
+                        app.wait_until(lambda: viewer.callsigns() == [CALLSIGN_OF_FREEDV] and
+                                       viewer.sid_of(CALLSIGN_OF_FREEDV) != sid, timeout=20,
+                                       description="replacement session after shared-server reconnect")
+                        sid = viewer.sid_of(CALLSIGN_OF_FREEDV)
+                        viewer.wait_for_event("tx_report", CALLSIGN_OF_FREEDV,
+                                              lambda data: data["sid"] == sid and data["mode"] == mode)
+                        app.wait_until(lambda: server.freedv_connection_count == 1, timeout=15,
+                                       description="one shared-server socket after reconnect")
+                    previous_sid = sid
+                    stop_modem(app)
+                    app.wait_until(lambda: viewer.callsigns() == [], timeout=15,
+                                   description="station hidden before the next mode")
+                    saved = freedvtest.read_config(app.config_path)
+                    for key in ("/Reporting/FreeDV/Hostname", "/Reporting/FreeDV/RADEV2/Hostname"):
+                        check_equal(saved[key], server.hostname, "Independent shared hostname changed")
+                quit_and_check_log(app)
+            deadline = time.monotonic() + 15
+            while server.freedv_connection_count and time.monotonic() < deadline:
+                time.sleep(0.05)
+            check_equal(server.freedv_connection_count, 0, "Shared-server connections after quit")
+
 
 def require_sidebands(viewer, callsign):
     """Skips the scenario if the server doesn't pass on the sideband of a

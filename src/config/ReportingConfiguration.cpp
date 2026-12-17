@@ -29,6 +29,7 @@
 
 #include "../defines.h"
 #include "reporting/FreeDVReporter.h"
+#include "util/logging/ulog.h"
 #include "ReportingConfiguration.h"
 
 ReportingConfiguration::ReportingConfiguration()
@@ -45,7 +46,7 @@ ReportingConfiguration::ReportingConfiguration()
     , freedvReporterEnabled("/Reporting/FreeDV/Enable", true, ConfigChange::RESTARTS_REPORTING)
     , freedvReporterForcedOff("/Reporting/FreeDV/ForcedOff", false)
     , freedvReporterHostname("/Reporting/FreeDV/Hostname", wxT(FREEDV_REPORTER_DEFAULT_HOSTNAME), ConfigChange::RESTARTS_REPORTING | ConfigChange::RECONNECTS_FREEDV_REPORTER)
-    , freedvReporterV2Hostname("/Reporting/FreeDV/RADEV2/Hostname", wxT("reporter-radev2.k6aq.net"), ConfigChange::RESTARTS_REPORTING | ConfigChange::RECONNECTS_FREEDV_REPORTER)
+    , freedvReporterV2Hostname("/Reporting/FreeDV/RADEV2/Hostname", wxT(FREEDV_REPORTER_DEFAULT_HOSTNAME), ConfigChange::RESTARTS_REPORTING | ConfigChange::RECONNECTS_FREEDV_REPORTER)
     , freedvReporterUseTls("/Reporting/FreeDV/UseTls", true, ConfigChange::RESTARTS_REPORTING | ConfigChange::RECONNECTS_FREEDV_REPORTER)
     , freedvReporterBandFilter("/Reporting/FreeDV/CurrentBandFilter", 0)
     , useMetricDistances("/Reporting/FreeDV/UseMetricDistances", true)
@@ -200,6 +201,18 @@ void ReportingConfiguration::load(wxConfigBase* config)
     load_(config, freedvReporterForcedOff);
     load_(config, freedvReporterHostname);
     load_(config, freedvReporterV2Hostname);
+    // Both modes now default to the production Reporter. Migrate only the
+    // former V2 default, leaving the independent V1 setting and custom V2
+    // endpoints unchanged. Persist now, without waiting for an options save.
+    if (freedvReporterV2Hostname.get() == wxT("reporter-radev2.k6aq.net"))
+    {
+        const wxString hostname = wxT(FREEDV_REPORTER_DEFAULT_HOSTNAME);
+        freedvReporterV2Hostname.setWithoutProcessing(hostname);
+        if (!config->Write(freedvReporterV2Hostname.getElementName(), hostname) || !config->Flush())
+        {
+            log_warn("Could not persist the RADEV2 Reporter hostname migration");
+        }
+    }
     load_(config, freedvReporterUseTls);
     load_(config, freedvReporterBandFilter);
     load_(config, useMetricDistances);

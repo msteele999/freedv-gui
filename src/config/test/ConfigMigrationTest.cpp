@@ -307,7 +307,7 @@ bool reporterHostsAreIndependent()
     reporting.load(config.get());
     bool result = true;
     result &= check("legacy V1 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "custom-v1.example");
-    result &= check("default V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "reporter-radev2.k6aq.net");
+    result &= check("default V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
     result &= check("legacy TLS", reporting.freedvReporterUseTls.get(), false);
     reporting.freedvReporterV2Hostname = "custom-v2.example";
     reporting.freedvReporterEnabled = false;
@@ -331,6 +331,76 @@ bool reporterHostsAreIndependent()
     return result;
 }
 
+// Observe persistence requests while keeping tests on the existing in-memory
+// configuration stream. reload() below serializes that stream as a restart.
+class ReporterMigrationConfig : public wxFileConfig
+{
+public:
+    explicit ReporterMigrationConfig(wxInputStream& stream) : wxFileConfig(stream) {}
+    bool Flush(bool currentOnly = false) override
+    {
+        ++flushCount;
+        return wxFileConfig::Flush(currentOnly);
+    }
+    unsigned flushCount = 0;
+};
+
+bool reporterFormerV2DefaultMigrates()
+{
+    wxStringInputStream stream(wxString(BASE_CONFIG) +
+        "[Reporting/FreeDV]\nHostname=custom-v1.example\nUseTls=0\n"
+        "[Reporting/FreeDV/RADEV2]\nHostname=reporter-radev2.k6aq.net\n"
+        "[Unrelated]\nKeep=preserve me\n");
+    ReporterMigrationConfig config(stream);
+    ReportingConfiguration reporting;
+    reporting.load(&config);
+    bool result = true;
+    result &= check("migrated V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
+    result &= check("migration written during load", config.Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "qso.freedv.org");
+    result &= check("migration flushed during load", config.flushCount, 1u);
+    result &= check("V1 preserved during migration", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "custom-v1.example");
+    result &= check("TLS preserved during migration", reporting.freedvReporterUseTls.get(), false);
+    result &= check("unrelated setting preserved", config.Read("/Unrelated/Keep", ""), "preserve me");
+    const wxString migrated = contentsOf(config);
+    reporting.load(&config);
+    result &= check("second load does not flush", config.flushCount, 1u);
+    result &= check("second load is unchanged", contentsOf(config), migrated);
+    // No ReportingConfiguration::save() call: load itself must persist migration.
+    auto disk = reload(config);
+    ReportingConfiguration after;
+    after.load(disk.get());
+    result &= check("migrated V2 after restart", after.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
+    result &= check("restart is unchanged", contentsOf(*disk), migrated);
+    after.save(disk.get());
+    auto saved = reload(*disk);
+    result &= check("migrated value survives normal save", saved->Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "qso.freedv.org");
+    return result;
+}
+
+bool reporterCustomHostsDoNotMigrate()
+{
+    bool result = true;
+    for (const char* hostname : {"custom-v2.example", "qso.freedv.org", "",
+            "reporter-radev2.k6aq.net:443", "REPORTER-RADEV2.K6AQ.NET", "$FREEDV_CUSTOM_REPORTER"})
+    {
+        wxStringInputStream stream(wxString(BASE_CONFIG) +
+            "[Reporting/FreeDV]\nHostname=reporter-radev2.k6aq.net\n"
+            "[Reporting/FreeDV/RADEV2]\nHostname=" + wxString::FromUTF8(hostname) + "\n");
+        ReporterMigrationConfig config(stream);
+        ReportingConfiguration reporting;
+        reporting.load(&config);
+        result &= check("custom V2 preserved", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), hostname);
+        result &= check("former V2 default in V1 is preserved", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "reporter-radev2.k6aq.net");
+        result &= check("custom V2 does not flush migration", config.flushCount, 0u);
+        reporting.save(&config);
+        auto disk = reload(config);
+        ReportingConfiguration after;
+        after.load(disk.get());
+        result &= check("custom V2 survives restart", after.getFreeDVReporterHostname(RadeMode::RADEV2), hostname);
+    }
+    return result;
+}
+
 bool reportingDefaultsWithNothingConfigured()
 {
     auto config = makeTestConfig();
@@ -344,8 +414,12 @@ bool reportingDefaultsWithNothingConfigured()
     result &= check("frequency", reporting.reportingFrequency.get(), (uint64_t)0);
     result &= check("CSV log path", reporting.csvLogFilePath.get(), "/nonexistent/freedv_rx_log.csv");
     result &= check("default V1 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "qso.freedv.org");
-    result &= check("default V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "reporter-radev2.k6aq.net");
+    result &= check("default V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
     result &= check("default TLS", reporting.freedvReporterUseTls.get(), true);
+    reporting.save(config.get());
+    auto disk = reload(*config);
+    result &= check("saved default V1", disk->Read("/Reporting/FreeDV/Hostname", ""), "qso.freedv.org");
+    result &= check("saved default V2", disk->Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "qso.freedv.org");
     return result;
 }
 
@@ -861,6 +935,8 @@ int main()
     executeTestCase("reportingMigratesFromPskReporterSettings", reportingMigratesFromPskReporterSettings);
     executeTestCase("reportingCurrentSettingsTakePrecedence", reportingCurrentSettingsTakePrecedence);
     executeTestCase("reporterHostsAreIndependent", reporterHostsAreIndependent);
+    executeTestCase("reporterFormerV2DefaultMigrates", reporterFormerV2DefaultMigrates);
+    executeTestCase("reporterCustomHostsDoNotMigrate", reporterCustomHostsDoNotMigrate);
     executeTestCase("reportingDefaultsWithNothingConfigured", reportingDefaultsWithNothingConfigured);
 #if defined(__linux__)
     executeTestCase("csvLogPathDefaultsToXdgDataHome", csvLogPathDefaultsToXdgDataHome);

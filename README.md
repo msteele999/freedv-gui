@@ -103,7 +103,9 @@ validated universal macOS installers, and the existing release assembly,
 checksums and provenance requirements. Optional manually dispatched hosted
 macOS builds remain available.
 
-The `experimental/radev2` branch supports both RADEV1 and RADEV2. Select the mode while the modem is stopped; the selection persists across sessions. The modes use separate Reporter servers and are not interoperable over the air, so both stations must select the same mode. RADEV1 retains its limit of eight transmitted callsign characters at end of over; RADEV2 supports longer compound callsigns of up to 32 characters.
+The `experimental/radev2` branch supports both RADEV1 and RADEV2. Select the mode while the modem is stopped; the selection persists across sessions. Both modes default to the production FreeDV Reporter server, `qso.freedv.org`, as confirmed by K6AQ for the official RADE V2 release. They remain incompatible over the air, so both stations must select the same mode. RADEV1 retains its limit of eight transmitted callsign characters at end of over; RADEV2 supports longer compound callsigns of up to 32 characters.
+
+RADEV1 and RADEV2 retain independent Reporter hostname settings in Settings. Existing RADEV2 settings using exactly the former default, `reporter-radev2.k6aq.net`, are automatically changed to `qso.freedv.org` and saved. Other custom hostnames remain unchanged. Switching modes while stopped replaces the Reporter session, even when both hostname settings match, and reporting identifies the active modem mode.
 
 Mistuning arrows apply specifically to RADEV2. Spectrum and waterfall tuning controls remain available in both modes and in both Independent and Notebook workspaces. Themes, Reporter, Callsign Watchlist, and native RADE text and callsign functionality remain available.
 

@@ -584,11 +584,21 @@ from the application CPU-utilization benchmarks described in the README.
 The W2MWS experimental client retains both modes. Select RADEV1 or RADEV2
 while the modem is stopped; the selection persists across application sessions.
 Mode changes are locked while the modem is starting, running or stopping.
-The modes use separate FreeDV Reporter servers and are not compatible over
-the air. RADEV1 carries up to eight callsign characters at end of over;
-RADEV2 streams longer compound callsigns of up to 32 characters alongside the
+Both modes default to the production FreeDV Reporter server, `qso.freedv.org`,
+as confirmed by K6AQ for the official RADE V2 release. The modes are not
+compatible over the air. RADEV1 carries up to eight callsign characters at end
+of over; RADEV2 streams longer compound callsigns of up to 32 characters alongside the
 voice. Both stations must select the same mode; there is no automatic on-air
 mode detection.
+
+RADEV1 and RADEV2 keep independent Reporter hostname fields in Settings.
+The application automatically migrates and saves a RADEV2 hostname that is
+exactly the former default, `reporter-radev2.k6aq.net`, to `qso.freedv.org`.
+Other custom hostnames, including a blank value, remain unchanged; the RADEV1
+setting is not migrated. Switching modes while stopped replaces the Reporter
+connection even when both settings use the same server. Reports identify the
+active modem mode; sharing the server does not make the two modes compatible
+over the air.
 
 In RADEV2, the spectrum and waterfall can show tuning arrows when a signal
 is outside the receiver's acquisition range. These indicators do not apply
@@ -1058,10 +1068,15 @@ W2MWS stable `3196e355` and experimental merge `11f2c71c`.
   documentation placement. Bundled dependencies remain the release default;
   compatible installed-backend/dependency options serve distribution packagers.
 * Preserve both selectable modes, RADEV1 as default, selection while stopped and
-  persistence across sessions, separate configurable Reporter servers and RADEV2
+  persistence across sessions, independent Reporter hostname settings and RADEV2
   compound callsigns/data symbols. RADEV1 EOO callsign limits and the modes'
   over-the-air incompatibility remain. Sideband selection, delayed QSY, DIG-L
   fallback, frequency-only restoration and TX safeguards are retained.
+* Default both modes to the production Reporter server, `qso.freedv.org`, as
+  confirmed by K6AQ for the official RADE V2 release. Automatically migrate and
+  persist the former RADEV2 default while preserving other custom hostnames and
+  independent mode settings. Existing session replacement retains each active
+  mode's Reporter identity even when both hostname settings match.
 * Preserve `/Reporting/FrequencyList`, existing default and user-defined dial
   frequencies and stored reporting frequency. The upstream automatic 3 kHz
   migration is deliberately excluded; neither mode shifts saved frequencies.

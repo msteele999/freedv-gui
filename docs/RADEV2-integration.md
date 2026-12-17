@@ -46,8 +46,12 @@ matrix exposed by the pinned backend. No RADEV2 backend-wide merge is needed.
 values still default to RADEV1. The Control panel remains shared between
 Notebook and Independent workspaces. Changes save without starting the modem,
 and persist across application sessions. Mode changes remain locked while
-starting, running, and stopping. The modes use separate configurable FreeDV
-Reporter servers; the active session selects the appropriate endpoint.
+starting, running, and stopping. The modes retain independent FreeDV Reporter
+hostname settings, both defaulting to `qso.freedv.org`. Loading a saved RADEV2
+hostname equal to the former default, `reporter-radev2.k6aq.net`, migrates and
+persists it; other custom values and the RADEV1 setting remain unchanged.
+Mode changes replace the Reporter session even for equal endpoints; reporting
+uses the active session's mode identity.
 
 `FreeDVInterface::start()` accepts a typed mode and reports success. It opens
 one RADE instance, using `RADE_MODE_V2` only for RADEV2. The pinned RADE API
