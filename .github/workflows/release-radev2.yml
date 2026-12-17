@@ -134,6 +134,133 @@ jobs:
                   )
               }
 
+          MAC_REUSE_POLICY = json.loads('{"approved_release_workflows":{".github/workflows/release-radev2.yml":"8626ee8aebd4970442c51f80bac6e362db7dbfaa64707df06cd68b884985840d",".github/workflows/w2mws-release.yml":"d9cf0427e9e835c73f3e26a30b0ec0661a89d4c21631b86bcdd84f76472da7f4"},"equivalence_ledger_sha256":"09beb79b0a6336cfd947a65881c6c82305a3d9a22362795b1fceab2ffe92aa54","releases":{"v3.0-dev-W2MWS-radev2.15":{"corrected_ci_commit":"35fe7bf9f20eeda68bbbd2e4c7607aa373009b6a","corrected_tree_sha256":"a71568678704fb40ad57a899e51dcdace3747e5cf1d307102021a1cc4e46b3b4","dmg_sha256":"2b4a98f35235cfd7a389b0f2bbb81b693aa83bae3a8fd0eea58601fd50c01f21","original_build_commit":"191989eecfd8b216b9619913a476aa1d3c32aa82","original_tree_sha256":"1aa3bbf5f0d789c138f57e01354153f64da8acb2359749bbde715e06d878d86d","verification_changes":[{"after":{"git_object":"784c751a8a555ce308bffa6124d816ef1bd1f985","mode":"100644","sha256":"904239ec70b00323a561f43579caee32aeaa3dad3ff2c515ce99b2e4c0f95114","type":"blob"},"before":{"git_object":"90a37ec6a4e392f5ab8584b71ee806ebf63302dc","mode":"100644","sha256":"65094ce4ab15bfe75b843651ab158dcf4cce8f7fe1f33c08ee359639188e6eca","type":"blob"},"path":".github/workflows/cmake-windows.yml"},{"after":{"git_object":"3ee54949125acc21b540de0633fce528192722b9","mode":"100644","sha256":"2cadea6ca82764badba388aa0c1753bc4cd7b6d65c1f3ee5522a874f3d178368","type":"blob"},"before":{"git_object":"d2f67f0fe89d47c89124f9e0ad03772196eb746e","mode":"100644","sha256":"da393122b46a9ee8085fb2795ed07f4985685761c1b82a3f7229d6183809d0be","type":"blob"},"path":".github/workflows/windows-audio-test.yml"},{"after":{"git_object":"ab816ee3c55190b1ee04ba6d5e7c1a74a0005386","mode":"100644","sha256":"9117b469e427ec1cebc0e3a77c8133f583ca2e3f4f579f7ebc45ebf4c89e1371","type":"blob"},"before":{"git_object":"61dda2f8306e808cb9677da689052e49229de093","mode":"100644","sha256":"10ae5e5f1177ccd32ee44dfbce1d3cdd176578ba96ef563709aa209e8a883a78","type":"blob"},"path":"cmake/CollectUnitTests.cmake.in"},{"after":{"git_object":"661bdadcbb8085e7d1eae3877364cda3cbd227f9","mode":"100644","sha256":"4b493f01e73a5866f18a11de21532ed3c0aa73bb2b35826a7517a576efe8e09f","type":"blob"},"before":null,"path":"cmake/RunOutputCheckedTest.cmake"},{"after":{"git_object":"3c57335c38a95d34501811d6fd8e5e32ae7e9a4a","mode":"100644","sha256":"678819afe773f7a636e6614ee30b60eb7d5994e3d8cc1365ced2d15f7eaffcfd","type":"blob"},"before":{"git_object":"aed65dad38883e00bc081418f31edd3bfbbcd4a8","mode":"100644","sha256":"7c303444520b9fe59d9a458b062e0503bd593285782980b989135f80d3b809bf","type":"blob"},"path":"CMakeLists.txt"},{"after":{"git_object":"29a338794df572f83a7216bed3b4ae7f04cb4cb9","mode":"100644","sha256":"13ca9a16fb15061c28ba4aab748deb4f6b37d2e65b641e27d5e53ea4bb2c0a92","type":"blob"},"before":{"git_object":"e32c6abc49d198a04d3076fc3d65c84ee9ef5c57","mode":"100644","sha256":"222a96bb869d5ed1b5ca0485326d198a03ee795e622cbfcf27171a2468353ed9","type":"blob"},"path":"src/pipeline/test/TxRxThreadTest.cpp"},{"after":{"git_object":"0c58bbd6db95a9064fa60decc66fcb72ed31873d","mode":"100644","sha256":"5a839583f70ff742907b0e897c0e2cd0cb10eca88ed1ad3c7e7585084988bc4c","type":"blob"},"before":{"git_object":"31f19a95e42d12c8814ceb7d0a9285ae8ec1d271","mode":"100644","sha256":"072e20ea9b6fca1cc0b0c801e7d2edceb21ad1ca39e421da43b2260ad0d0cc79","type":"blob"},"path":"test/RunUnitTests.ps1"},{"after":{"git_object":"61818f50bf63dc76da6cbfd1e11993308b7d54e9","mode":"100644","sha256":"5faa618e61cb8fc09e64409bea9b697e9be641cc880558390772b97bed9668c5","type":"blob"},"before":{"git_object":"d9a55c30676b39aacfd61a1201f18b972a61d8bb","mode":"100644","sha256":"76303a2f0204d8b516327a812efa60a6c08b9fe20e3615d79c01feb14ac6e458","type":"blob"},"path":"test/TestFreeDVRadeLoss.ps1"}]},"v3.0-dev-W2MWS.25":{"corrected_ci_commit":"8247bb45476912826272112c08226841d058cb39","corrected_tree_sha256":"e21d2982c7901c4a04008c306ffe23c1776a7f495ab98c9f68b8f27d7685e96a","dmg_sha256":"cb603a15fa93820e985bdae70daa300dc1ed072fc1122785bebe52f8190f7824","original_build_commit":"eeba13114f668b66e74ec4959571d2dc4d69d489","original_tree_sha256":"6fb60c3710358388957a1c646892d2fdf9e935a488a80511fd9764094d008946","verification_changes":[{"after":{"git_object":"6dd5185b9e7615da71b630f2e8861f96c913292d","mode":"100644","sha256":"a0ddfdcb483ebb3f72af1351d1343a2308d0792fb5459e748dcd40865c7c38f2","type":"blob"},"before":{"git_object":"88f36966951f8c79f85b2fc27db203a5efd7518f","mode":"100644","sha256":"bf4365db911b135177b4102d74d18f5481d606184035083b4905a98099951e2b","type":"blob"},"path":".github/workflows/cmake-windows.yml"},{"after":{"git_object":"05aa962afbf4b31b5e7c0fb03f684a979a0e764b","mode":"100644","sha256":"749c23cc8f6c5c978c7c9b4071a454efc5f0176bd0ad91f8b45ca99051e57dd4","type":"blob"},"before":{"git_object":"e92fe6e75b16a1e246598f4b5932a6776baae1f1","mode":"100644","sha256":"8792f66061799a77cf020f430d627c9cf7db0a896aa65ff0654a780ea1d59148","type":"blob"},"path":".github/workflows/windows-audio-test.yml"},{"after":{"git_object":"ab816ee3c55190b1ee04ba6d5e7c1a74a0005386","mode":"100644","sha256":"9117b469e427ec1cebc0e3a77c8133f583ca2e3f4f579f7ebc45ebf4c89e1371","type":"blob"},"before":{"git_object":"61dda2f8306e808cb9677da689052e49229de093","mode":"100644","sha256":"10ae5e5f1177ccd32ee44dfbce1d3cdd176578ba96ef563709aa209e8a883a78","type":"blob"},"path":"cmake/CollectUnitTests.cmake.in"},{"after":{"git_object":"661bdadcbb8085e7d1eae3877364cda3cbd227f9","mode":"100644","sha256":"4b493f01e73a5866f18a11de21532ed3c0aa73bb2b35826a7517a576efe8e09f","type":"blob"},"before":null,"path":"cmake/RunOutputCheckedTest.cmake"},{"after":{"git_object":"7a4b94217549abac3247e1e895078c9a4e15c8cf","mode":"100644","sha256":"d27245d5e70d05c19403d0a0108d4d6aba14da7cbf120bd041593e98c7f5c95f","type":"blob"},"before":{"git_object":"6ad8dc363269471b4fa5863ba67f9ca9e35d1b5f","mode":"100644","sha256":"d2024fc829a727f0f95516181e9c83dff08e70c78d44ed458551c40ba5880dd1","type":"blob"},"path":"CMakeLists.txt"},{"after":{"git_object":"dcaa391aa7c3af46461d2a7c4fbb16461d0172be","mode":"100644","sha256":"b028a7a9de3b88194fe95515402569de89e24ea55484b23e315ec9818059ac53","type":"blob"},"before":{"git_object":"56a9c5616b2f521373a3f20f3acca50171b24a2b","mode":"100644","sha256":"577e3dce5e3e4da66bd75f8af58d5c4eff3e5f1eb87e0513f166563425e72a1a","type":"blob"},"path":"src/pipeline/test/TxRxThreadTest.cpp"},{"after":{"git_object":"0c58bbd6db95a9064fa60decc66fcb72ed31873d","mode":"100644","sha256":"5a839583f70ff742907b0e897c0e2cd0cb10eca88ed1ad3c7e7585084988bc4c","type":"blob"},"before":{"git_object":"31f19a95e42d12c8814ceb7d0a9285ae8ec1d271","mode":"100644","sha256":"072e20ea9b6fca1cc0b0c801e7d2edceb21ad1ca39e421da43b2260ad0d0cc79","type":"blob"},"path":"test/RunUnitTests.ps1"},{"after":{"git_object":"458571ef21e5d09cab9098aa99ce1e6414af8a8f","mode":"100644","sha256":"d00f39c5c6a71b65e265fccd18559dd1dc669b8c12129a71e8d5b827ac62951d","type":"blob"},"before":{"git_object":"e020168dd81966821d7c49d0f8c3bf6c239e228e","mode":"100644","sha256":"c2550250724114cf087421d99e1cb9168b702dde390bd5a66984f2a568f96014","type":"blob"},"path":"test/TestFreeDVRadeLoss.ps1"}]}},"schema":"freedv-exact-macos-verification-transition","schema_version":1}')
+          MAC_REUSE_VALIDATOR_SHA256 = '865094f2e9de902d2835d49d3c559ecc466b200d8d603fa861d201df097ddafc'
+
+          def mac_tree_fingerprint(value):
+              leaves = [[path, *value[path]] for path in sorted(value)]
+              return hashlib.sha256(json.dumps(leaves, separators=(",", ":")).encode()).hexdigest()
+
+
+          def mac_workflow_digest(data, validator_digest):
+              # Two exact self-reference slots, not a path or source exclusion. Their
+              # literal values must equal the pinned policy and validator before masking.
+              text = data.decode("utf-8")
+              require("\r" not in text and text.endswith("\n"), "Noncanonical release workflow bytes")
+              slots = {
+                  "MAC_REUSE_POLICY": "json.loads(" + repr(json.dumps(MAC_REUSE_POLICY, sort_keys=True, separators=(",", ":"))) + ")",
+                  "MAC_REUSE_VALIDATOR_SHA256": repr(validator_digest),
+              }
+              for name, value in slots.items():
+                  prefix = "          " + name + " = "
+                  lines = text.splitlines(keepends=True)
+                  positions = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+                  require(len(positions) == 1 and lines[positions[0]] == prefix + value + "\n",
+                          f"Altered or duplicate release workflow binding: {name}")
+                  lines[positions[0]] = prefix + "@EXACT_BINDING@\n"
+                  text = "".join(lines)
+              return hashlib.sha256(text.encode()).hexdigest()
+
+
+          def verify_mac_transition(tag, build_commit, release_commit, dmg_digest,
+                                    read_tree, read_blob, read_parents, validator_digest):
+              require(tag in MAC_REUSE_POLICY["releases"], "No approved macOS transition for this release")
+              approved = MAC_REUSE_POLICY["releases"][tag]
+              require(build_commit == approved["original_build_commit"] and dmg_digest == approved["dmg_sha256"],
+                      "Unapproved original Mac build or DMG")
+              corrected = approved["corrected_ci_commit"]
+              require(read_parents(corrected) == [build_commit], "Corrected CI commit has unexpected parentage")
+              original, ci = read_tree(build_commit), read_tree(corrected)
+              require(mac_tree_fingerprint(original) == approved["original_tree_sha256"] and
+                      mac_tree_fingerprint(ci) == approved["corrected_tree_sha256"], "Pinned complete source tree mismatch")
+              changes = sorted(p for p in original.keys() | ci.keys() if original.get(p) != ci.get(p))
+              require(changes == sorted(f["path"] for f in approved["verification_changes"]),
+                      "Unexpected original-to-CI source differences")
+              for item in approved["verification_changes"]:
+                  path = item["path"]
+                  for side, snapshot, commit in (("before", original, build_commit), ("after", ci, corrected)):
+                      expected = item[side]
+                      if expected is None:
+                          require(path not in snapshot, f"Unexpected existing file: {path}")
+                      else:
+                          require(snapshot.get(path) == (expected["mode"], expected["type"], expected["git_object"]) and
+                                  hashlib.sha256(read_blob(commit, path)).hexdigest() == expected["sha256"],
+                                  f"Unapproved verification file bytes/mode: {path}")
+              require(re.fullmatch(r"[0-9a-f]{40}", release_commit), "Invalid full release commit")
+              cursor, followups = release_commit, []
+              while cursor != corrected:
+                  require(len(followups) < 2, "More than two release-workflow follow-up commits")
+                  parents = read_parents(cursor)
+                  require(len(parents) == 1, "Release follow-up must have exactly one parent")
+                  parent = parents[0]
+                  previous, current = read_tree(parent), read_tree(cursor)
+                  paths = sorted(p for p in previous.keys() | current.keys() if previous.get(p) != current.get(p))
+                  require(paths and set(paths) <= set(MAC_REUSE_POLICY["approved_release_workflows"]),
+                          "Follow-up modifies unapproved paths or has no changes")
+                  files = []
+                  for path in paths:
+                      require(current.get(path, ())[:2] == ("100644", "blob"), "Release workflow mode/type changed")
+                      data = read_blob(cursor, path)
+                      normalized = mac_workflow_digest(data, validator_digest)
+                      require(normalized == MAC_REUSE_POLICY["approved_release_workflows"][path],
+                              f"Unapproved release workflow content: {path}")
+                      files.append({"path": path, "before": list(previous[path]) if path in previous else None,
+                                    "after": list(current[path]),
+                                    "sha256": hashlib.sha256(data).hexdigest(), "binding_normalized_sha256": normalized})
+                  followups.append({"commit": cursor, "parent": parent, "files": files})
+                  cursor = parent
+              final = read_tree(release_commit)
+              return {
+                  "schema": "freedv-approved-macos-verification-transition", "schema_version": 1,
+                  "policy_sha256": hashlib.sha256(json.dumps(MAC_REUSE_POLICY, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+                  "release_tag": tag, "original_build_commit": build_commit, "corrected_ci_commit": corrected,
+                  "release_commit": release_commit, "dmg_sha256": dmg_digest,
+                  "complete_tree_sha256": {"original": mac_tree_fingerprint(original),
+                                           "corrected_ci": mac_tree_fingerprint(ci), "release": mac_tree_fingerprint(final)},
+                  "verification_changes": approved["verification_changes"],
+                  "release_workflow_followups": list(reversed(followups)),
+                  "source_exclusions": [],
+              }
+
+          _MAC_COMMITS, _MAC_TREES, _MAC_BLOBS = {}, {}, {}
+
+
+          def mac_remote_commit(commit):
+              require(re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid source commit")
+              if commit not in _MAC_COMMITS:
+                  _MAC_COMMITS[commit] = api(f"git/commits/{commit}")
+              return _MAC_COMMITS[commit]
+
+
+          def mac_remote_tree(commit):
+              if commit not in _MAC_TREES:
+                  data = api(f"git/trees/{mac_remote_commit(commit)['tree']['sha']}?recursive=1")
+                  require(data.get("truncated") is False, "Truncated complete transition tree")
+                  leaves = [entry for entry in data["tree"] if entry["type"] != "tree"]
+                  _MAC_TREES[commit] = {entry["path"]: (entry["mode"], entry["type"], entry["sha"]) for entry in leaves}
+                  require(len(_MAC_TREES[commit]) == len(leaves), "Duplicate transition tree paths")
+              return _MAC_TREES[commit]
+
+
+          def mac_remote_blob(commit, path):
+              mode, kind, oid = mac_remote_tree(commit)[path]
+              require(kind == "blob", "Expected transition blob")
+              if oid not in _MAC_BLOBS:
+                  data = api(f"git/blobs/{oid}")
+                  require(data.get("encoding") == "base64", "Unexpected transition blob encoding")
+                  value = base64.b64decode(data["content"])
+                  require(hashlib.sha1(b"blob " + str(len(value)).encode() + b"\0" + value).hexdigest() == oid,
+                          "Transition Git blob identity mismatch")
+                  _MAC_BLOBS[oid] = value
+              return _MAC_BLOBS[oid]
+
+
+          def mac_remote_transition(tag, build_commit, release_commit, dmg_digest):
+              return verify_mac_transition(tag, build_commit, release_commit, dmg_digest,
+                                           mac_remote_tree, mac_remote_blob,
+                                           lambda commit: [p["sha"] for p in mac_remote_commit(commit)["parents"]],
+                                           MAC_REUSE_VALIDATOR_SHA256)
+
           def fallback_host(jobs):
               validation = [job for job in jobs if job["name"] == "build-universal"]
               require(len(validation) == 1, "Expected exactly one fallback validation job")
@@ -382,10 +509,11 @@ jobs:
                       manifest["dmg"]["sha256"] == sha256(dmg), "Fallback DMG manifest/checksum mismatch")
 
           # Retain historical schema-v1 evidence only for its original releases.
-          # New releases require the reviewed schema-v2 validator and dependency contract.
+          # Retain schema-v2; the two exact transitions below require fresh schema-v3 evidence.
           # The trusted manifest digest binds its native validation evidence to these DMG bytes.
           LOCAL_VALIDATOR_SHA256 = {1: "c87fc4f00ab4de1473a79319b6a1dd6e494e6f3d6fb94ccecce263c8f463d69c",
-                                    2: "fcfe0950e4bf5d3d8546215f73472ffdff8f2d65277db01bb009f9c9b3e07fc7"}
+                                    2: "fcfe0950e4bf5d3d8546215f73472ffdff8f2d65277db01bb009f9c9b3e07fc7",
+                                    3: MAC_REUSE_VALIDATOR_SHA256}
           LEGACY_LOCAL_TAGS = {"v3.0-dev-W2MWS.24", "v3.0-dev-W2MWS-radev2.14"}
           ARCHES = {"x86_64", "arm64"}
           LOCAL_MACOS = os.environ["MACOS_SOURCE"] == "local"
@@ -429,7 +557,7 @@ jobs:
                       f"Unsafe inventory path: {value!r}")
 
           def validate_local_v2(manifest, spec):
-              require(manifest.get("validation_profile") == "w2mws-local-macos-release-v2" and
+              require(manifest.get("validation_profile") == f"w2mws-local-macos-release-v{manifest['schema_version']}" and
                       manifest.get("final_integrity_rechecks_passed") is True,
                       "Missing approved local validation profile/final rechecks")
               require(manifest["build_configuration"]["configuration"].get("CMAKE_GENERATOR") == "Unix Makefiles",
@@ -582,11 +710,17 @@ jobs:
               require(manifest.get("release_tag") == spec["tag"] and
                       manifest.get("expected_build_commit") == spec["build_commit"] and
                       manifest.get("expected_release_commit") == spec["release_commit"], "Local manifest release mismatch")
+              require(spec["tag"] not in MAC_REUSE_POLICY["releases"] or schema == 3,
+                      "These preserved DMGs require fresh schema-v3 native validation")
+              require(schema != 3 or spec["tag"] in MAC_REUSE_POLICY["releases"],
+                      "Schema-v3 transition is restricted to the two approved releases")
               source = manifest["source"]
               require(source["repository"] == REPO and source["build_commit"] == spec["build_commit"] and
                       source["release_commit"] == spec["release_commit"] and
                       source["github_release_tag_commit"] == spec["release_commit"] and
-                      source["release_tag"] == spec["tag"] and source["application_tree_equal"] is True and
+                      source["release_tag"] == spec["tag"] and
+                      (source["application_tree_equal"] is True if schema != 3 else
+                       source["application_tree_equal"] is False and source.get("approved_verification_transition") is True) and
                       source["tracked_checkout_clean"] is True, "Local source evidence mismatch")
               require(not any(key in manifest for key in ("run_id", "run_attempt", "workflow_sha", "runner_label")),
                       "Local macOS evidence must not masquerade as CI runner provenance")
@@ -683,8 +817,20 @@ jobs:
                       else:
                           require(edge["system"] is False and edge["resolved"] in paths,
                                   "Dependency does not resolve to a bundled validated Mach-O")
-              if schema == 2:
+              if schema in (2, 3):
                   validate_local_v2(manifest, spec)
+              if schema == 3:
+                  transition = mac_remote_transition(spec["tag"], spec["build_commit"], spec["release_commit"], spec["sha256"])
+                  require(source.get("verification_transition") == transition and source.get("exclusion") == "none",
+                          "Native and assembler transition evidence differs")
+                  identity = manifest["original_build_identity"]
+                  require(identity["original_build_commit"] == spec["build_commit"] and
+                          re.fullmatch(r"[0-9a-f]{4,40}", identity["recorded_abbreviation"]) and
+                          spec["build_commit"].startswith(identity["recorded_abbreviation"]),
+                          "Original native build identity was replaced")
+                  for key in ("generated_cpp", "git_state"):
+                      require(re.fullmatch(r"[0-9a-f]{64}", identity[key]["sha256"]) and identity[key]["size"] > 0,
+                              "Missing original native identity records")
               return manifest
 
           def existing_release():
@@ -749,6 +895,13 @@ jobs:
           require(len({run_id for _, run_id, _ in specifications}) == len(specifications), "Duplicate workflow run IDs")
           release_sha = tag_commit()  # A missing remote tag is fatal; never create a tag.
           reference = application_tree(release_sha)
+          approved_mac_transition = None
+          if TAG in MAC_REUSE_POLICY["releases"]:
+              approved = MAC_REUSE_POLICY["releases"][TAG]
+              approved_mac_transition = mac_remote_transition(TAG, approved["original_build_commit"], release_sha, approved["dmg_sha256"])
+              # The running assembler must itself be the reviewed workflow follow-up.
+              require(os.environ["GITHUB_WORKFLOW_SHA"] == os.environ["GITHUB_SHA"], "Unexpected running workflow source")
+              mac_remote_transition(TAG, approved["original_build_commit"], os.environ["GITHUB_WORKFLOW_SHA"], approved["dmg_sha256"])
           runs = {}
           chosen = {}
           fallback_artifact = None
@@ -772,8 +925,15 @@ jobs:
               source = application_tree(run["head_sha"])
               differences = sorted(path for path in reference.keys() | source.keys()
                                    if reference.get(path) != source.get(path))
-              require(not differences,
-                      f"{platform} application source differs from release tag: {differences[:20]}")
+              if approved_mac_transition is not None:
+                  if platform in ("windows", "linux"):
+                      require(run["head_sha"] == approved_mac_transition["corrected_ci_commit"],
+                              f"{platform} must use the exact approved corrected CI commit")
+                  else:
+                      mac_remote_transition(TAG, approved["original_build_commit"], run["head_sha"], approved["dmg_sha256"])
+              else:
+                  require(not differences,
+                          f"{platform} application source differs from release tag: {differences[:20]}")
               artifacts = list_all(f"actions/runs/{run_id}/artifacts", "artifacts")
               if platform == "macos" and run["path"] == f".github/workflows/{MACOS_FALLBACK}":
                   manifest_name = f"macos-intel-fallback-validation-{run_id}-{run['run_attempt']}"
@@ -836,7 +996,8 @@ jobs:
                       "dmg": macos_payload.name, "sha256": evidence["dmg"]["sha256"],
                       "ci_artifact_references": references}
               local_manifest = validate_local_manifest(spec, manifest_path, macos_payload)
-              require(application_tree(build_commit) == reference, "Local macOS application sources differ from tag")
+              if approved_mac_transition is None:
+                  require(application_tree(build_commit) == reference, "Local macOS application sources differ from tag")
           fallback_manifest = None
           if fallback_artifact is not None:
               validation = work / "validation"
@@ -847,7 +1008,9 @@ jobs:
           payloads = [macos_payload] if LOCAL_MACOS else []
           notes = [f"Experimental FreeDV RADEV2 prerelease `{TAG}`.", "",
                    f"Release tag commit: `{release_sha}`.",
-                   "Application sources match the tag; only workflow YAML files may differ.", "",
+                   ("macOS retains its original build identity; exact approved test/CI and release-workflow transitions are recorded below."
+                    if LOCAL_MACOS and approved_mac_transition is not None else
+                    "Application sources match the tag; only workflow YAML files may differ."), "",
                    "Validated CI runs:"]
           for platform, run_id, _ in specifications:
               notes.append(f"- {platform}: https://github.com/{REPO}/actions/runs/{run_id} "
@@ -859,6 +1022,10 @@ jobs:
                             "Native ARM64 runtime testing was reported by Mark, not executed by CI. "
                             "Intel and Big Sur runtime testing is not established. No macOS CI provenance is claimed.",
                             f"Local manifest: `{manifest_name}` (SHA256 `{trusted_hash}`)."])
+              if approved_mac_transition is not None:
+                  notes.append(f"Approved verification-only transition: `{approved_mac_transition['original_build_commit']}` -> "
+                               f"`{approved_mac_transition['corrected_ci_commit']}`; release `{release_sha}`. "
+                               "No macOS rebuild or changed embedded identity is claimed.")
           if fallback_manifest is not None:
               notes.extend(["", f"macOS: universal fallback build on {fallback_manifest['host_architecture']}; "
                             "universal x86_64 + arm64, non-PGO, LTO disabled, "
@@ -935,6 +1102,8 @@ jobs:
                         "manifest_sha256": trusted_hash, "validator_sha256": local_manifest["validator"]["sha256"],
                         "build_commit": local_manifest["expected_build_commit"],
                         "runtime_testing": local_manifest["runtime_testing"],
+                        **({"verification_transition": local_manifest["source"]["verification_transition"]}
+                           if local_manifest.get("schema_version") == 3 else {}),
                         "scope": "Native validation occurred on the Mac. CI verifies the trusted manifest and DMG bytes; it does not repeat native validation."}
                        if LOCAL_MACOS else {"kind": "github_actions", "run_id": runs["macos"]["id"]},
               "installer_sha256": {path.name: sha256(path) for path in payloads},
