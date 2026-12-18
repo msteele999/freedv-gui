@@ -45,6 +45,8 @@
 #include "test_agent.h"
 #include "main.h"
 #include "freedv_interface.h"
+#include "git_version.h"
+#include "gui/util/ApplicationTitle.h"
 #include "gui/controls/LevelGauge.h"
 #include "gui/controls/LevelMeterLed.h"
 
@@ -2107,6 +2109,9 @@ void TestAgent::commandGetState_(yyjson_val* id)
     yyjson_mut_doc* doc = yyjson_mut_doc_new(nullptr);
     yyjson_mut_val* state = yyjson_mut_obj(doc);
 
+    AddString_(doc, state, "applicationTitle", GetFreeDVApplicationTitle());
+    AddString_(doc, state, "applicationVersion", wxString::FromUTF8(GetFreeDVVersion().c_str()));
+
     bool running = app.frame->m_RxRunning.load(std::memory_order_acquire);
     yyjson_mut_obj_add_bool(doc, state, "running", running);
     yyjson_mut_obj_add_bool(doc, state, "modemRunning", isModemRunning.load(std::memory_order_acquire));
@@ -2436,8 +2441,6 @@ void TestAgent::commandMouse_(yyjson_val* id, yyjson_val* request)
         (int)((yyjson_is_num(x) ? yyjson_get_num(x) : 0.5) * size.GetWidth()),
         (int)((yyjson_is_num(y) ? yyjson_get_num(y) : 0.5) * size.GetHeight()));
 
-    replyOk_(id, yyjson_mut_doc_new(nullptr));
-
     wxMouseEvent event(found->second);
     event.SetEventObject(window);
     event.SetId(window->GetId());
@@ -2450,7 +2453,33 @@ void TestAgent::commandMouse_(yyjson_val* id, yyjson_val* request)
         event.m_wheelRotation = 120 * (yyjson_is_int(rotation) ? yyjson_get_int(rotation) : 1);
         event.m_linesPerAction = 3;
     }
-    window->ProcessWindowEvent(event);
+    const bool tracePlotTuning =
+        (window->GetName() == "main.plotWaterfall" || window->GetName() == "main.plotSpectrum") &&
+        (found->second == wxEVT_LEFT_DCLICK || found->second == wxEVT_RIGHT_DCLICK);
+    if (tracePlotTuning)
+    {
+        log_info("GUI plot mouse: target=%s event=%s fraction=(%.6f,%.6f) client=(%d,%d) "
+                 "position=(%d,%d) scale=%.2f lsb=%d rxOffsetBefore=%.1f txOffsetBefore=%.1f",
+            ToUtf8_(window->GetName()).c_str(), eventName,
+            yyjson_is_num(x) ? yyjson_get_num(x) : 0.5,
+            yyjson_is_num(y) ? yyjson_get_num(y) : 0.5,
+            size.GetWidth(), size.GetHeight(), position.x, position.y,
+            window->GetContentScaleFactor(),
+            wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB,
+            g_RxFreqOffsetHz.load(std::memory_order_relaxed),
+            g_TxFreqOffsetHz.load(std::memory_order_relaxed));
+    }
+    const bool handled = window->ProcessWindowEvent(event);
+    if (tracePlotTuning)
+    {
+        log_info("GUI plot mouse result: handled=%d rxOffsetAfter=%.1f txOffsetAfter=%.1f",
+            handled, g_RxFreqOffsetHz.load(std::memory_order_relaxed),
+            g_TxFreqOffsetHz.load(std::memory_order_relaxed));
+    }
+
+    // A following state request must observe the completed mouse handler,
+    // including any native event processing it may perform on macOS.
+    replyOk_(id, yyjson_mut_doc_new(nullptr));
 }
 
 void TestAgent::commandQuit_(yyjson_val* id)

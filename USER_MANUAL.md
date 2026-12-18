@@ -5,15 +5,23 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
-## W2MWS Stable Release .25
+## Controlled branch integration (unreleased)
 
-This manual describes stable W2MWS release `v3.0-dev-W2MWS.25`, application version
-`3.0.0-dev-W2MWS.25`. This independent fork incorporates upstream `v3.0-dev`
-through commit `22155a3c`, integrated at W2MWS stable commit `3196e355`, together
-with W2MWS workspaces, themes, Reporter and Callsign Watchlist enhancements.
-Stable supports RADEV1 only; RADEV2 is available separately in experimental
-releases. Existing application/package identity conventions are retained.
-See the W2MWS .25 release notes for changes and outstanding validation.
+This working tree integrates RADEV1 and RADEV2 support into the primary `w2mws`
+branch. RADEV1 remains the default for new configurations, and existing valid
+mode selections and shared configuration storage are retained. Mode-specific
+Reporter settings remain independent; both defaults are `qso.freedv.org`.
+No automatic profile copying or experimental-installation removal is introduced.
+
+W2MWS.26 is the eventual unified release target; it is not released or being
+prepared for immediate publication in this integration phase. Published stable
+`.25` supports RADEV1; published experimental RADEV2 `.15` supports both modes.
+Their release notes below remain historical. Final identity, upgrade guidance,
+CI consolidation and documentation generation require separate review.
+
+The HTML and PDF manuals temporarily retain the experimental `.15` versions and
+must be regenerated from the final approved Markdown source. No new runtime
+validation or performance claim is made by this branch integration.
 
 ## Discontinuation of Decoded Speech (Speech-to-Text)
 
@@ -25,7 +33,7 @@ processing engine are no longer included.
 Controlled Windows RADEV1 decoding benchmarks measured approximately 96% lower
 application CPU utilization after removal of the transcription engine. The former
 implementation incurred significant overhead even with its window closed. This
-is a previously measured application CPU result, not a new .25 performance claim
+is a previously measured application CPU result, not a new performance claim
 or a modem sensitivity measurement.
 
 Users wishing to retain transcription may continue using stable
@@ -312,7 +320,7 @@ a poor SNR at the receiver.  This is a very common problem.
    frequency entry) and load any saved attenuation value for the new band.
    When a band is left the current values for that band are saved immediately.
    
-1. RADE can drive your transmitter at an average power of 45 to 55% of its peak power rating.  For example 45W RMS for a 100W PEP radio. Make sure your transmitter can handle continuous power output at these levels, and reduce the power if necessary. More information can be found in the "Operator Tips" section of the [RADE introduction document](https://github.com/drowe67/radae/blob/main/doc/rade_intro_waveform.pdf).
+ 1. FreeDV 700D and 700E can drive your transmitter at an average power of 40% of its peak power rating.  For example 40W RMS for a 100W PEP radio. Make sure your transmitter can handle continuous power output at these levels, and reduce the power if necessary.
 
 1. Adjust the microphone audio using your operating system's volume settings so the peaks are not clipping, 
 and the average is about 75% of max scale on the Level meter. If additional adjustments are needed, the "Mic Level"
@@ -566,6 +574,7 @@ Mode | Min SNR | Fading | Latency | Speech Bandwidth | Speech Quality
 --- | :---: | :---: | :---: | :---: | :---:
 SSB | 0 | 8/10 | low | 2600 | 5/10
 RADEV1 | -2 | 8/10 | medium | 8000 | 7/10
+RADEV2 | -5 | 8/10 | low | 8000 | 7/10
 Skype | - |- | medium | 8000 | 8/10
 
 The Min SNR is roughly the SNR where you cannot converse without
@@ -574,15 +583,51 @@ repeating yourself.  The numbers above are on channels without fading
 is a few dB higher. The Fading column shows how robust the mode is to
 HF Fading channels, higher is more robust.
 
-## FreeDV RADE
+The RADEV2 figures above are upstream-documented mode characteristics; the
+RADEV1 figures are retained from the existing W2MWS guide. They are distinct
+from the application CPU-utilization benchmarks described in the README.
 
-In this stable W2MWS release, RADE means RADEV1. The separate experimental RADEV2
-implementation is not included. The table describes radio-channel performance,
-not application CPU utilization.
+## FreeDV RADEV1 and RADEV2
+
+The W2MWS experimental client retains both modes. Select RADEV1 or RADEV2
+while the modem is stopped; the selection persists across application sessions.
+Mode changes are locked while the modem is starting, running or stopping.
+Both modes default to the production FreeDV Reporter server, `qso.freedv.org`,
+as confirmed by K6AQ for the official RADE V2 release. The modes are not
+compatible over the air. RADEV1 carries up to eight callsign characters at end
+of over; RADEV2 streams longer compound callsigns of up to 32 characters alongside the
+voice. Both stations must select the same mode; there is no automatic on-air
+mode detection.
+
+RADEV1 and RADEV2 keep independent Reporter hostname fields in Settings.
+The application automatically migrates and saves a RADEV2 hostname that is
+exactly the former default, `reporter-radev2.k6aq.net`, to `qso.freedv.org`.
+Other custom hostnames, including a blank value, remain unchanged; the RADEV1
+setting is not migrated. Switching modes while stopped replaces the Reporter
+connection even when both settings use the same server. Reports identify the
+active modem mode; sharing the server does not make the two modes compatible
+over the air.
+
+In RADEV2, the spectrum and waterfall can show tuning arrows when a signal
+is outside the receiver's acquisition range. These indicators do not apply
+to RADEV1. Plot tuning controls and persisted workspace layouts remain
+available in both modes and in both Independent and Notebook workspaces.
+Double-click either plot to adjust tuning; middle-click to re-center it.
+
+Decoded Speech speech-to-text transcription has been permanently discontinued
+in W2MWS. Normal digital voice decoding and native RADE text/callsign handling
+are unaffected. The [README discontinuation notice](README.md#discontinuation-of-decoded-speech-speech-to-text)
+describes the controlled Windows RADEV1 CPU benchmark, legacy releases and
+end of transcription support.
+
+This experimental W2MWS client supports both RADEV1 and RADEV2. The table
+describes radio-channel performance, not application CPU utilization.
 
 RADE is a new mode with state-of-the-art performance, it is a contraction of Radio AutoencoDEr so-named because the modulation encoding uses a Machine-Learning method where the modulation and demodulation are achieved by training on a large number of speech samples over a modelled radio channel with typical propagation disturbances in phase and amplitude as found in HF radio. The speech is synthesised using the FARGAN neural vocoder (Frame-wise Auto-Regressive GAN) where GAN is a Generative Adversarial Network).
 
-Unlike the previous FreeDV modes which all use QPSK modulation, the RADE modulation produces an analog phase-amplitude output without defined constellation points. It has been chosen as it offers a combination of high speech quality together with reduced RF bandwidth and good resistance to fading and multipath HF radio channels.
+Unlike the previous FreeDV modes which all use QPSK modulation, the RADEV2 modulation produces an analog phase-amplitude output without defined constellation points. It has been chosen as it offers a combination of high speech quality together with reduced RF bandwidth and good resistance to fading and multipath HF radio channels.
+
+When using RADEV1 or RADEV2, the squelch settings in the main window are ignored. Instead, FreeDV only passes decoded audio if it's able to synchronize with the incoming signal.
 
 # Tools Menu
 
@@ -647,7 +692,7 @@ The FreeDV Reporter and Callsign Watchlist remain available in both workspaces.
 In Reporter, choose **Watchlist > Open Callsign Watchlist** to manage callsigns and
 view their Reporter presence and observation history. **Add to Watchlist** and
 **Remove from Watchlist** are also available from Reporter's callsign context
-menu. See the [Callsign Watchlist guide](https://github.com/msteele999/freedv-gui/blob/w2mws/docs/CALLSIGN_WATCHLIST.md)
+menu. See the [Callsign Watchlist guide](https://github.com/msteele999/freedv-gui/blob/experimental/radev2/docs/CALLSIGN_WATCHLIST.md)
 for details.
 
 ## Notebook Panes
@@ -762,7 +807,7 @@ an experimental feature is causing problems, please file a bug report!)
 # Tips
 
 1. The space bar can be used to toggle PTT.
-1. For modes other than RADE, you can left click on the main window to adjust tuning. The vertical red line on the frequency scale will show the current center frequency and FreeDV will automatically track any drift once it syncs.
+1. Double-click a spectrum or waterfall display to adjust tuning in either RADE mode. The vertical red line on the frequency scale shows the selected tuning frequency, and FreeDV tracks signal drift once it syncs. Middle-click re-centers tuning. These controls remain available in Independent and Notebook workspaces.
 
 # Common Problems
 
@@ -1077,13 +1122,122 @@ Upstream integration baseline: `v3.0-dev` through `7f6b05a4`.
 The reported missing SNR plot axis labels on macOS are not claimed fixed by this
 release. No new measured performance improvement is claimed for these changes.
 
+## W2MWS RADEV2 Experimental .15
+
+Release tag: `v3.0-dev-W2MWS-radev2.15`. Application version: `3.0.0-dev-W2MWS-radev2.15`.
+Upstream integration baseline: `v3.0-dev` through `22155a3c`, integrated through
+W2MWS stable `3196e355` and experimental merge `11f2c71c`.
+
+* Integrate checked modem initialization and shutdown/lifetime safety changes in
+  both modes. Failed initialization leaves the modem stopped and permits retry;
+  statistics and FFT storage outlive a modem session, frame-size queries use
+  cached atomic dimensions, and callsign handoff is serialized with startup and
+  cleanup. Session resources are released after processing workers stop.
+* Use the public RADE speech encoder/decoder API for RADEV1 and RADEV2, replacing
+  private LPCNet/FARGAN headers and GUI-side architecture selection. This is
+  normal digital voice processing, not speech-to-text transcription. Retain
+  mode-specific frames, RADEV2 feature expansion and recording, RX gap/reset
+  behavior, narrowband handling and the separate warmup modem.
+* Align the fixed dependency set with stable:\
+  freedv-backend `b574f82b62d8e09a4213b9e83ee65ccc76b2b273`,\
+  RADE `28d4483acf7e4926a198b55d4efe1727d1b8dec5`,\
+  RNNoise `fc853c0d8520e7d27d3c4347cd599eb4cc0f4387`, and Opus 1.6.1.
+  The Opus release archive SHA256 is:
+
+  ```text
+  6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+  ```
+
+  The backend's RADE pin is authoritative; the previous GUI pin-rewriting
+  mechanism and obsolete Reporter refusal backport are retired. Required public
+  speech, EOO sizing, Reporter sideband, QSY and refusal APIs remain checked.
+* Add Hamlib Serial Handshake selection in Settings and Setup Wizard, including
+  WSJT-X-family import. "Default" preserves Hamlib's existing choice for the
+  radio; existing configurations receive no forced handshake change.
+* Improve application of transmit timeout settings while operating, retaining
+  the existing TX termination, EOO and drain paths. Preserve partial FIFO reads,
+  silence padding, post-EOO VOX suppression, drain deadlines and TX reentry guards.
+* Integrate audio and controller lifetime improvements: Windows COM ownership
+  and WASAPI valid-bit handling, CoreAudio buffer allocation, PortAudio device
+  initialization, OmniRig COM/lifetime handling, Test PTT cleanup and oversized
+  audio-buffer protections. Callback lifetime gates supplement existing stale
+  controller and session checks; independent Hamlib readback/command notification
+  handling and uncached confirmed-mode readback remain intact.
+* Improve Linux installation and distribution dependency handling, including
+  versioned librade shared libraries, symlinks, runtime search paths and standard
+  documentation placement. Bundled dependencies remain the release default;
+  compatible installed-backend/dependency options serve distribution packagers.
+* Preserve both selectable modes, RADEV1 as default, selection while stopped and
+  persistence across sessions, independent Reporter hostname settings and RADEV2
+  compound callsigns/data symbols. RADEV1 EOO callsign limits and the modes'
+  over-the-air incompatibility remain. Sideband selection, delayed QSY, DIG-L
+  fallback, frequency-only restoration and TX safeguards are retained.
+* Default both modes to the production Reporter server, `qso.freedv.org`, as
+  confirmed by K6AQ for the official RADE V2 release. Automatically migrate and
+  persist the former RADEV2 default while preserving other custom hostnames and
+  independent mode settings. Existing session replacement retains each active
+  mode's Reporter identity even when both hostname settings match.
+* Preserve `/Reporting/FrequencyList`, existing default and user-defined dial
+  frequencies and stored reporting frequency. The upstream automatic 3 kHz
+  migration is deliberately excluded; neither mode shifts saved frequencies.
+  Locale-independent parsing and literal configuration reads remain.
+* Retain Independent and Notebook workspaces, themes, Reporter, Callsign
+  Watchlist, native RADE text/callsigns, recording/playback and voice keyer.
+  Decoded Speech remains permanently discontinued. The approximately 96% CPU
+  reduction is the earlier controlled Windows RADEV1 transcription-removal
+  benchmark, not a new .15 measurement or a modem sensitivity figure.
+* Preserve automatic Windows/Linux CI, local universal macOS builds and
+  validation, optional manual hosted macOS builds, and existing release assembly
+  integrity/provenance checks. This preparation does not create a tag or release.
+
+These changes have not been built or runtime-validated during release
+preparation. They do not establish fixes for reported modem shutdown crashes,
+USB audio errors, COM6 errors, the underlying intermittent Hamlib protocol error
+or missing macOS SNR axis labels. No new measured performance improvement is
+claimed. The retained Cocoa correction also requires validation in the new
+release build; the earlier .14 notes below describe that release's status.
+
+## W2MWS RADEV2 Experimental .14
+
+Release tag: `v3.0-dev-W2MWS-radev2.14`. Application version: `3.0.0-dev-W2MWS-radev2.14`.
+Upstream integration baseline: `v3.0-dev` through `7f6b05a4`.
+
+* Upgrade wxWidgets from 3.3.4 to 3.4.0 (upstream PR #1691), retaining the
+  existing W2MWS dependency patches.
+* Add a Cocoa static-box geometry correction addressing controls moving upward
+  and disappearing in Independent Workspace. Native size measurement is retained,
+  with subtree geometry restored afterward. Runtime validation of this correction
+  remains outstanding.
+* Describe Hamlib errors as "Hamlib radio control error:" while preserving their
+  underlying details. Readback notifications are independent of connection and
+  command notifications: one failed retrieval is tolerated, consecutive failures
+  notify once per outage, and only complete mode-and-frequency retrieval re-arms
+  readback notification. Queued errors from obsolete controllers are rejected;
+  current-controller startup errors remain eligible for display. The underlying
+  intermittent radio protocol failure has not been diagnosed or resolved.
+* Incorporate the upstream first-frequency-update initialization fix (PR #1683,
+  thanks @sq9fk!), initializing the connection-update flag to false.
+* Retain both RADEV1 and RADEV2, selection while stopped and persistence across
+  sessions, separate configurable Reporter servers, and RADEV2 compound callsigns.
+  The modes remain incompatible over the air. Mode-specific performance figures
+  and RADEV1 callsign limitations are unchanged.
+* Retain sideband selection, DIG-L fallback, delayed QSY, confirmed CAT readback,
+  frequency-only restoration, TX drain/EOO/VOX safeguards, and stale-session checks.
+* Retain native RADE text/callsigns, Independent and Notebook workspaces, themes,
+  Reporter and Callsign Watchlist.
+  Decoded Speech transcription remains permanently discontinued as described above.
+
+The reported missing SNR plot axis labels on macOS are not claimed fixed by this
+release. No new measured performance improvement is claimed for these changes.
+
 ## V3.0.0 TBD 2026
 
-The following entries retain upstream history and attribution. RADEV2-specific
-entries describe upstream/experimental work, not support in stable W2MWS.
+The following entries retain upstream history and attribution. This W2MWS
+experimental implementation retains RADEV1 alongside RADEV2; statements
+about upstream mode changes do not remove either W2MWS mode.
 
 1. Enhancements:
-    * Upstream RADEV2 (experimental only): Standardize mode as USB. (PR #1397, #1454, #1654) - thanks @barjac!
+    * Upstream RADEV2: Standardize mode as USB (W2MWS retains sideband selection). (PR #1397, #1454, #1654) - thanks @barjac!
     * Combine all configuration into Settings->Edit Settings. (PR #1418, #1511)
     * Rework Easy Setup window into new Setup Wizard. (PR #1418, #1432, #1513)
     * Add ability to record both the raw and decoded RX audio. (PR #1501)
@@ -1099,8 +1253,8 @@ entries describe upstream/experimental work, not support in stable W2MWS.
     * Settings: apply half duplex and the VOX tone immediately while running, allow changing the PTT key and TX/RX delay, and note which settings take effect the next time FreeDV starts. (PR #1631)
     * Settings: apply every setting while running, restarting the audio or reconnecting to the radio and reporting services as needed, once back on receive. (PR #1632, #1649, #1690) - thanks @barjac!
     * FreeDV Reporter: report which sideband (USB or LSB) the radio is on, and show other stations' after their frequencies. (PR #1644)
-    * W2MWS retains existing predefined and user-defined dial frequencies and configuration keys. Locale-safe parsing and literal configuration reads from upstream PR #1663 are retained; its automatic frequency migration is excluded.
-    * Hamlib: Add serial flow control option. (PR #1699)
+    * Spectrum and Waterfall: show ">>>" or "<<<" beside the tuning line when a received RADEV2 signal is too far off the frequency FreeDV is tuned to. (PR #1664; in W2MWS these indicators apply only to RADEV2.)
+    * Reporting: take callsigns of up to 32 characters, including prefixes and suffixes, which RADEV2 carries. (Longer callsigns take longer to appear to other stations.) (PR #1664)
 2. Bugfixes:
     * Fix silence being mixed into the first half second of each transmission, and holes in the signal at its start. (PR #1562)
     * Hamlib/OmniRig: fix the radio sometimes being put back on FreeDV's frequency after being tuned elsewhere just after Start. (PR #1632)
@@ -1128,8 +1282,9 @@ entries describe upstream/experimental work, not support in stable W2MWS.
     * Add tests of audio device and engine thread safety, re-recording a voice keyer message, and Settings' Test PTT. (PR #1625)
     * Add new FreeDV application icon. (PR #1641)
     * Add tests covering more of FreeDV Reporter, Settings, the Setup Wizard, the main window and the configuration code, and remove unused plot and main window code. (PR #1646)
+    * Upstream removed RADEV1 in favour of RADEV2. (PR #1664) W2MWS retains both RADEV1 and RADEV2, selectable while stopped.
 
-*Note: Legacy FreeDV modes (700D/700E/1600) have been removed due to low use. FreeDV 2.4.x is still available if one wishes to operate these modes.*
+*Upstream history: Legacy FreeDV modes (700D/700E/1600) were removed due to low use; upstream also removed RADEV1 in favour of RADEV2. The W2MWS experimental client retains RADEV1 alongside RADEV2. FreeDV 2.4.x remains available for the older 700D/700E/1600 modes.*
 
 ## V2.4.2 TBD 2026
 

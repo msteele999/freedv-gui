@@ -139,6 +139,8 @@ extern std::atomic<int>    g_infifo1_full;
 extern std::atomic<int>    g_outfifo1_empty;
 extern std::atomic<int>    g_infifo2_full;
 extern std::atomic<int>    g_outfifo2_empty;
+extern std::atomic<int>    g_infifo1_empty;
+extern std::atomic<int>    g_infifo2_empty;
 extern std::atomic<int>    g_AEstatus1[4];
 extern std::atomic<int>    g_AEstatus2[4];
 extern wxDatagramSocket    *g_sock;
@@ -417,6 +419,7 @@ OptionsDlg::OptionsDlg(wxWindow* parent, wxWindowID id, const wxString& title, c
     sbSizerReportingGeneral->Add(labelPskCallsign, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
     
     m_txt_callsign = new wxTextCtrl(sbReporting, wxID_ANY,  wxEmptyString, wxDefaultPosition, wxSize(180,-1), 0, CallsignEntry::Validator());
+    m_txt_callsign->SetMaxLength(REPORTING_CALLSIGN_MAX_LENGTH);
     sbSizerReportingGeneral->Add(m_txt_callsign, 0, static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
     m_txt_callsign->Bind(wxEVT_TEXT, [this](wxCommandEvent& event) {
         CallsignEntry::ShowValidity(m_txt_callsign);
@@ -499,24 +502,34 @@ OptionsDlg::OptionsDlg(wxWindow* parent, wxWindowID id, const wxString& title, c
     
     // FreeDV Reporter options that don't depend on Reporting checkboxes
     wxStaticBox* sbReportingFreeDV = new wxStaticBox(m_reportingTab, wxID_ANY, _("FreeDV Reporter"));
-    wxStaticBoxSizer* sbSizerReportingFreeDVNoCall = new wxStaticBoxSizer(sbReportingFreeDV, wxHORIZONTAL);
+    wxStaticBoxSizer* sbSizerReportingFreeDVNoCall = new wxStaticBoxSizer(sbReportingFreeDV, wxVERTICAL);
 
-    wxStaticText* labelFreeDVHostName = new wxStaticText(sbReportingFreeDV, wxID_ANY, _("Hostname:"), wxDefaultPosition, wxDefaultSize, 0);
-    m_freedvReporterHostname = new wxTextCtrl(sbReportingFreeDV, wxID_ANY,  wxEmptyString, wxDefaultPosition, wxSize(250, -1), 0);
-    sbSizerReportingFreeDVNoCall->Add(labelFreeDVHostName, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
-    sbSizerReportingFreeDVNoCall->Add(m_freedvReporterHostname, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+    auto reporterServers = new wxBoxSizer(wxVERTICAL);
+    auto addReporterHostname = [&](const wxString& title, wxTextCtrl*& control) {
+        auto box = new wxStaticBox(sbReportingFreeDV, wxID_ANY, title);
+        auto row = new wxStaticBoxSizer(box, wxHORIZONTAL);
+        row->Add(new wxStaticText(box, wxID_ANY, _("Hostname:")), 0, static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+        control = new wxTextCtrl(box, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(250, -1));
+        row->Add(control, 1, static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+        reporterServers->Add(row, 0, static_cast<int>(wxALL) | wxEXPAND, 5);
+    };
+    addReporterHostname(_("RADEV1 Reporter"), m_freedvReporterHostname);
+    addReporterHostname(_("RADEV2 Reporter"), m_freedvReporterV2Hostname);
+    sbSizerReportingFreeDVNoCall->Add(reporterServers, 0, wxEXPAND);
+    auto reporterCommonOptions = new wxBoxSizer(wxHORIZONTAL);
+    sbSizerReportingFreeDVNoCall->Add(reporterCommonOptions, 0, wxEXPAND);
 
     m_ckboxFreeDVReporterUseTls = new wxCheckBox(sbReportingFreeDV, wxID_ANY, _("Secure Connection"), wxDefaultPosition, wxDefaultSize, wxCHK_2STATE);
-    sbSizerReportingFreeDVNoCall->Add(m_ckboxFreeDVReporterUseTls, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+    reporterCommonOptions->Add(m_ckboxFreeDVReporterUseTls, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
 
     m_useMetricDistances = new wxCheckBox(sbReportingFreeDV, wxID_ANY, _("Distances in km"), wxDefaultPosition, wxDefaultSize, wxCHK_2STATE);
-    sbSizerReportingFreeDVNoCall->Add(m_useMetricDistances, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+    reporterCommonOptions->Add(m_useMetricDistances, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
 
     m_useCardinalDirections = new wxCheckBox(sbReportingFreeDV, wxID_ANY, _("Show cardinal directions"), wxDefaultPosition, wxDefaultSize, wxCHK_2STATE);
-    sbSizerReportingFreeDVNoCall->Add(m_useCardinalDirections, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+    reporterCommonOptions->Add(m_useCardinalDirections, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
 
     m_ckboxFreeDVReporterForceReceiveOnly = new wxCheckBox(sbReportingFreeDV, wxID_ANY, _("Force RX Only reporting"), wxDefaultPosition, wxDefaultSize, wxCHK_2STATE);
-    sbSizerReportingFreeDVNoCall->Add(m_ckboxFreeDVReporterForceReceiveOnly, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
+    reporterCommonOptions->Add(m_ckboxFreeDVReporterForceReceiveOnly, 0,  static_cast<int>(wxALL) | wxALIGN_CENTER_VERTICAL, 5);
     
     sizerReporting->Add(sbSizerReportingFreeDVNoCall, 0, static_cast<int>(wxALL) | static_cast<int>(wxEXPAND), 5);
 
@@ -1182,7 +1195,8 @@ OptionsDlg::OptionsDlg(wxWindow* parent, wxWindowID id, const wxString& title, c
     m_ckboxManualFrequencyReporting->MoveBeforeInTabOrder(m_ckboxPskReporterEnable);
     m_ckboxPskReporterEnable->MoveBeforeInTabOrder(m_ckboxFreeDVReporterEnable);
     m_ckboxFreeDVReporterEnable->MoveBeforeInTabOrder(m_freedvReporterHostname);
-    m_freedvReporterHostname->MoveBeforeInTabOrder(m_useMetricDistances);
+    m_freedvReporterHostname->MoveBeforeInTabOrder(m_freedvReporterV2Hostname);
+    m_freedvReporterV2Hostname->MoveBeforeInTabOrder(m_useMetricDistances);
     
     m_waterfallColorScheme1->MoveBeforeInTabOrder(m_waterfallColorScheme2);
     m_waterfallColorScheme2->MoveBeforeInTabOrder(m_waterfallColorScheme3);
@@ -1310,6 +1324,7 @@ OptionsDlg::OptionsDlg(wxWindow* parent, wxWindowID id, const wxString& title, c
     m_ckboxPskReporterEnable->SetName("settings.ckboxPskReporterEnable");
     m_ckboxFreeDVReporterEnable->SetName("settings.ckboxFreeDVReporterEnable");
     m_freedvReporterHostname->SetName("settings.freedvReporterHostname");
+    m_freedvReporterV2Hostname->SetName("settings.freedvReporterV2Hostname");
     m_ckboxFreeDVReporterUseTls->SetName("settings.ckboxFreeDVReporterUseTls");
     m_useMetricDistances->SetName("settings.useMetricDistances");
     m_useCardinalDirections->SetName("settings.useCardinalDirections");
@@ -1708,6 +1723,7 @@ void OptionsDlg::ExchangeData(int inout, bool storePersistent)
         // FreeDV Reporter options
         m_ckboxFreeDVReporterEnable->SetValue(editedConfig_.reportingConfiguration.freedvReporterEnabled);
         m_freedvReporterHostname->SetValue(editedConfig_.reportingConfiguration.freedvReporterHostname);
+        m_freedvReporterV2Hostname->SetValue(editedConfig_.reportingConfiguration.freedvReporterV2Hostname);
         m_ckboxFreeDVReporterUseTls->SetValue(editedConfig_.reportingConfiguration.freedvReporterUseTls);
         m_useMetricDistances->SetValue(editedConfig_.reportingConfiguration.useMetricDistances);
         m_useCardinalDirections->SetValue(editedConfig_.reportingConfiguration.reportingDirectionAsCardinal);
@@ -1975,6 +1991,7 @@ void OptionsDlg::ExchangeData(int inout, bool storePersistent)
         // FreeDV Reporter options
         editedConfig_.reportingConfiguration.freedvReporterEnabled = m_ckboxFreeDVReporterEnable->GetValue();
         editedConfig_.reportingConfiguration.freedvReporterHostname = m_freedvReporterHostname->GetValue();
+        editedConfig_.reportingConfiguration.freedvReporterV2Hostname = m_freedvReporterV2Hostname->GetValue();
         editedConfig_.reportingConfiguration.freedvReporterUseTls = m_ckboxFreeDVReporterUseTls->GetValue();
         editedConfig_.reportingConfiguration.useMetricDistances = m_useMetricDistances->GetValue();
         editedConfig_.reportingConfiguration.freedvReporterForceReceiveOnly = m_ckboxFreeDVReporterForceReceiveOnly->GetValue();
@@ -2351,6 +2368,8 @@ void OptionsDlg::OnFifoReset(wxCommandEvent&)
     g_outfifo1_empty.store(0, std::memory_order_relaxed);
     g_infifo2_full.store(0, std::memory_order_relaxed);
     g_outfifo2_empty.store(0, std::memory_order_relaxed);
+    g_infifo1_empty.store(0, std::memory_order_relaxed);
+    g_infifo2_empty.store(0, std::memory_order_relaxed);
     for (int i=0; i<4; i++) {
         g_AEstatus1[i].store(0, std::memory_order_relaxed);
         g_AEstatus2[i].store(0, std::memory_order_relaxed);
@@ -2366,6 +2385,7 @@ void OptionsDlg::updateReportingState()
         m_ckboxReportingEnable->Enable(true);
         m_useMetricDistances->Enable(true);
         m_freedvReporterHostname->Enable(true);
+        m_freedvReporterV2Hostname->Enable(true);
         m_ckboxFreeDVReporterUseTls->Enable(true);
 
         if (m_ckboxReportingEnable->GetValue())
@@ -2596,7 +2616,7 @@ void OptionsDlg::exitPTTCaptureMode_(bool accept, int keyCode)
 void OptionsDlg::DisplayFifoPACounters() {
     if (IsShownOnScreen())
     {
-        wxString fifo_counters = wxString::Format(wxT("Fifos: infull1: %d outempty1: %d infull2: %d outempty2: %d"), g_infifo1_full.load(std::memory_order_relaxed), g_outfifo1_empty.load(std::memory_order_relaxed), g_infifo2_full.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed));
+        wxString fifo_counters = wxString::Format(wxT("Fifos: infull1: %d outempty1: %d infull2: %d outempty2: %d inempty1: %d inempty2: %d"), g_infifo1_full.load(std::memory_order_relaxed), g_outfifo1_empty.load(std::memory_order_relaxed), g_infifo2_full.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed), g_infifo1_empty.load(std::memory_order_relaxed), g_infifo2_empty.load(std::memory_order_relaxed));
         m_textFifos->SetLabel(fifo_counters);
 
         // input: underflow overflow output: underflow overflow

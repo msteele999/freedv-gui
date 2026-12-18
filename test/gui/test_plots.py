@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import freedvtest
 import freedvtest.audio
-from freedvtest.audio import Loopback, Tone
+from freedvtest.audio import Loopback, Speech, Tone
 from test_main_window import (CALLSIGN, MICROPHONE, RADIO_RX, RADIO_TX, TABS, audio_devices, check, check_equal,
                               quit_and_check_log, settings, start_modem, stop_modem, wait_for_transmit)
 
@@ -58,6 +58,25 @@ def show(app, tab):
     app.set_value("main.notebook", tab)
     app.wait_until(lambda: app.get(PLOTS[tab])["shown"], description="the %s plot to be displayed" % tab)
     time.sleep(0.3)
+
+
+def check_tuning_limit(app, action, limit, what):
+    """Check each 10 Hz step and one clamped step, from anywhere in the range."""
+    previous = tuned_to(app)  # Also orders this read after the positioning event.
+    direction = 10 if limit == HIGHEST else -10
+    # A fractional mouse position is platform/layout dependent and may land
+    # on an axis label. Do not assume it leaves fewer than 200 steps to go:
+    # crossing the full 3000 Hz range needs 300, plus one to check the clamp.
+    for _ in range(int((HIGHEST - LOWEST) / 10) + 1):
+        action()
+        expected = max(LOWEST, min(HIGHEST, previous + direction))
+        now = tuned_to(app)  # The state request follows completion of the injected event.
+        check_equal(now, expected, what + " (10 Hz step)")
+        if previous == limit:
+            check_equal(now, limit, what + " (clamped)")
+            return
+        previous = now
+    raise AssertionError(what + " did not reach and clamp at %s" % limit)
 
 
 def write_clipped(path, seconds=1.0, rate=48000):
@@ -132,28 +151,18 @@ def test_tuning():
                 # edge, which can be the frequency axis's labels instead.)
                 for rotation, limit in [(1, HIGHEST), (-1, LOWEST)]:
                     app.mouse(plot, "left_dclick", x=0.95 if rotation > 0 else 0.25, y=0.5)
-                    previous = None
-                    for notch in range(200):
-                        app.mouse(plot, "wheel", rotation=rotation)
-                        now = tuned_to(app)
-                        if now == previous:
-                            break
-                        previous = now
-                    check_equal(previous, limit, "Furthest that the %s's wheel goes" % tab)
+                    check_tuning_limit(app, lambda: app.mouse(plot, "wheel", rotation=rotation), limit,
+                                       "Furthest that the %s's wheel goes" % tab)
 
                 # The arrow keys stop at either end as well. (Again not too
                 # near the left edge: on macOS the Spectrum's labels take up
                 # more than its first 12%.)
                 for key, x, limit in [("Up", 0.95, HIGHEST), ("Down", 0.25, LOWEST)]:
+                    app.activate("main")
+                    app.focus(plot)
                     app.mouse(plot, "left_dclick", x=x, y=0.5)
-                    previous = None
-                    for press in range(200):
-                        app.key(plot, key)
-                        now = tuned_to(app)
-                        if now == previous:
-                            break
-                        previous = now
-                    check_equal(previous, limit, "Furthest that the %s key goes on the %s" % (key, tab))
+                    check_tuning_limit(app, lambda: app.key(plot, key), limit,
+                                       "Furthest that the %s key goes on the %s" % (key, tab))
                 app.mouse(plot, "middle_down")
 
                 # Other things the mouse does there are harmless.
@@ -174,10 +183,10 @@ def test_tuning():
             quit_and_check_log(app)
 
 
-def test_tuned_away():
-    """Tuning away from a signal loses it, and tuning back finds it again."""
+def test_tuned_away(mode=1):
+    """V1 tracks an offset signal; V2 rejects it until tuned back."""
     with audio_devices(), Loopback(RADIO_TX, RADIO_RX):
-        with freedvtest.start(settings=settings(Rig__HalfDuplex=False)) as app:
+        with freedvtest.start(settings=settings(Rig__HalfDuplex=False, Modem__SelectedRadeMode=mode)) as app:
             app.wait_for_window("main")
             start_modem(app)
             app.click("main.btnPTT")
@@ -185,15 +194,23 @@ def test_tuned_away():
             app.wait_until(lambda: app.state()["sync"] == 1, timeout=20, description="FreeDV to sync")
             show(app, "Waterfall")  # (transmitting shows what's coming from the microphone instead)
 
-            # Transmit moves with receive, so FreeDV still hears itself in
-            # the same place after tuning both.
+            # Only receive moves (what's transmitted stays at the centre), so
+            # FreeDV now hears itself well off frequency. RADE V2 only syncs
+            # to a signal within about 31 Hz, and treats anything further off
+            # as a false sync, so it loses it.
             app.mouse(PLOTS["Waterfall"], "left_dclick", x=0.7, y=0.5)
             check(tuned_to(app) > CENTRE + 100, "Double-clicking the waterfall tuned to %d" % tuned_to(app))
-            time.sleep(4)
-            app.wait_until(lambda: app.state()["sync"] == 1, timeout=20,
-                           description="FreeDV to sync having tuned transmit and receive together")
+            if mode == 2:
+                app.wait_until(lambda: app.state()["sync"] == 0, timeout=20,
+                               description="RADEV2 to lose sync having tuned away")
+            else:
+                time.sleep(4)
+                app.wait_until(lambda: app.state()["sync"] == 1, timeout=20,
+                               description="RADEV1 to retain sync after tuning")
 
+            # Tuning back to the middle finds it again.
             app.mouse(PLOTS["Waterfall"], "middle_down")
+            check_equal(tuned_to(app), CENTRE, "Tuned to after middle-clicking the waterfall")
             time.sleep(4)
             app.wait_until(lambda: app.state()["sync"] == 1, timeout=20, description="FreeDV to sync back at the middle")
 
@@ -201,6 +218,10 @@ def test_tuned_away():
             wait_for_transmit(app, False)
             stop_modem(app)
             quit_and_check_log(app)
+
+
+def test_tuned_away_v2():
+    test_tuned_away(2)
 
 
 def test_drawing():
@@ -216,7 +237,9 @@ def test_drawing():
                 show(app, tab)
 
             start_modem(app)
-            with Tone(MICROPHONE):
+            # (Speech, not a tone: a tone isn't something RADE carries, and
+            # its receiver can take one for the end of an over.)
+            with Speech(MICROPHONE):
                 app.click("main.btnPTT")
                 wait_for_transmit(app)
                 app.wait_until(lambda: app.state()["sync"] == 1, timeout=20, description="FreeDV to sync")
@@ -267,15 +290,11 @@ def test_waterfall_colours():
 
                     # The arrow keys stop at either end.
                     for key, x, limit in [("Up", 0.95, HIGHEST), ("Down", 0.25, LOWEST)]:
+                        app.activate("main")
+                        app.focus(plot)
                         app.mouse(plot, "left_dclick", x=x, y=0.5)
-                        previous = None
-                        for press in range(200):
-                            app.key(plot, key)
-                            now = tuned_to(app)
-                            if now == previous:
-                                break
-                            previous = now
-                        check_equal(previous, limit, "Furthest that the %s key goes" % key)
+                        check_tuning_limit(app, lambda: app.key(plot, key), limit,
+                                           "Furthest that the %s key goes" % key)
 
                     # Held at the bottom long enough for the periodic
                     # redraws to catch up with where it's tuned.
@@ -462,6 +481,7 @@ SCENARIOS = {
     "tuning": test_tuning,
     "waterfall_colours": test_waterfall_colours,
     "tuned_away": test_tuned_away,
+    "tuned_away_v2": test_tuned_away_v2,
     "spectrum_averaging": test_spectrum_averaging,
     "translated_layout": test_translated_layout,
     "sized_plots": test_sized_plots,

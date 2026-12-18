@@ -120,6 +120,8 @@ struct RadioFaults
     // Whether a faulted get_vfo reports that VFO information isn't available
     // right now (-RIG_ENAVAIL) rather than outright refusing the request.
     static inline std::atomic<bool> getVfoUnavailable { false };
+    static inline std::atomic<int> diglError { 0 }, diglRequests { 0 }, pttRequests { 0 }, modeRequests { 0 }, frequencyRequests { 0 };
+    static inline std::atomic<bool> shiftFrequencyOnMode { false };
 
     static inline struct rig_caps hookedCaps;
     static inline const struct rig_caps* realCaps = nullptr;
@@ -131,6 +133,12 @@ struct RadioFaults
             fault->clear();
         }
         getVfoUnavailable = false;
+        diglError = 0;
+        diglRequests = 0;
+        pttRequests = 0;
+        modeRequests = 0;
+        frequencyRequests = 0;
+        shiftFrequencyOnMode = false;
     }
 
     // Must be called on the controller's thread (see HamlibRigControllerTestAccess).
@@ -139,16 +147,31 @@ struct RadioFaults
         realCaps = rig->caps;
         hookedCaps = *realCaps;
         hookedCaps.set_ptt = [](RIG* r, vfo_t vfo, ptt_t ptt) -> int {
+            ++pttRequests;
             return setPtt.shouldFail() ? -RIG_EIO : realCaps->set_ptt(r, vfo, ptt);
         };
         hookedCaps.set_freq = [](RIG* r, vfo_t vfo, freq_t freq) -> int {
+            ++frequencyRequests;
             return setFreq.shouldFail() ? -RIG_EIO : realCaps->set_freq(r, vfo, freq);
         };
         hookedCaps.get_freq = [](RIG* r, vfo_t vfo, freq_t* freq) -> int {
             return getFreq.shouldFail() ? getFreq.errorCode.load() : realCaps->get_freq(r, vfo, freq);
         };
         hookedCaps.set_mode = [](RIG* r, vfo_t vfo, rmode_t mode, pbwidth_t width) -> int {
-            return setMode.shouldFail() ? -RIG_EIO : realCaps->set_mode(r, vfo, mode, width);
+            ++modeRequests;
+            if (mode == RIG_MODE_PKTLSB)
+            {
+                ++diglRequests;
+                if (diglError != 0) return diglError;
+            }
+            const int result = setMode.shouldFail() ? -RIG_EIO : realCaps->set_mode(r, vfo, mode, width);
+            if (result == RIG_OK && shiftFrequencyOnMode)
+            {
+                freq_t frequency = 0;
+                realCaps->get_freq(r, vfo, &frequency);
+                realCaps->set_freq(r, vfo, frequency + 700);
+            }
+            return result;
         };
         hookedCaps.get_mode = [](RIG* r, vfo_t vfo, rmode_t* mode, pbwidth_t* width) -> int {
             return getMode.shouldFail() ? getMode.errorCode.load() : realCaps->get_mode(r, vfo, mode, width);
@@ -574,6 +597,144 @@ private:
     }
 };
 
+bool diglFallsBackOnlyForUnsupportedCommands()
+{
+    for (const int error : {-RIG_ENAVAIL, -RIG_ENIMPL, -RIG_EINVAL, -RIG_ERJCTED})
+    {
+        Fixture f;
+        if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+        RadioFaults::diglError = error;
+        f.controller.setMode(IRigFrequencyController::DIGL, true);
+        if (!f.radioReports(7177000, IRigFrequencyController::LSB) || !f.noErrors()) return false;
+        if (f.controller.getConfirmedMode() != IRigFrequencyController::LSB) return false;
+        const int attempted = RadioFaults::diglRequests;
+        f.controller.setMode(IRigFrequencyController::USB);
+        if (!f.radioReports(7177000, IRigFrequencyController::USB)) return false;
+        f.controller.setMode(IRigFrequencyController::DIGL, true);
+        if (!f.radioReports(7177000, IRigFrequencyController::LSB)) return false;
+        if (RadioFaults::diglRequests != attempted) return false;
+    }
+    return true;
+}
+
+bool diglDoesNotFallBackOnCommunicationFailure()
+{
+    for (const int error : {-RIG_ETIMEOUT, -RIG_EIO, -RIG_EPROTO})
+    {
+        Fixture f;
+        if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+        RadioFaults::diglError = error;
+        const int modeRequests = RadioFaults::modeRequests;
+        f.controller.setMode(IRigFrequencyController::DIGL, true);
+        f.waitUntilIdle();
+        // A failed DIGL command must actually be attempted, with no LSB
+        // request afterwards (including after the current-VFO retry).
+        if (RadioFaults::diglRequests == 0 ||
+            RadioFaults::modeRequests - modeRequests != RadioFaults::diglRequests ||
+            f.controller.getConfirmedMode() != IRigFrequencyController::UNKNOWN ||
+            !f.radioIsOn(7177000, RIG_MODE_USB) || !f.reportsOneError("Could not set mode")) return false;
+    }
+    return true;
+}
+
+bool sidebandOverrideNeverUnkeysTransmit()
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+    // Both CAT PTT and separate serial/external PTT must block the worker.
+    for (const bool external : {false, true})
+    {
+        if (external) f.controller.setTransmitActive(true);
+        else f.controller.ptt(true);
+        f.waitUntilIdle();
+        const int pttRequests = RadioFaults::pttRequests;
+        const int modeRequests = RadioFaults::modeRequests;
+        f.controller.setMode(IRigFrequencyController::DIGL, true);
+        f.controller.setMode(IRigFrequencyController::LSB, true);
+        f.controller.setFrequency(14236000, true);
+        f.waitUntilIdle();
+        if (RadioFaults::pttRequests != pttRequests || RadioFaults::modeRequests != modeRequests ||
+            !f.radioIsOn(7177000, RIG_MODE_USB)) return false;
+        if (external) f.controller.setTransmitActive(false);
+        else f.controller.ptt(false);
+        f.waitUntilIdle();
+    }
+    f.controller.setMode(IRigFrequencyController::DIGL, true);
+    return f.radioReports(7177000, IRigFrequencyController::DIGL) && f.noErrors();
+}
+
+bool defaultModePreservesDialDespiteRadioModeOffset()
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+    RadioFaults::shiftFrequencyOnMode = true;
+    f.controller.setMode(IRigFrequencyController::DIGL);
+    return f.radioReports(7177000, IRigFrequencyController::DIGL) &&
+        RadioFaults::diglRequests > 0 && f.radioIsOn(7177000, RIG_MODE_PKTLSB) && f.noErrors();
+}
+
+bool frequencyOnlyRejectsSidebandRequests()
+{
+    Fixture f(DUMMY_RIG_NAME, HamlibRigController::PTT_VIA_CAT, false, true);
+    if (!f.connectToFaultyRadio()) return false;
+    const int before = RadioFaults::modeRequests;
+    f.controller.setMode(IRigFrequencyController::DIGL, true);
+    f.controller.setMode(IRigFrequencyController::LSB, true);
+    f.waitUntilIdle();
+    return RadioFaults::modeRequests == before && f.noErrors();
+}
+
+bool sidebandModeNeverWritesFrequency()
+{
+    for (const int error : {0, -RIG_ENAVAIL})
+    {
+        Fixture f;
+        if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+        RadioFaults::shiftFrequencyOnMode = true;
+        RadioFaults::diglError = error;
+        RadioFaults::setFreq.always(); // A mode request must not even try a frequency write.
+        const int before = RadioFaults::frequencyRequests;
+        f.controller.setMode(IRigFrequencyController::DIGL, true);
+        const auto expected = error == 0 ? IRigFrequencyController::DIGL : IRigFrequencyController::LSB;
+        // Report a radio's own offset honestly; the operator handles tuning.
+        if (!f.radioReports(7177700, expected) || RadioFaults::frequencyRequests != before ||
+            !f.noErrors()) return false;
+        // Analog USB and direct LSB requests under the override also leave
+        // the radio's own dial changes alone, with no corrective CAT writes.
+        f.controller.setMode(IRigFrequencyController::USB, true);
+        if (!f.radioReports(7178400, IRigFrequencyController::USB)) return false;
+        f.controller.setMode(IRigFrequencyController::LSB, true);
+        if (!f.radioReports(7179100, IRigFrequencyController::LSB) ||
+            RadioFaults::frequencyRequests != before || !f.noErrors()) return false;
+    }
+    return true;
+}
+
+bool requestedModeIsNotConfirmedWithoutReadback()
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+    RadioFaults::getMode.always();
+    f.controller.setMode(IRigFrequencyController::DIGL, true);
+    f.waitUntilIdle();
+    return f.controller.getConfirmedMode() == IRigFrequencyController::UNKNOWN;
+}
+
+bool diglTriesCommandWhenCapabilityListOmitsIt()
+{
+    Fixture f;
+    if (!f.connectToFaultyRadioOn(7177000, IRigFrequencyController::USB)) return false;
+    f.onRadio([](RIG*) {
+        for (auto& range : RadioFaults::hookedCaps.rx_range_list1) range.modes &= ~RIG_MODE_PKTLSB;
+        for (auto& range : RadioFaults::hookedCaps.rx_range_list2) range.modes &= ~RIG_MODE_PKTLSB;
+    });
+    f.controller.setMode(IRigFrequencyController::DIGL, true);
+    // Removing PKTLSB from the range lists does not remove the driver's
+    // support for it. Successful commands take precedence over those lists.
+    return f.radioReports(7177000, IRigFrequencyController::DIGL) &&
+        RadioFaults::diglRequests > 0 && f.noErrors();
+}
+
 bool rigListIsPopulated()
 {
     return 
@@ -917,6 +1078,20 @@ bool restoreOnDisconnect(bool restore, bool freqOnly)
 
     f.controller.setFrequency(NEW_FREQ);
     f.controller.setMode(newMode);
+    if (freqOnly)
+    {
+        // A frequency-only controller must reject the mode request above.
+        // Model an operator changing the radio itself instead, so disconnect
+        // is tested against an independently changed mode that must survive.
+        f.waitUntilIdle();
+        if (!f.radioReports(NEW_FREQ, origMode)) return false;
+        int result = -RIG_EINTERNAL;
+        f.onRadio([&](RIG* rig) {
+            const auto mode = newMode == IRigFrequencyController::DIGU ? RIG_MODE_PKTUSB : RIG_MODE_LSB;
+            result = rig_set_mode(rig, RIG_VFO_CURR, mode, RIG_PASSBAND_NOCHANGE);
+        });
+        if (result != RIG_OK) return false;
+    }
     if (!f.radioReports(NEW_FREQ, newMode)) return false;
 
     f.controller.disconnect();
@@ -2299,6 +2474,14 @@ int main()
     executeTestCase("reportsErrorForUnknownRig", reportsErrorForUnknownRig);
     executeTestCase("reportsErrorWhenAlreadyConnected", reportsErrorWhenAlreadyConnected);
     executeTestCase("setsFrequencyAndMode", setsFrequencyAndMode);
+    executeTestCase("diglFallsBackOnlyForUnsupportedCommands", diglFallsBackOnlyForUnsupportedCommands);
+    executeTestCase("diglDoesNotFallBackOnCommunicationFailure", diglDoesNotFallBackOnCommunicationFailure);
+    executeTestCase("sidebandOverrideNeverUnkeysTransmit", sidebandOverrideNeverUnkeysTransmit);
+    executeTestCase("defaultModePreservesDialDespiteRadioModeOffset", defaultModePreservesDialDespiteRadioModeOffset);
+    executeTestCase("frequencyOnlyRejectsSidebandRequests", frequencyOnlyRejectsSidebandRequests);
+    executeTestCase("sidebandModeNeverWritesFrequency", sidebandModeNeverWritesFrequency);
+    executeTestCase("requestedModeIsNotConfirmedWithoutReadback", requestedModeIsNotConfirmedWithoutReadback);
+    executeTestCase("diglTriesCommandWhenCapabilityListOmitsIt", diglTriesCommandWhenCapabilityListOmitsIt);
     executeTestCase("setsEachSupportedMode", setsEachSupportedMode);
     executeTestCase("appliesModeSetBeforeConnecting", appliesModeSetBeforeConnecting);
     executeTestCase("appliesFrequencySetBeforeConnecting", appliesFrequencySetBeforeConnecting);

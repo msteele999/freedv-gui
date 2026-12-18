@@ -21,6 +21,7 @@
 //==========================================================================
 
 #include <csignal>
+#include <cstring>
 #include <algorithm>
 #include <inttypes.h>
 #include <time.h>
@@ -87,6 +88,8 @@ static void waitWhileTestAgentHoldsOnOff_()
 #include "gui/util/WindowPlacement.h"
 #include "gui/util/WindowPositionRestore.h"
 #include "gui/util/TabLayoutSerializer.h"
+#include "gui/util/ApplicationTitle.h"
+#include "gui/util/FrequencyOps.h"
 
 #include "util/logging/ulog.h"
 #include "util/audio_spin_mutex.h"
@@ -198,8 +201,14 @@ std::atomic<int>    g_outfifo1_empty;
 std::atomic<int>    g_outfifo1_emptyWhileTransmitting; // ...the times that mattered
 std::atomic<int>    g_infifo2_full;
 std::atomic<int>    g_outfifo2_empty;
-std::atomic<int>         g_AEstatus1[4];
-std::atomic<int>         g_AEstatus2[4];
+// Input-side starvation: incremented when TxRxThread couldn't read a full
+// frame from infifo1/infifo2 because too few samples had arrived yet, i.e.
+// the demodulator/mic-encode path -- not just the speaker/radio output --
+// went hungry for real-time data.
+std::atomic<int>    g_infifo1_empty;
+std::atomic<int>    g_infifo2_empty;
+std::atomic<int>    g_AEstatus1[4];
+std::atomic<int>    g_AEstatus2[4];
 
 // playing and recording from sound files
 
@@ -239,10 +248,7 @@ wxWindow           *g_parent;
 std::atomic<float>  g_RxFreqOffsetHz;
 std::atomic<float>  g_TxFreqOffsetHz;
 
-// experimental mutex to make sound card callbacks mutually exclusive
-// TODO: review code and see if we need this any more, as fifos should
-// now be thread safe
-
+// Mutex to protect data shared between non-RT audio processing threads and GUI.
 wxMutex g_mutexProtectingCallbackData(wxMUTEX_RECURSIVE);
 
 // Protects the lifetime of the SNDFILE handles read by PlaybackStep
@@ -589,7 +595,7 @@ void MainApp::UnitTest_()
                 auto giveUpAt = std::chrono::steady_clock::now() + MAX_TIME;
                 while (g_playFileToMicIn.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < giveUpAt)
                 {
-                    std::this_thread::sleep_for(100ms);
+                    std::this_thread::sleep_for(20ms);
                 }
             }
             else
@@ -677,7 +683,7 @@ void MainApp::UnitTest_()
             auto giveUpAt = std::chrono::steady_clock::now() + MAX_TIME;
             while (g_playFileFromRadio.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < giveUpAt)
             {
-                std::this_thread::sleep_for(100ms);
+                std::this_thread::sleep_for(20ms);
                 auto newSync = freedvInterface.getSync();
                 if (newSync != sync)
                 {
@@ -693,7 +699,7 @@ void MainApp::UnitTest_()
             auto stopAt = std::chrono::steady_clock::now() + std::chrono::seconds(utTxTimeSeconds);
             while (std::chrono::steady_clock::now() < stopAt)
             {
-                std::this_thread::sleep_for(100ms);
+                std::this_thread::sleep_for(20ms);
                 auto newSync = freedvInterface.getSync();
                 if (newSync != sync)
                 {
@@ -718,6 +724,15 @@ void MainApp::UnitTest_()
 
     // Wait a second to make sure we're not doing any more processing
     std::this_thread::sleep_for(1000ms);
+
+    // Report CoreAudio/PortAudio-detected under/overflow counts before we
+    // tear anything down -- these reflect the audio subsystem's own view of
+    // whether our real-time threads got samples to it on time, as opposed to
+    // our internal FIFO-empty counters which only see the symptom.
+    log_info("Audio1: inUnderflow: %d inOverflow: %d outUnderflow: %d outOverflow: %d", g_AEstatus1[0].load(std::memory_order_relaxed), g_AEstatus1[1].load(std::memory_order_relaxed), g_AEstatus1[2].load(std::memory_order_relaxed), g_AEstatus1[3].load(std::memory_order_relaxed));
+    log_info("Audio2: inUnderflow: %d inOverflow: %d outUnderflow: %d outOverflow: %d", g_AEstatus2[0].load(std::memory_order_relaxed), g_AEstatus2[1].load(std::memory_order_relaxed), g_AEstatus2[2].load(std::memory_order_relaxed), g_AEstatus2[3].load(std::memory_order_relaxed));
+    // (The full/empty FIFO counts are in "Sound card FIFOs" below.)
+    log_info("Input FIFOs ran short: radio in %d times, mic in %d times", g_infifo1_empty.load(std::memory_order_relaxed), g_infifo2_empty.load(std::memory_order_relaxed));
 
     // What the sound cards went through, for telling a failure that started
     // there from one that didn't. (Only the radio's output going short while
@@ -981,6 +996,11 @@ bool MainApp::OnCmdLineParsed(wxCmdLineParser& parser)
         log_info("Executing test %s", (const char*)testName.ToUTF8());
         if (parser.Found("utmode", &utFreeDVMode))
         {
+            if (utFreeDVMode != "RADEV1" && utFreeDVMode != "RADEV2")
+            {
+                log_error("Unknown test mode %s; expected RADEV1 or RADEV2", (const char*)utFreeDVMode.ToUTF8());
+                return false;
+            }
             log_info("Using mode %s for tests", (const char*)utFreeDVMode.ToUTF8());
         }
 
@@ -1070,7 +1090,7 @@ static void SuppressButtonPressFlicker_()
     GdkRGBA bg;
     bool found = false;
     // theme_button_background_normal is Breeze-specific; theme_bg_color is
-    // a broader fallback. theme_base_color is deliberately excluded — it
+    // a broader fallback. theme_base_color is deliberately excluded â€” it
     // resolves to the text-field background (white in light themes).
     const char* names[] = { "theme_button_background_normal", "theme_bg_color", nullptr };
     for (int i = 0; names[i] && !found; i++)
@@ -1251,6 +1271,14 @@ void MainFrame::loadConfiguration_()
     SetIndependentControlPresentation(false);
     updateDisplayVisibilityControls_();
     wxGetApp().appConfiguration.load(pConfig);
+    // Apply the explicit test mode after loading the persisted selection and
+    // before the selector, auto-start or UnitTest_ can start the modem.
+    if (utFreeDVMode == "RADEV1")
+        wxGetApp().appConfiguration.setSelectedRadeMode(RadeMode::RADEV1);
+    else if (utFreeDVMode == "RADEV2")
+        wxGetApp().appConfiguration.setSelectedRadeMode(RadeMode::RADEV2);
+    updateRadeModeSelection_();
+    updateRadioSidebandSelection_();
     watchlistWindow_->RestoreGeometry();
     watchlistWindow_->RefreshAppearance();
     // restore frame position and size
@@ -1556,7 +1584,7 @@ void MainFrame::loadConfiguration_()
 //-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=--=-=-=-=
 // Class MainFrame(wxFrame* pa->ent) : TopFrame(parent)
 //-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=--=-=-=-=
-MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, wxT("FreeDV ") + wxString::FromUTF8(GetFreeDVVersion().c_str())),
+MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, GetFreeDVApplicationTitle()),
 
     // Create needed strings in advance so we don't need to continually
     // reallocate memory every time through OnTimer() below. We prioritize
@@ -1564,7 +1592,7 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, wxT("FreeDV 
     // fully optimized for real-time use yet (i.e. it dynamically allocates
     // memory while processing audio).
     SNR_FORMAT_STR("%ddB"),
-    // TRANSLATORS: %s is the name of the FreeDV mode (e.g. RADEV1, 700D).
+    // TRANSLATORS: %s is the name of the FreeDV mode (e.g. RADEV2, 700D).
     MODE_FORMAT_STR(_("Mode: %s")),
     MODE_RADE_FORMAT_STR(wxString::Format(MODE_FORMAT_STR, "RADEV1")),
     NO_SNR_LABEL("--"),
@@ -1601,13 +1629,14 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, wxT("FreeDV 
     closingReporterDialog_ = false;
     realigned_ = false;
     syncState_ = false;
+    lastReportedFrequency_ = 0;
     tabLayoutPersistenceEnabledAtStartup_ = false;
     txChangeoverOccurring_ = false;
 
     // Add config file name to title bar if provided at the command line.
     if (wxGetApp().customConfigFileName != "")
     {
-        SetTitle(wxString::Format("%s (%s)", wxT("FreeDV ") + wxString::FromUTF8(GetFreeDVVersion().c_str()), wxGetApp().customConfigFileName));
+        SetTitle(wxString::Format("%s (%s)", GetFreeDVApplicationTitle(), wxGetApp().customConfigFileName));
     }
 
 #if defined(UNOFFICIAL_RELEASE)
@@ -1725,6 +1754,18 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, wxT("FreeDV 
     m_btnTogPTT->Bind(wxEVT_LEFT_DCLICK, &MainFrame::OnTogBtnPTTMouseDown, this);
     m_btnTogPTT->Bind(wxEVT_LEAVE_WINDOW, &MainFrame::OnTogBtnPTTMouseLeave, this);
 
+    m_choiceRadeMode->Bind(wxEVT_CHOICE, &MainFrame::OnRadeModeSelected, this);
+    m_radioSidebandDefault->Bind(wxEVT_RADIOBUTTON, &MainFrame::OnRadioSidebandSelected, this);
+    m_radioSidebandLsb->Bind(wxEVT_RADIOBUTTON, &MainFrame::OnRadioSidebandSelected, this);
+    m_radioSidebandDefault->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& event) {
+        event.Enable(!m_RxRunning.load(std::memory_order_acquire) && !onOffInProgress_ &&
+            !terminating_ && m_togBtnOnOff->IsEnabled() && !txChangeoverOccurring_ &&
+            !g_tx.load(std::memory_order_acquire) && !m_btnTogTune->GetValue());
+        updateRadioSidebandStatus_();
+    });
+    m_radioSidebandLsb->Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& event) {
+        event.Enable(m_radioSidebandDefault->IsEnabled());
+    });
     loadConfiguration_();
 
 #ifdef _USE_TIMER
@@ -1881,7 +1922,7 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, wxT("FreeDV 
 
     if (wxGetApp().appConfiguration.firstTimeUse)
     {
-        // Initial setup — show the setup wizard.
+        // Initial setup â€” show the setup wizard.
         CallAfter([&]() {
             SetupWizard wizard(this);
             wizard.ShowModal();
@@ -1894,7 +1935,9 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, wxT("FreeDV 
         // silently first avoids popping up error dialogs (or the Easy Setup
         // dialog) at launch for users who haven't fully configured audio yet.
         CallAfter([&]() {
-            if (!validateSoundCardSetup(true)) return;
+            // Preserve the silent audio check for either operational mode.
+            if (RadeModes::CanStart(wxGetApp().appConfiguration.getSelectedRadeMode()) &&
+                !validateSoundCardSetup(true)) return;
 
             m_togBtnOnOff->SetValue(true);
             wxCommandEvent onEvent(wxEVT_COMMAND_TOGGLEBUTTON_CLICKED, m_togBtnOnOff->GetId());
@@ -2387,6 +2430,28 @@ int MainFrame::getIdealStationsHeardColumnLength_(int col)
 }
 
 #ifdef _USE_TIMER
+
+// The demodulator only reports how far off the signal is while its RX chain
+// runs, and that chain is muted while transmitting half duplex: drop the last
+// verdict rather than painting it through the whole transmission.
+// The same active-mode, analog, monitoring and post-PTT mute guards apply here.
+MistuneState MainFrame::plotMistuneState_()
+{
+    if (!freedvInterface.isRunning() || g_analog.load(std::memory_order_relaxed) ||
+        std::strcmp(freedvInterface.getCurrentModeStr(), "RADEV2") != 0 ||
+        (g_half_duplex.load(std::memory_order_relaxed) && g_tx.load(std::memory_order_relaxed)) ||
+        g_recVoiceKeyerFile.load(std::memory_order_relaxed) ||
+        (g_voice_keyer_tx.load(std::memory_order_relaxed) && g_monitorVoiceKeyerAudio.load(std::memory_order_relaxed)) ||
+        (g_tx.load(std::memory_order_relaxed) && g_monitorTxAudio.load(std::memory_order_relaxed)))
+    {
+        return MistuneState::UNKNOWN;
+    }
+    const auto mutedUntil = g_rxMutedUntilNs.load(std::memory_order_relaxed);
+    if (mutedUntil > 0 && std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count() < mutedUntil)
+        return MistuneState::UNKNOWN;
+    return freedvInterface.getMistuneState();
+}
 //----------------------------------------------------------------
 // OnTimer()
 //
@@ -2452,6 +2517,7 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
               m_panelWaterfall->m_newdata = true;
               m_panelWaterfall->setColor(wxGetApp().appConfiguration.waterfallColor);
               m_panelWaterfall->addOffset(freedvInterface.getCurrentRxModemOffset());
+              m_panelWaterfall->setMistuneState(plotMistuneState_());
               m_panelWaterfall->setSync(syncState ? true : false);
               m_panelWaterfall->Refresh();
           }
@@ -2465,6 +2531,7 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
           m_panelSpectrum->setNumAveraging(wxGetApp().appConfiguration.currentSpectrumAveraging + 1);
           m_panelSpectrum->addOffset(freedvInterface.getCurrentRxModemOffset());
           m_panelSpectrum->setSync(syncState ? true : false);
+          m_panelSpectrum->setMistuneState(plotMistuneState_());
           m_panelSpectrum->m_newdata = true;
           m_panelSpectrum->Refresh();
       }
@@ -2647,6 +2714,14 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
         // b) We detect a valid format callsign in the text (see https://en.wikipedia.org/wiki/Amateur_radio_call_signs).
         // c) We don't currently have a pending report to add to the outbound list for the active callsign.
         // When the above is true, capture the callsign and current SNR and add to the PSK Reporter object's outbound list.
+        if (!syncState)
+        {
+            // The over has ended (or sync was lost): the next decode, even of
+            // the same callsign on the same frequency, is a new report.
+            syncedCallsign_.clear();
+            lastReportedCallsign_.clear();
+            lastReportedFrequency_ = 0;
+        }
         if (wxGetApp().m_reporters.size() > 0 && wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled)
         {
             const char* text = freedvInterface.getReliableText();
@@ -2668,6 +2743,7 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
                 {
                     const wxString& rxCallsign = wxCallsign;
                     std::string pendingCallsign = rxCallsign.ToStdString();
+                    reporterHasReceivedCallsign_ = true;
 
                     wxString freqString;
                     if (wxGetApp().appConfiguration.reportingConfiguration.reportingFrequencyAsKhz)
@@ -2736,8 +2812,22 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
                             pendingSnr,
                             freqLongLong);
 
-                        if (!g_playFileFromRadio.load(std::memory_order_acquire))
+                        // (A new callsign, or the same one on another frequency,
+                        // is a new report, as is the first decode of each over;
+                        // the same one again within an over is only passed to
+                        // FreeDV Reporter, to keep the station highlighted
+                        // there. Neither while playing a recording through
+                        // ourselves, which would be a false report.)
+                        bool newReport = pendingCallsign != lastReportedCallsign_ || freq != lastReportedFrequency_;
+                        syncedCallsign_ = pendingCallsign;
+                        if (g_playFileFromRadio.load(std::memory_order_acquire))
                         {
+                            // Nothing reported.
+                        }
+                        else if (newReport)
+                        {
+                            lastReportedCallsign_ = pendingCallsign;
+                            lastReportedFrequency_ = freq;
                             for (auto& obj : wxGetApp().m_reporters)
                             {
                                 obj->addReceiveRecord(
@@ -2746,6 +2836,15 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
                                     freq,
                                     pendingSnr);
                             }
+                        }
+                        else if (wxGetApp().m_sharedReporterObject)
+                        {
+                            wxGetApp().m_sharedReporterObject->addReceiveRecord(
+                                pendingCallsign,
+                                freedvInterface.getCurrentModeStr(),
+                                freq,
+                                pendingSnr
+                            );
                         }
                     }
                 }
@@ -2759,8 +2858,9 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
                 wxGetApp().m_sharedReporterObject &&
                 syncState)
             {
-                // Special case for RADE--report '--' for callsign so we can
-                // at least report that we're receiving *something*.
+                // Special case for RADE: report that we're receiving *something*
+                // while there's sync but no new callsign - as the station
+                // decoded since sync was gained, or '--' if none has been yet.
                 int64_t freq = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency;
 
                 // Only report if there's a valid reporting frequency and if we're not playing
@@ -2772,7 +2872,7 @@ void MainFrame::OnTimer(wxTimerEvent &evt)
                     if (!g_playFileFromRadio.load(std::memory_order_acquire))
                     {
                         wxGetApp().m_sharedReporterObject->addReceiveRecord(
-                            "",
+                            syncedCallsign_,
                             freedvInterface.getCurrentModeStr(),
                             freq,
                             pendingSnr
@@ -3108,6 +3208,9 @@ void MainFrame::performFreeDVOn_()
 
     m_timeSinceSyncLoss = 0;
     syncState_ = false;
+    lastReportedCallsign_.clear();
+    lastReportedFrequency_ = 0;
+    syncedCallsign_.clear();
 
     executeOnUiThreadAndWait_([&]()
     {
@@ -3147,6 +3250,7 @@ void MainFrame::performFreeDVOn_()
 
     vk_state = VK_IDLE;
 
+    bool codecStarted = false;
     // modify some button states when running
     executeOnUiThreadAndWait_([&]()
     {
@@ -3157,7 +3261,8 @@ void MainFrame::performFreeDVOn_()
         // sample rate will be determined when the .wav file is loaded.
         g_sfTxFs.store(FS, std::memory_order_release);
 
-        if (!startModem_()) return;
+        codecStarted = startModem_();
+        if (!codecStarted) return;
 
         // Create logger object
         if (wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled &&
@@ -3180,6 +3285,7 @@ void MainFrame::performFreeDVOn_()
         // changes from here on need applying to it.
         pendingChangeEffects_ = 0;
     });
+    if (!codecStarted) return;
 
     if (!freedvInterface.isRunning()) return;
 
@@ -3365,6 +3471,16 @@ void MainFrame::performFreeDVOff_()
 
 void MainFrame::setReliableTextCallsign_()
 {
+    // V2 streams compound callsigns; V1 retains its eight-character EOO text.
+    if (wxGetApp().appConfiguration.getSelectedRadeMode() == RadeMode::RADEV2)
+    {
+        const auto callsignString = wxGetApp().appConfiguration.reportingConfiguration.reportingCallsign.get();
+        const auto callsign = callsignString.ToUTF8();
+        log_info("Setting callsign to %s", callsign.data());
+        freedvInterface.setReliableText(callsign.data());
+        return;
+    }
+
     // As much of the callsign as RADE's end-of-over text carries.
     constexpr size_t MAX_CALLSIGN_LENGTH = 8;
     char callsign[MAX_CALLSIGN_LENGTH + 1] = { 0 };
@@ -3375,12 +3491,17 @@ void MainFrame::setReliableTextCallsign_()
 
 bool MainFrame::startModem_()
 {
-    if (!freedvInterface.start(wxGetApp().appConfiguration.fifoSizeMs, wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled, wxGetApp().appConfiguration.debugVerbose))
+    if (!freedvInterface.start(wxGetApp().appConfiguration.fifoSizeMs,
+            wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled,
+            wxGetApp().appConfiguration.debugVerbose, wxGetApp().appConfiguration.getSelectedRadeMode()))
     {
-        wxMessageBox(_("Could not initialize the RADEV1 modem. See the log and available system memory."),
-                     _("Error"), wxOK | wxICON_ERROR, this);
+        wxMessageBox(_("The selected RADE codec could not be initialized.\n"
+                       "The modem has not been started. Check the installed RADE library and try again."),
+                     _("Unable to start modem"), wxOK | wxICON_ERROR, this);
         return false;
     }
+    MODE_RADE_FORMAT_STR = wxString::Format(MODE_FORMAT_STR,
+        wxString::FromUTF8(freedvInterface.getCurrentModeStr()));
 
     // Text field/callsign callbacks.
     if (wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled)
@@ -3758,6 +3879,8 @@ void MainFrame::tryApplyPendingSettings_()
             m_togBtnOnOff->Enable(true);
             onOffInProgress_ = false;
             applyingSettings_ = false;
+            m_choiceRadeMode->Enable(!running);
+            updateRadioSidebandSelection_();
             updateRunningAudio_();
 
             if (!frequencyBoxHadFocus && isInFrequencyBox(wxWindow::FindFocus()))
@@ -3908,6 +4031,84 @@ void MainFrame::applySettingsWhileRunning_(uint32_t effects)
     }
 }
 
+void MainFrame::updateRadioSidebandSelection_()
+{
+    const bool lsb = wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB;
+    m_radioSidebandDefault->SetValue(!lsb);
+    m_radioSidebandLsb->SetValue(lsb);
+    const bool enabled = !m_RxRunning.load(std::memory_order_acquire) && !onOffInProgress_ &&
+        !terminating_ && m_togBtnOnOff->IsEnabled() && !txChangeoverOccurring_ &&
+        !g_tx.load(std::memory_order_acquire) && !m_btnTogTune->GetValue();
+    m_radioSidebandDefault->Enable(enabled);
+    m_radioSidebandLsb->Enable(enabled);
+}
+
+void MainFrame::updateRadioSidebandStatus_()
+{
+    auto& config = wxGetApp().appConfiguration.rigControlConfiguration;
+    const bool catEnabled = config.hamlibUseForPTT.get()
+#if defined(WIN32)
+        || config.useOmniRig.get()
+#endif
+        ;
+    auto rig = snapshotRigFrequencyController();
+    const wxString label = !catEnabled ? _("CAT Off") :
+        rig && rig->isConnected() ? wxGetTranslation(RadioSidebandModeLabel(rig->getConfirmedMode())) : _("Unknown");
+    if (m_textRadioSidebandMode->GetLabel() != label)
+    {
+        m_textRadioSidebandMode->SetLabel(label);
+        m_textRadioSidebandMode->GetContainingSizer()->Layout();
+    }
+}
+
+void MainFrame::OnRadioSidebandSelected(wxCommandEvent&)
+{
+    // Reject queued/programmatic events as well as disabled user input.
+    if (m_RxRunning.load(std::memory_order_acquire) || onOffInProgress_ || terminating_ ||
+        !m_togBtnOnOff->IsEnabled() || txChangeoverOccurring_ || g_tx.load(std::memory_order_acquire) ||
+        m_btnTogTune->GetValue())
+    {
+        updateRadioSidebandSelection_();
+        return;
+    }
+    auto& config = wxGetApp().appConfiguration;
+    config.setRadioSideband(m_radioSidebandLsb->GetValue() ? RadioSideband::LSB : RadioSideband::Default);
+    config.save(pConfig);
+    pConfig->Flush();
+    // The next session's existing CAT connection/startup path applies it.
+    // Selection alone must not tune the radio or change reporting frequency.
+}
+
+void MainFrame::updateRadeModeSelection_()
+{
+    const auto selected = wxGetApp().appConfiguration.getSelectedRadeMode();
+    for (size_t index = 0; index < RadeModes::selectable.size(); ++index)
+        if (RadeModes::selectable[index] == selected)
+            m_choiceRadeMode->SetSelection(static_cast<int>(index));
+}
+
+void MainFrame::OnRadeModeSelected(wxCommandEvent&)
+{
+    // Also reject queued/programmatic events during a session or transition.
+    if (m_RxRunning.load(std::memory_order_acquire) || !m_togBtnOnOff->IsEnabled())
+    {
+        updateRadeModeSelection_();
+        return;
+    }
+    const int index = m_choiceRadeMode->GetSelection();
+    if (index < 0 || static_cast<size_t>(index) >= RadeModes::selectable.size())
+    {
+        updateRadeModeSelection_();
+        return;
+    }
+    auto& config = wxGetApp().appConfiguration;
+    if (config.getSelectedRadeMode() == RadeModes::selectable[index]) return;
+    config.setSelectedRadeMode(RadeModes::selectable[index]);
+    initializeFreeDVReporter_();
+    config.save(pConfig);
+    pConfig->Flush();
+}
+
 //-------------------------------------------------------------------------
 // OnTogBtnOnOff()
 //-------------------------------------------------------------------------
@@ -3915,10 +4116,25 @@ void MainFrame::OnTogBtnOnOff(wxCommandEvent&)
 {
     if (!m_togBtnOnOff->IsEnabled()) return;
 
+    // All startup paths (including auto-start) enter here, before any worker,
+    // modem audio device or codec is started.
+    if (!m_RxRunning.load(std::memory_order_acquire) &&
+        !RadeModes::CanStart(wxGetApp().appConfiguration.getSelectedRadeMode()))
+    {
+        m_togBtnOnOff->SetValue(false);
+        wxMessageBox(_("The selected RADE mode is unavailable.\n"
+                       "The modem has not been started. Select RADEV1 and try again."),
+                     _("RADE mode unavailable"), wxOK | wxICON_INFORMATION, this);
+        return;
+    }
+
     m_togBtnOnOff->SetFocus();
 
     // Disable buttons while on/off is occurring
     m_togBtnOnOff->Enable(false);
+    m_choiceRadeMode->Enable(false);
+    m_radioSidebandDefault->Enable(false);
+    m_radioSidebandLsb->Enable(false);
     m_togBtnAnalog->Enable(false);
     m_togBtnVoiceKeyer->Enable(false);
     m_btnTogPTT->Enable(false);
@@ -3994,7 +4210,9 @@ void MainFrame::OnTogBtnOnOff(wxCommandEvent&)
                 }
                 m_togBtnOnOff->SetValue(m_RxRunning.load(std::memory_order_acquire));
                 m_togBtnOnOff->Enable(true);
+                m_choiceRadeMode->Enable(!m_RxRunning.load(std::memory_order_acquire));
                 onOffInProgress_ = false;
+                updateRadioSidebandSelection_();
 
                 // Settings saved while this was starting, after it read them.
                 updateRunningAudio_();
@@ -4058,7 +4276,9 @@ void MainFrame::OnTogBtnOnOff(wxCommandEvent&)
                 m_togBtnOnOff->SetValue(m_RxRunning.load(std::memory_order_acquire));
                 m_togBtnOnOff->SetLabel(_("&Start Modem"));
                 m_togBtnOnOff->Enable(true);
+                m_choiceRadeMode->Enable(!m_RxRunning.load(std::memory_order_acquire));
                 onOffInProgress_ = false;
+                updateRadioSidebandSelection_();
 
                 if (terminating_)
                 {
@@ -4576,6 +4796,8 @@ void MainFrame::startRxStream()
         g_outfifo1_emptyWhileTransmitting.store(0, std::memory_order_relaxed);
         g_infifo2_full.store(0, std::memory_order_relaxed);
         g_outfifo2_empty.store(0, std::memory_order_relaxed);
+        g_infifo1_empty.store(0, std::memory_order_relaxed);
+        g_infifo2_empty.store(0, std::memory_order_relaxed);
         for (int i=0; i<4; i++) {
             g_AEstatus1[i].store(0, std::memory_order_relaxed);
             g_AEstatus2[i].store(0, std::memory_order_relaxed);
@@ -4864,7 +5086,7 @@ bool MainFrame::validateSoundCardSetup(bool silent)
     {
         if (!silent)
         {
-            // No audio devices configured — open Options so the user can set them up.
+            // No audio devices configured â€” open Options so the user can set them up.
             CallAfter([&]() {
                 wxCommandEvent dummy;
                 OnToolsOptions(dummy);
@@ -4974,11 +5196,29 @@ void MainFrame::ShowCallsignWatchlist()
 void MainFrame::initializeFreeDVReporter_()
 {
     bool receiveOnly = isReceiveOnly();
+    reporterHasReceivedCallsign_ = false;
 
     auto oldReporterObject = wxGetApp().m_sharedReporterObject;
+    bool wasReporting = false;
+    if (oldReporterObject)
+    {
+        // Detach UI callbacks and discard events queued by the previous server.
+        if (m_reporterDialog) m_reporterDialog->setReporter(nullptr, true);
+        oldReporterObject->setOnQSYRequestFn(FreeDVReporter::QsyRequestFn());
+        oldReporterObject->setOnQSYRequestWithSidebandFn(FreeDVReporter::QsyRequestWithSidebandFn());
+        oldReporterObject->setReportingRefusedFn(FreeDVReporter::ReportingRefusedFn());
+        auto& reporters = wxGetApp().m_reporters;
+        const auto previousSize = reporters.size();
+        reporters.erase(std::remove(reporters.begin(), reporters.end(), oldReporterObject), reporters.end());
+        wasReporting = reporters.size() != previousSize;
+        wxGetApp().m_sharedReporterObject.reset();
+        // The destructor waits for socket shutdown, including queued sends.
+        oldReporterObject.reset();
+    }
     wxGetApp().m_sharedReporterObject =
         std::make_shared<FreeDVReporter>(
-            wxGetApp().appConfiguration.reportingConfiguration.freedvReporterHostname.get().ToStdString(),
+            wxGetApp().appConfiguration.reportingConfiguration.getFreeDVReporterHostname(
+                wxGetApp().appConfiguration.getSelectedRadeMode()).ToStdString(),
             wxGetApp().appConfiguration.reportingConfiguration.reportingCallsign.get().ToStdString(),
             wxGetApp().appConfiguration.reportingConfiguration.reportingGridSquare.get().ToStdString(),
             std::string("FreeDV ") + GetFreeDVVersion(),
@@ -4987,18 +5227,9 @@ void MainFrame::initializeFreeDVReporter_()
             wxGetApp().appConfiguration.reportingConfiguration.freedvReporterUseTls);
     assert(wxGetApp().m_sharedReporterObject);
 
-    // If we're running, remove any existing reporter object.
-    if (oldReporterObject != nullptr)
+    if (wasReporting)
     {
-        for (auto& ptr : wxGetApp().m_reporters)
-        {
-            if (ptr == oldReporterObject)
-            {
-                oldReporterObject = nullptr;
-                ptr = wxGetApp().m_sharedReporterObject;
-                break;
-            }
-        }
+        wxGetApp().m_reporters.push_back(wxGetApp().m_sharedReporterObject);
     }
 
     // Make built in FreeDV Reporter client available.
@@ -5012,11 +5243,13 @@ void MainFrame::initializeFreeDVReporter_()
     m_reporterDialog->refreshLayout();
 
     // Set up QSY request handler
-    wxGetApp().m_sharedReporterObject->setOnQSYRequestWithSidebandFn(std::bind(&MainFrame::onQsyRequest_, this, _1, _2, _3, _4));
+    wxGetApp().m_sharedReporterObject->setOnQSYRequestWithSidebandFn(std::bind(&MainFrame::onQsyRequest_, this,
+        std::weak_ptr<FreeDVReporter>(wxGetApp().m_sharedReporterObject), _1, _2, _3, _4));
 
     // The server refusing to let us report (it doesn't accept the callsign)
     // otherwise only shows as an empty FreeDV Reporter window.
-    wxGetApp().m_sharedReporterObject->setReportingRefusedFn(std::bind(&MainFrame::onReportingRefused_, this, _1));
+    wxGetApp().m_sharedReporterObject->setReportingRefusedFn(std::bind(&MainFrame::onReportingRefused_, this,
+        std::weak_ptr<FreeDVReporter>(wxGetApp().m_sharedReporterObject), _1));
 
     auto txStatus = g_tx.load(std::memory_order_acquire);
     if (!freedvInterface.isRunning())
@@ -5034,11 +5267,16 @@ void MainFrame::initializeFreeDVReporter_()
     wxGetApp().m_sharedReporterObject->connect();
 }
 
-void MainFrame::onReportingRefused_(std::string const& reason)
+void MainFrame::onReportingRefused_(const std::weak_ptr<FreeDVReporter>& reporter, std::string const& reason)
 {
     // Called on the reporter's thread. The backend retries as a viewer after a
     // refusal, so this runs once per connect(), not once per retry.
-    CallAfter([this, reason]() {
+    CallAfter([this, reporter, reason]() {
+        // A refusal queued by an old mode/server must not warn for its replacement.
+        auto source = reporter.lock();
+        if (terminating_ || !source || source != wxGetApp().m_sharedReporterObject)
+            return;
+
         // The reporter connects (and asks to report) even with reporting off,
         // so a bad callsign left behind by an older version must not warn
         // someone who isn't reporting at all.
@@ -5063,7 +5301,7 @@ void MainFrame::onReportingRefused_(std::string const& reason)
     });
 }
 
-void MainFrame::onQsyRequest_(std::string callsign, uint64_t freqHz, std::string message, IReporter::Sideband sideband)
+void MainFrame::onQsyRequest_(const std::weak_ptr<FreeDVReporter>& reporter, std::string callsign, uint64_t freqHz, std::string message, IReporter::Sideband sideband)
 {
     // A separate object needs to be created here since wxWidgets doesn't support more
     // than two arguments for CallAfter().
@@ -5074,7 +5312,14 @@ void MainFrame::onQsyRequest_(std::string callsign, uint64_t freqHz, std::string
     args->message = std::move(message);
     args->sideband = sideband;
 
-    CallAfter(&MainFrame::onQsyRequestUIThread_, args);
+    CallAfter([this, reporter, args]() {
+        if (reporter.expired() || reporter.lock() != wxGetApp().m_sharedReporterObject)
+        {
+            delete args;
+            return;
+        }
+        onQsyRequestUIThread_(args);
+    });
 }
 
 void MainFrame::onQsyRequestUIThread_(QsyRequestArgs* args)
@@ -5158,7 +5403,9 @@ void MainFrame::onQsyRequestUIThread_(QsyRequestArgs* args)
         if (!frequencyChanges && rigController != nullptr && sideband != IReporter::Sideband::UNKNOWN &&
             wxGetApp().appConfiguration.rigControlConfiguration.hamlibEnableFreqModeChanges)
         {
-            rigController->setMode(getCurrentMode_());
+            rigController->setMode(getCurrentMode_(),
+                wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB ||
+                IsLowerRadioSideband(getCurrentMode_()));
         }
     }
 }

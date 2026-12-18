@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "main.h"
+#include "defines.h"
 
 #include "git_version.h"
 #include "build_date.h"
@@ -23,6 +24,7 @@
 #include "gui/dialogs/log_entry.h"
 #include "gui/theme/FreeDVTheme.h"
 #include "gui/util/FrequencyOps.h"
+#include "gui/util/ApplicationTitle.h"
 #include "rig_control/RigErrorSource.h"
 
 #if defined(WIN32)
@@ -144,7 +146,8 @@ void MainFrame::OnToolsFreeDVReporter(wxCommandEvent&)
 //-------------------------------------------------------------------------
 void MainFrame::OnToolsFreeDVReporterUI(wxUpdateUIEvent& event)
 {
-    event.Enable(wxGetApp().appConfiguration.reportingConfiguration.freedvReporterHostname.get().ToStdString() != "");
+    event.Enable(!wxGetApp().appConfiguration.reportingConfiguration.getFreeDVReporterHostname(
+        wxGetApp().appConfiguration.getSelectedRadeMode()).IsEmpty());
 }
 
 //-------------------------------------------------------------------------
@@ -402,9 +405,10 @@ void MainFrame::OnHelpAbout(wxCommandEvent& event)
     wxString msg;
     wxString version = wxString::FromUTF8(GetFreeDVVersion().c_str());
 
-    // TRANSLATORS: The first two %s are the FreeDV version, the third is the git
-    // commit hash and the fourth is the Hamlib version.
-    msg.Printf( _("FreeDV GUI %s\n\n"
+    // TRANSLATORS: The first %s is the application title, the next two are the
+    // technical FreeDV version, then the git commit hash and Hamlib version.
+    msg.Printf( _("%s\n\n"
+                "FreeDV GUI %s\n\n"
                 "W2MWS Enhanced Client\n"
                 "UI modernization enhancements\n"
                 "Mark Steele W2MWS\n"
@@ -417,15 +421,18 @@ void MainFrame::OnHelpAbout(wxCommandEvent& event)
                 "freedv-gui version: %s\n"
                 "freedv-gui git hash: %s\n"
                 "Using %s\n")
-                , version, version, FREEDV_GIT_HASH, hamlib_version
+                , GetFreeDVApplicationTitle(), version, version, FREEDV_GIT_HASH, hamlib_version
                 );
 
     wxMessageBox(msg, _("About"), wxOK | wxICON_INFORMATION, this);
 }
 
-void MainFrame::onFrequencyModeChange_(IRigFrequencyController*, uint64_t freq, IRigFrequencyController::Mode mode)
+void MainFrame::onFrequencyModeChange_(IRigFrequencyController* source, uint64_t freq, IRigFrequencyController::Mode mode)
 {
-    CallAfter([&, mode, freq]() {
+    CallAfter([this, source, mode, freq]() {
+        auto activeRig = snapshotRigFrequencyController();
+        if (!activeRig || activeRig.get() != source) return;
+        updateRadioSidebandStatus_();
         if (firstFreqUpdateOnConnect_)
         {
             firstFreqUpdateOnConnect_ = false;
@@ -509,7 +516,8 @@ void MainFrame::onFrequencyModeChange_(IRigFrequencyController*, uint64_t freq, 
         // after going to it), or for digital, either mode on that sideband.
         auto expectedMode = GetModeForSideband(
             newFreq, wxGetApp().followedSidebandAt(newFreq),
-            wxGetApp().appConfiguration.rigControlConfiguration.hamlibUseAnalogModes, g_analog);
+            wxGetApp().appConfiguration.rigControlConfiguration.hamlibUseAnalogModes, g_analog,
+            wxGetApp().appConfiguration.getRadioSideband());
         bool isSidebandMode =
             mode == IRigFrequencyController::USB || mode == IRigFrequencyController::DIGU ||
             mode == IRigFrequencyController::LSB || mode == IRigFrequencyController::DIGL;
@@ -605,7 +613,9 @@ void MainFrame::onRadioConnected_(IRigController*)
         
         if (wxGetApp().appConfiguration.rigControlConfiguration.hamlibEnableFreqModeChanges)
         {
-            rigController->setMode(getCurrentMode_());
+            rigController->setMode(getCurrentMode_(),
+                wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB ||
+                IsLowerRadioSideband(getCurrentMode_()));
         }
     }
 }
@@ -613,6 +623,7 @@ void MainFrame::onRadioConnected_(IRigController*)
 void MainFrame::onRadioDisconnected_(IRigController*)
 {
     CallAfter([&]() {
+        updateRadioSidebandStatus_();
         m_txtModeStatus->SetLabel(_("unk"));
         m_txtModeStatus->Enable(false);
 
@@ -646,6 +657,8 @@ void MainFrame::reportSideband_(IReporter::Sideband sideband)
 //-------------------------------------------------------------------------
 void MainFrame::onRigPttChange_(bool pttState)
 {
+    auto frequencyController = snapshotRigFrequencyController();
+    if (frequencyController) frequencyController->setTransmitActive(pttState);
     if (pttState)
     {
         return;
@@ -1538,6 +1551,11 @@ void MainFrame::togglePTT(void) {
     // Record direction now; button value may be toggled by a stray click during
     // the drain loops below, which would corrupt newTx at the end if not checked.
     const bool wasInTx = g_tx.load(std::memory_order_acquire);
+    if (!wasInTx)
+    {
+        auto rigFrequency = snapshotRigFrequencyController();
+        if (rigFrequency) rigFrequency->setTransmitActive(true);
+    }
 
     // Change tabbed page in centre panel depending on PTT state
 
@@ -1596,12 +1614,33 @@ void MainFrame::togglePTT(void) {
             wxGetApp().Yield(true);
         }
         
+        // Amount of audio (in ms) currently queued in the given FIFO. Used to size
+        // the timeouts below so that they can't expire while audio we still need
+        // to send (in particular the EOO) is waiting to go out.
+        auto fifoDurationMs = [](GenericFIFO<short>* fifo, int sampleRate) {
+            if (fifo == nullptr || sampleRate <= 0)
+            {
+                return 0;
+            }
+            return (int)((int64_t)fifo->numUsed() * 1000 / sampleRate);
+        };
+        auto& audioConfig = wxGetApp().appConfiguration.audioConfiguration;
+
         // Trigger end of TX processing. This causes us to wait for the remaining samples
-        // to flow through the system before toggling PTT.  Note that there is a 1000ms 
-        // timeout as backup.
-        log_info("Waiting for EOO to be queued");
+        // to flow through the system before toggling PTT. Any mic audio still waiting
+        // in infifo2 gets encoded (gated on space in outfifo1) before the EOO, so the
+        // timeout covers that in addition to a fixed backup amount -- but no more of it
+        // than the TX thread sends once TX is ending (MAX_TX_TAIL_MS; it drops the rest).
+        //
+        // g_eoo_enqueued may still be set from the end of the previous over, so clear
+        // it first to avoid treating the stale value as this over's EOO.
+        int eooTimeoutMs = 2000 +
+            std::min(fifoDurationMs(g_rxUserdata->infifo2, audioConfig.soundCard2In.sampleRate), MAX_TX_TAIL_MS) +
+            fifoDurationMs(g_rxUserdata->outfifo1, audioConfig.soundCard1Out.sampleRate);
+        log_info("Waiting for EOO to be queued (timeout = %d ms)", eooTimeoutMs);
+        g_eoo_enqueued.store(false, std::memory_order_release);
         endingTx.store(true, std::memory_order_release);
-            
+
         auto beginTime = std::chrono::high_resolution_clock::now();
         while(true)
         {
@@ -1610,25 +1649,32 @@ void MainFrame::togglePTT(void) {
                 log_info("Detected that EOO has been enqueued");
                 break;
             }
- 
+
             wxThread::Sleep(1);
             wxGetApp().Yield(true);
 
             auto endTime = std::chrono::high_resolution_clock::now();
-            if ((endTime - beginTime) >= std::chrono::seconds(2))
+            if ((endTime - beginTime) >= std::chrono::milliseconds(eooTimeoutMs))
             {
                 log_warn("Timed out waiting for EOO to be enqueued");
                 break;
             }
         }
 
+        // outfifo1 is kept close to full during TX and is sized to fit several EOO
+        // blocks, so it can hold around a second of audio once the EOO is queued.
+        // Wait for at least as long as it takes to play out everything in it rather
+        // than a fixed amount, otherwise we could drop PTT partway through the EOO.
         int sample = g_outfifo1_empty.load(std::memory_order_relaxed);
+        int drainTimeoutMs = std::max(
+            1000,
+            fifoDurationMs(g_rxUserdata->outfifo1, audioConfig.soundCard1Out.sampleRate) + 500);
         before = highResClock.now();
         while(true)
         {
             auto diff = highResClock.now() - before;
             auto tmp = g_outfifo1_empty.load(std::memory_order_relaxed);
-            if (diff >= std::chrono::milliseconds(1000) || (tmp != sample))
+            if (diff >= std::chrono::milliseconds(drainTimeoutMs) || (tmp != sample))
             {
                 log_info("All TX finished (diff = %d ms, fifo_empty = %d, sample = %d), going out of PTT", (int)std::chrono::duration_cast<std::chrono::milliseconds>(diff).count(), tmp, sample);
                 break;
@@ -1758,6 +1804,12 @@ void MainFrame::togglePTT(void) {
         rigPtt->ptt(newTx);
     }
 
+    if (!newTx && (!rigPtt || !rigPtt->isConnected()))
+    {
+        auto rigFrequency = snapshotRigFrequencyController();
+        if (rigFrequency) rigFrequency->setTransmitActive(false);
+    }
+
     // reset level gauge
 
     m_maxLevel = 0;
@@ -1875,6 +1927,8 @@ void MainFrame::OnTogBtnTune(wxCommandEvent&)
 {
     // Ensure background is correct for button.
     bool newTx = m_btnTogTune->GetValue();
+    auto rigFrequency = snapshotRigFrequencyController();
+    if (rigFrequency && newTx) rigFrequency->setTransmitActive(true);
     m_btnTogTune->SetBackgroundColour(newTx ? *wxRED : wxNullColour);
 
     // Update PTT state
@@ -1883,6 +1937,8 @@ void MainFrame::OnTogBtnTune(wxCommandEvent&)
     {
         rigPtt->ptt(newTx);
     }
+    if (rigFrequency && !newTx && (!rigPtt || !rigPtt->isConnected()))
+        rigFrequency->setTransmitActive(false);
 
     // Disable actual TX controls if needed
     m_togBtnVoiceKeyer->Enable(!newTx);
@@ -1921,7 +1977,7 @@ HamlibRigController::Mode MainFrame::getCurrentMode_()
         frequency,
         wxGetApp().followedSidebandAt(frequency),
         wxGetApp().appConfiguration.rigControlConfiguration.hamlibUseAnalogModes,
-        useAnalog);
+        useAnalog, wxGetApp().appConfiguration.getRadioSideband());
 }
 
 //-------------------------------------------------------------------------
@@ -1929,6 +1985,9 @@ HamlibRigController::Mode MainFrame::getCurrentMode_()
 //-------------------------------------------------------------------------
 void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
 {
+    const bool lsbOverride = wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB;
+    if (lsbOverride && (g_tx.load(std::memory_order_acquire) || txChangeoverOccurring_ || m_btnTogTune->GetValue()))
+        return;
     auto oldMode = getCurrentMode_();
 
     if (g_analog.load(std::memory_order_relaxed) == 0) {
@@ -1967,7 +2026,7 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
         // USB, but on a station's own sideband after going to it (and then
         // stays on it in analog too).
         constexpr int LSB_USB_FREQ_SHIFT_HZ = 3000;
-        if (IsLowerSidebandMode(currentMode) && !IsLowerSidebandMode(oldMode) && g_analog)
+        if (!lsbOverride && IsLowerSidebandMode(currentMode) && !IsLowerSidebandMode(oldMode) && g_analog)
         {
             // If analog is enabled, we should add +3 kHz to the frequency to 
             // ensure we're still listening to the same passband that we were
@@ -1976,7 +2035,7 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
                 wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency + LSB_USB_FREQ_SHIFT_HZ;
             rigController->setFrequency(wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency);
         }
-        else if (IsLowerSidebandMode(oldMode) && !IsLowerSidebandMode(currentMode) && !g_analog)
+        else if (!lsbOverride && IsLowerSidebandMode(oldMode) && !IsLowerSidebandMode(currentMode) && !g_analog)
         {
             // Revert previous mode shift.
             wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency = 
@@ -1993,7 +2052,7 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
             }
         }
 
-        rigController->setMode(currentMode);
+        rigController->setMode(currentMode, lsbOverride || IsLowerRadioSideband(currentMode));
     }
 
     g_State.store(0, std::memory_order_release);
@@ -2228,7 +2287,9 @@ void MainFrame::OnChangeReportFrequency( wxCommandEvent& )
             rigController->setFrequency(wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency);
             if (wxGetApp().appConfiguration.rigControlConfiguration.hamlibEnableFreqModeChanges)
             {
-                rigController->setMode(getCurrentMode_());
+                rigController->setMode(getCurrentMode_(),
+                    wxGetApp().appConfiguration.getRadioSideband() == RadioSideband::LSB ||
+                IsLowerRadioSideband(getCurrentMode_()));
             }
         }
     }
@@ -2575,7 +2636,7 @@ void MainFrame::OnToolsImportConfig(wxCommandEvent& event)
     wxFileName fn(path);
     wxGetApp().customConfigFileName = fn.GetFullName();
 
-    SetTitle(wxString::Format("%s (%s)", wxT("FreeDV ") + wxString::FromUTF8(GetFreeDVVersion().c_str()), wxGetApp().customConfigFileName));
+    SetTitle(wxString::Format("%s (%s)", GetFreeDVApplicationTitle(), wxGetApp().customConfigFileName));
 #if defined(UNOFFICIAL_RELEASE)
     wxDateTime buildDate(wxInvalidDateTime);
     wxString::const_iterator iter;
@@ -2641,7 +2702,7 @@ void MainFrame::OnToolsLoadDefaultConfig(wxCommandEvent& event)
 
     // Clear any custom config file indicator from the title bar.
     wxGetApp().customConfigFileName = wxEmptyString;
-    SetTitle(wxT("FreeDV ") + wxString::FromUTF8(GetFreeDVVersion().c_str()));
+    SetTitle(GetFreeDVApplicationTitle());
 #if defined(UNOFFICIAL_RELEASE)
     wxDateTime buildDate(wxInvalidDateTime);
     wxString::const_iterator iter;

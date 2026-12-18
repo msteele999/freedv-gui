@@ -266,15 +266,19 @@ void HamlibRigController::ptt(bool state)
     enqueue_(std::bind(&HamlibRigController::pttImpl_, this, state));
 }
 
-void HamlibRigController::setFrequency(uint64_t frequency)
+void HamlibRigController::setFrequency(uint64_t frequency, bool receiveOnly)
 {
-    noteRequestedFrequency_(frequency);
-    enqueue_(std::bind(&HamlibRigController::setFrequencyImpl_, this, frequency));
+    if (!receiveOnly) noteRequestedFrequency_(frequency);
+    enqueue_([this, frequency, receiveOnly]() {
+        if (receiveOnly && (pttSet_ || isTransmitActive())) return;
+        if (receiveOnly) noteRequestedFrequency_(frequency);
+        setFrequencyImpl_(frequency);
+    });
 }
 
-void HamlibRigController::setMode(IRigFrequencyController::Mode mode)
+void HamlibRigController::setMode(IRigFrequencyController::Mode mode, bool receiveOnly)
 {
-    enqueue_(std::bind(&HamlibRigController::setModeImpl_, this, mode));
+    enqueue_(std::bind(&HamlibRigController::setModeImpl_, this, mode, receiveOnly));
 }
 
 void HamlibRigController::requestCurrentFrequencyMode()
@@ -637,7 +641,7 @@ void HamlibRigController::connectImpl_()
         if (currMode_ != RIG_MODE_NONE)
         {
             currMode_ = RIG_MODE_NONE; // to make setModeImpl_ actually run
-            setModeImpl_(pendingMode_);
+            setModeImpl_(pendingMode_, pendingModeReceiveOnly_);
         }
 
         // Disable timeouts. Now that we're able to connect and send the initial
@@ -663,6 +667,9 @@ void HamlibRigController::connectImpl_()
 
 void HamlibRigController::disconnectImpl_()
 {
+    noteModeReadback_(UNKNOWN);
+    diglUnsupported_ = false;
+    diglFallbackRequested_ = false;
     auto tmpRig = rig_.load(std::memory_order_acquire);
     if (tmpRig) 
     {
@@ -695,6 +702,8 @@ void HamlibRigController::disconnectImpl_()
         rig_.store(nullptr, std::memory_order_release);
         rig_close(tmpRig);
         rig_cleanup(tmpRig);
+        noteModeReadback_(UNKNOWN);
+        setTransmitActive(false);
         
         onRigDisconnected(this);
     }
@@ -815,8 +824,9 @@ void HamlibRigController::setFrequencyImpl_(uint64_t frequencyHz)
     }
 }
 
-void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode)
+void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool receiveOnly)
 {
+    if (freqOnly_ || (receiveOnly && (pttSet_ || isTransmitActive()))) return;
     rmode_t hamlibMode;
     
     switch (mode)
@@ -831,7 +841,7 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode)
             hamlibMode = RIG_MODE_PKTUSB;
             break;
         case DIGL:
-            hamlibMode = RIG_MODE_PKTLSB;
+            hamlibMode = receiveOnly && diglUnsupported_ ? RIG_MODE_LSB : RIG_MODE_PKTLSB;
             break;
         case FM:
             hamlibMode = RIG_MODE_FM;
@@ -852,6 +862,7 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode)
     {
         currMode_ = hamlibMode;
         pendingMode_ = mode;
+        pendingModeReceiveOnly_ = receiveOnly;
         return;
     }
 
@@ -877,7 +888,7 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode)
     }
 
     vfo_t currVfo = getWritableVfo_();
-    setModeHelper_(currVfo, hamlibMode);
+    setModeHelper_(currVfo, hamlibMode, receiveOnly && mode == DIGL, !receiveOnly);
 
     if (pttSet_)
     {
@@ -901,9 +912,13 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode)
 
 void HamlibRigController::requestCurrentFrequencyModeImpl_()
 {
+    // Keep the last confirmed mode while a poll is in flight. Publishing
+    // UNKNOWN here makes idle UI updates alternate between Unknown and the
+    // actual mode on every successful poll. Invalidate only on failure/TX.
     auto tmpRig = rig_.load(std::memory_order_acquire);
-    if (tmpRig == nullptr || pttSet_)
+    if (tmpRig == nullptr || pttSet_ || isTransmitActive())
     {
+        noteModeReadback_(UNKNOWN);
         // Note: we ignore attempts to retrieve frequency/mode during
         // TX for several reasons:
         //   a. Some radios do not respond to commands during TX (ex: FT-817)
@@ -917,9 +932,14 @@ void HamlibRigController::requestCurrentFrequencyModeImpl_()
     vfo_t currVfo = getCurrentVfo_();    
 
 modeAttempt:
+    // Hamlib may otherwise return the mode just requested from its cache.
+    const int cacheTimeout = rig_get_cache_timeout_ms(tmpRig, HAMLIB_CACHE_MODE);
+    rig_set_cache_timeout_ms(tmpRig, HAMLIB_CACHE_MODE, 0);
     int result = rig_get_mode(tmpRig, currVfo, &mode, &passband);
+    rig_set_cache_timeout_ms(tmpRig, HAMLIB_CACHE_MODE, cacheTimeout);
     if (result != RIG_OK && currVfo == RIG_VFO_CURR)
     {
+        noteModeReadback_(UNKNOWN);
         log_debug("rig_get_mode: error = %s ", rigerror(result));
         getFreqModeErrorCount_++;
         if (!readbackErrorNotified_ && getFreqModeErrorCount_ > MAX_GET_FREQUENCY_ERR_COUNT)
@@ -944,6 +964,7 @@ freqAttempt:
         result = rig_get_freq(tmpRig, currVfo, &freq);
         if (result != RIG_OK && currVfo == RIG_VFO_CURR)
         {
+            noteModeReadback_(UNKNOWN);
             log_debug("rig_get_freq: error = %s ", rigerror(result));
             
             getFreqModeErrorCount_++;
@@ -1016,6 +1037,12 @@ freqAttempt:
             getFreqModeErrorCount_ = 0;
             readbackErrorNotified_ = false;
 
+            noteModeReadback_(currMode);
+            if (diglFallbackRequested_ && currMode == LSB)
+            {
+                diglUnsupported_ = true;
+                diglFallbackRequested_ = false;
+            }
             onFreqModeChange(this, freq, currMode);
         }
     }
@@ -1128,7 +1155,8 @@ freqAttempt:
     }
 }
 
-void HamlibRigController::setModeHelper_(vfo_t currVfo, rmode_t mode)
+void HamlibRigController::setModeHelper_(vfo_t currVfo, rmode_t mode, bool allowLsbFallback,
+    bool restoreFrequency)
 {
     bool setOkay = false;
     
@@ -1145,11 +1173,30 @@ void HamlibRigController::setModeHelper_(vfo_t currVfo, rmode_t mode)
         return;
     }
 
+    // Hamlib's receive-range mode masks are not exhaustive (the Dummy
+    // backend, for example, accepts PKTLSB without advertising it there).
+    // Try the requested mode and use the command result to decide whether
+    // it is unsupported. A capability omission must not bypass a command
+    // that could succeed, or hide a communication failure behind fallback.
+
 modeAttempt:
+    noteModeReadback_(UNKNOWN);
     int result = rig_set_mode(tmpRig, currVfo, mode, RIG_PASSBAND_NOCHANGE);
     if (result != RIG_OK && currVfo == RIG_VFO_CURR)
     {
+        // Only an unsupported/rejected mode warrants changing the request.
+        // Communication, protocol and timeout errors must remain errors.
+        if (allowLsbFallback && mode == RIG_MODE_PKTLSB &&
+            (result == -RIG_ENAVAIL || result == -RIG_ENIMPL ||
+             result == -RIG_EINVAL || result == -RIG_ERJCTED))
+        {
+            mode = RIG_MODE_LSB;
+            allowLsbFallback = false;
+            diglFallbackRequested_ = true;
+            goto modeAttempt;
+        }
         log_debug("rig_set_mode: error = %s ", rigerror(result));
+        diglFallbackRequested_ = false;
         
         if (!errorEncountered_)
         {
@@ -1178,11 +1225,12 @@ modeAttempt:
     {
         currMode_ = mode;
 
-        // We request the frequency to be set again to work around an issue with the 
+        // Default requests the frequency again to work around an issue with the
         // FTDX10 where mode changes between LSB and USB cause the VFO frequency to shift
         // by 700 Hz. This ensures that the frequency we're currently set to is in sync
-        // with the VFO frequency.
-        if (currFreq_ > 0)
+        // with the VFO frequency. The LSB override never compensates a mode
+        // change: its operator owns the dial, including radio-specific offsets.
+        if (restoreFrequency && currFreq_ > 0)
         {
             result = rig_set_freq(tmpRig, currVfo, currFreq_);
             if (result != RIG_OK)

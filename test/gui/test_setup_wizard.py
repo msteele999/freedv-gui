@@ -1063,7 +1063,7 @@ def test_invalid_callsign():
             # (What was typed is left there to be corrected.)
             check_values(app, {"txtCallsign": junk})
 
-        for valid in ["W1AW", "K1ABC/P", "VE3/K1ABC"]:
+        for valid in ["W1AW", "K1ABC/P", "VE3/K1ABC", "EA8/G4ABC/P"]:
             app.set_value("wizard.txtCallsign", valid)
             check_callsign_flagged(app, False)
             finish_wizard(app)

@@ -1049,9 +1049,7 @@ def test_frequency_list():
     # An entry an older version left in the configuration that the list could
     # only show as no frequency at all ("0.0000", which nothing can select to
     # remove) isn't listed, here or in the main window, and is gone once the
-    # list is saved again. (An older version saved the list under the old
-    # name, so it's saved again under the new one; the old entry is left
-    # unread.)
+    # list is saved again under the unchanged /Reporting/FrequencyList key.
     with freedvtest.start(settings={"/Reporting/FrequencyList": "0.000000,0.000040,14.236000"}) as app:
         open_settings(app, "Rig Control")
         check_equal(frequencies(app), ["14.2360"], "Frequencies listed")
@@ -1267,13 +1265,14 @@ def test_reporting():
 
         open_settings(app, "Reporting")
         check_values(app, {"ckboxReportingEnable": False, "txt_callsign": "", "txt_grid_square": "",
-                           "freedvReporterHostname": NOWHERE, "ckboxFreeDVReporterUseTls": False,
+                           "freedvReporterHostname": NOWHERE, "freedvReporterV2Hostname": freedvtest.NO_REPORTER_SERVER,
+                           "ckboxFreeDVReporterUseTls": False,
                            "udpHostname": "127.0.0.1", "udpPort": "2237",
                            "udpBroadcastAddress": "224.0.0.1", "udpBroadcastPort": "7177"})
         check_enabled(app, needs_reporting + ["udpHostname", "udpPort", "udpBroadcastAddress", "udpBroadcastPort"],
                       False)
         # These don't depend on reporting being enabled.
-        check_enabled(app, ["freedvReporterHostname", "ckboxFreeDVReporterUseTls", "useMetricDistances",
+        check_enabled(app, ["freedvReporterHostname", "freedvReporterV2Hostname", "ckboxFreeDVReporterUseTls", "useMetricDistances",
                             "useCardinalDirections", "ckbox_use_utc_time"], True)
 
         set_value(app, "ckboxReportingEnable", True)
@@ -1307,6 +1306,8 @@ def test_reporting():
         check_refused(app, "sdbSizer5OK")
         check_reporting_config(app, unchanged)
 
+        set_value(app, "freedvReporterHostname", "v1.example.invalid")
+        set_value(app, "freedvReporterV2Hostname", "v2.example.invalid")
         set_value(app, "txt_callsign", "AA1ZZZ")
         set_value(app, "txt_grid_square", "DM12")
         set_value(app, "ckboxManualFrequencyReporting", True)
@@ -1334,7 +1335,8 @@ def test_reporting():
         check_saved(app, {
             "/Reporting/Enable": 1, "/Reporting/Callsign": "AA1ZZZ", "/Reporting/GridSquare": "DM12",
             "/Reporting/ManualFrequencyReporting": 1, "/Reporting/PSKReporter/Enable": 0,
-            "/Reporting/FreeDV/Enable": 1, "/Reporting/FreeDV/Hostname": NOWHERE, "/Reporting/FreeDV/UseTls": 0,
+            "/Reporting/FreeDV/Enable": 1, "/Reporting/FreeDV/Hostname": "v1.example.invalid",
+            "/Reporting/FreeDV/RADEV2/Hostname": "v2.example.invalid", "/Reporting/FreeDV/UseTls": 0,
             "/Reporting/FreeDV/UseMetricDistances": 0, "/Reporting/DirectionAsCardinal": 1,
             "/Reporting/FreeDV/ForceReceiveOnly": 1, "/Reporting/UDP/Enable": 1,
             "/Reporting/UDP/Hostname": "192.0.2.1", "/Reporting/UDP/Port": 2238,
@@ -1361,6 +1363,7 @@ def test_reporting():
         open_settings(app, "Reporting")
         check_values(app, {
             "ckboxReportingEnable": True, "txt_callsign": "AA1ZZZ", "txt_grid_square": "DM12",
+            "freedvReporterHostname": "v1.example.invalid", "freedvReporterV2Hostname": "v2.example.invalid",
             "ckboxManualFrequencyReporting": True, "ckboxPskReporterEnable": False,
             "ckboxFreeDVReporterEnable": True, "ckboxUDPReportingEnable": True, "udpHostname": "192.0.2.1",
             "udpPort": "2238", "ckboxUDPBroadcastEnable": True, "udpBroadcastAddress": "224.0.0.2",
@@ -1824,9 +1827,9 @@ def test_invalid_callsign():
                 check_values(app, {"txt_callsign": junk})
             press_cancel(app)
 
-        # What the server accepts goes through as it was typed. ("/" can't be
-        # typed - see Callsign.h - but one put in some other way is kept.)
-        for callsign in ["W1AW", "2E0ABC", "3DA0RU", "k1abc", "K1ABC/P", "VE3/K1ABC"]:
+        # Compound callsigns with "/" are accepted by both the entry validator
+        # and the reporting format, independently of the selected RADE mode.
+        for callsign in ["W1AW", "2E0ABC", "3DA0RU", "k1abc", "K1ABC/P", "VE3/K1ABC", "EA8/G4ABC/P"]:
             open_settings(app, "Reporting")
             set_value(app, "txt_callsign", callsign)
             check_callsign_flagged(app, False)
@@ -2053,7 +2056,7 @@ def test_while_running():
     radio say so."""
     reporting = ["ckboxReportingEnable", "txt_callsign", "txt_grid_square", "ckboxManualFrequencyReporting",
                  "ckboxPskReporterEnable", "ckboxFreeDVReporterEnable", "useMetricDistances",
-                 "freedvReporterHostname", "ckboxFreeDVReporterUseTls", "ckboxFreeDVReporterForceReceiveOnly",
+                 "freedvReporterHostname", "freedvReporterV2Hostname", "ckboxFreeDVReporterUseTls", "ckboxFreeDVReporterForceReceiveOnly",
                  "useCardinalDirections", "ckboxUDPReportingEnable", "ckboxUDPBroadcastEnable",
                  "ckbox_use_utc_time"]
     rig_control = ["ckboxEnableFreqModeChanges", "ckboxEnableFreqChangesOnly", "ckboxNoFreqModeChanges",

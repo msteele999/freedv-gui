@@ -34,6 +34,8 @@
 #include <future>
 #include <atomic>
 
+#include "mistune_state.h"
+
 #include "pipeline/modem_stats.h"
 
 // RADE required include files
@@ -45,10 +47,14 @@
 #include "freedv_sanitizers.h"
 #include "util/realtime_fp.h"
 #include "util/GenericFIFO.h"
+#include "config/RadeMode.h"
+#include "pipeline/radev2/rade_v2_text.h"
 
 class IPipelineStep;
 class RADETransmitStep;
 class RADEReceiveStep;
+class RADEV2TransmitStep;
+class RADEV2ReceiveStep;
 
 class FreeDVInterface
 {
@@ -56,7 +62,10 @@ public:
     FreeDVInterface();
     virtual ~FreeDVInterface();
     
-    bool start(int fifoSizeMs, bool usingReliableText, bool verbose = false);
+    // False means invalid mode, already running, or codec initialization failed.
+    // No mode fallback is performed. Call only with the processing threads stopped.
+    bool start(int fifoSizeMs, bool usingReliableText, bool verbose = false,
+               RadeMode mode = RadeMode::RADEV1);
     void stop();
     bool isRunning() const { return rade_.load() != nullptr; }
     
@@ -71,6 +80,8 @@ public:
     int getErrorPattern(short** outputPattern);
     
     int getSync() const;
+    MistuneState getMistuneState() const;
+
     void setSync(int val) FREEDV_NONBLOCKING;
     
     void setTextCallbackFn(void (*rxFunc)(void *, char), char (*txFunc)(void *));
@@ -144,15 +155,19 @@ private:
     rade_speech_dec* speechDec_;
     rade_speech_enc* speechEnc_;
     RADETransmitStep *radeTxStep_;
+    RADEV2TransmitStep *radeV2TxStep_;
+    std::atomic<RadeMode> activeMode_;
     std::atomic<int> sync_;
+    std::atomic<int> mistuneState_;
     std::atomic<int> radeSnr_;
     std::atomic<float> rxFreqOffset_; // published by the RX thread for the GUI
     rade_text_t radeTextPtr_;
+    rade_v2_text_t radeV2TextPtr_;
     
     static constexpr int RELIABLE_TEXT_FIFO_SIZE = 64;
     GenericFIFO<char> reliableTextFifo_;
 
-    void radeSyncFn_(RADEReceiveStep* step) FREEDV_NONBLOCKING;
+    void publishRxState_(int sync, int snr) FREEDV_NONBLOCKING;
 };
 
 #endif // FREEDV_INTERFACE_H

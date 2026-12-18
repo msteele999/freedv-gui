@@ -27,6 +27,83 @@ std::unique_ptr<wxFileConfig> makeTestConfig(wxString const& contents = "")
     return makeConfig(wxString(BASE_CONFIG) + contents);
 }
 
+bool radeModeDefaultsAndValidation()
+{
+    FreeDVConfiguration settings;
+    if (settings.getSelectedRadeMode() != RadeMode::RADEV1) return false;
+    for (const auto value : {"", "0", "-1", "3", "999999", "invalid", "2junk"})
+    {
+        auto config = makeTestConfig();
+        if (*value) config->Write("/Modem/SelectedRadeMode", value);
+        // A profile without a valid value must reset a previous V2 selection.
+        settings.setSelectedRadeMode(RadeMode::RADEV2);
+        settings.load(config.get());
+        if (settings.getSelectedRadeMode() != RadeMode::RADEV1) return false;
+    }
+    settings.setSelectedRadeMode(static_cast<RadeMode>(-1));
+    return settings.getSelectedRadeMode() == RadeMode::RADEV1 &&
+        RadeModes::CanStart(RadeMode::RADEV1) && RadeModes::CanStart(RadeMode::RADEV2) &&
+        !RadeModes::CanStart(static_cast<RadeMode>(-1)) &&
+        check("V1 display", wxString(RadeModes::DisplayName(RadeMode::RADEV1)), "RADEV1") &&
+        check("V2 display", wxString(RadeModes::DisplayName(RadeMode::RADEV2)), "RADEV2 (experimental)");
+}
+
+bool radeModesSurviveRestart()
+{
+    for (const auto mode : RadeModes::selectable)
+    {
+        auto config = makeTestConfig("[Unrelated]\nKeep=preserve me\n");
+        FreeDVConfiguration first;
+        first.load(config.get());
+        first.setSelectedRadeMode(mode);
+        first.save(config.get());
+        auto disk = reload(*config);
+        FreeDVConfiguration second;
+        second.load(disk.get());
+        long stored = 0;
+        disk->Read("/Modem/SelectedRadeMode", &stored);
+        if (second.getSelectedRadeMode() != mode || stored != static_cast<long>(mode) ||
+            disk->Read("/Unrelated/Keep", "") != "preserve me") return false;
+    }
+    return true;
+}
+
+bool radioSidebandDefaultsAndValidation()
+{
+    FreeDVConfiguration settings;
+    if (settings.getRadioSideband() != RadioSideband::Default) return false;
+    for (const auto value : {"", "-1", "2", "999999", "invalid", "1junk"})
+    {
+        auto config = makeTestConfig();
+        if (*value) config->Write("/Modem/RadioSideband", value);
+        settings.setRadioSideband(RadioSideband::LSB);
+        settings.load(config.get());
+        if (settings.getRadioSideband() != RadioSideband::Default) return false;
+    }
+    settings.setRadioSideband(static_cast<RadioSideband>(-1));
+    return settings.getRadioSideband() == RadioSideband::Default;
+}
+
+bool radioSidebandSurvivesRestartForBothProtocols()
+{
+    for (const auto mode : RadeModes::selectable)
+        for (const auto sideband : {RadioSideband::Default, RadioSideband::LSB})
+        {
+            auto config = makeTestConfig("[Unrelated]\nKeep=preserve me\n");
+            FreeDVConfiguration first;
+            first.load(config.get());
+            first.setSelectedRadeMode(mode);
+            first.setRadioSideband(sideband);
+            first.save(config.get());
+            auto disk = reload(*config);
+            FreeDVConfiguration second;
+            second.load(disk.get());
+            if (second.getRadioSideband() != sideband || second.getSelectedRadeMode() != mode ||
+                disk->Read("/Unrelated/Keep", "") != "preserve me") return false;
+        }
+    return true;
+}
+
 bool audioSampleRatesDefaultToUnset()
 {
     auto config = makeTestConfig();
@@ -223,6 +300,107 @@ bool reportingCurrentSettingsTakePrecedence()
     return result;
 }
 
+bool reporterHostsAreIndependent()
+{
+    auto config = makeTestConfig("[Reporting/FreeDV]\nHostname=custom-v1.example\nUseTls=0\n");
+    ReportingConfiguration reporting;
+    reporting.load(config.get());
+    bool result = true;
+    result &= check("legacy V1 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "custom-v1.example");
+    result &= check("default V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
+    result &= check("legacy TLS", reporting.freedvReporterUseTls.get(), false);
+    reporting.freedvReporterV2Hostname = "custom-v2.example";
+    reporting.freedvReporterEnabled = false;
+    reporting.freedvReporterForcedOff = true;
+    reporting.save(config.get());
+    auto disk = reload(*config);
+    ReportingConfiguration after;
+    after.load(disk.get());
+    result &= check("saved V1 hostname", disk->Read("/Reporting/FreeDV/Hostname", ""), "custom-v1.example");
+    result &= check("saved V2 hostname", disk->Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "custom-v2.example");
+    for (const auto mode : {RadeMode::RADEV2, RadeMode::RADEV1, RadeMode::RADEV2})
+    {
+        result &= check("routing after reload", after.getFreeDVReporterHostname(mode),
+            mode == RadeMode::RADEV2 ? "custom-v2.example" : "custom-v1.example");
+    }
+    after.freedvReporterHostname = "changed-v1.example";
+    result &= check("editing V1 preserves V2", after.freedvReporterV2Hostname.get(), "custom-v2.example");
+    result &= check("TLS preserved", after.freedvReporterUseTls.get(), false);
+    result &= check("global Reporter disabled", after.freedvReporterEnabled.get(), false);
+    result &= check("global Reporter hidden", after.freedvReporterForcedOff.get(), true);
+    return result;
+}
+
+// Observe persistence requests while keeping tests on the existing in-memory
+// configuration stream. reload() below serializes that stream as a restart.
+class ReporterMigrationConfig : public wxFileConfig
+{
+public:
+    explicit ReporterMigrationConfig(wxInputStream& stream) : wxFileConfig(stream) {}
+    bool Flush(bool currentOnly = false) override
+    {
+        ++flushCount;
+        return wxFileConfig::Flush(currentOnly);
+    }
+    unsigned flushCount = 0;
+};
+
+bool reporterFormerV2DefaultMigrates()
+{
+    wxStringInputStream stream(wxString(BASE_CONFIG) +
+        "[Reporting/FreeDV]\nHostname=custom-v1.example\nUseTls=0\n"
+        "[Reporting/FreeDV/RADEV2]\nHostname=reporter-radev2.k6aq.net\n"
+        "[Unrelated]\nKeep=preserve me\n");
+    ReporterMigrationConfig config(stream);
+    ReportingConfiguration reporting;
+    reporting.load(&config);
+    bool result = true;
+    result &= check("migrated V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
+    result &= check("migration written during load", config.Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "qso.freedv.org");
+    result &= check("migration flushed during load", config.flushCount, 1u);
+    result &= check("V1 preserved during migration", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "custom-v1.example");
+    result &= check("TLS preserved during migration", reporting.freedvReporterUseTls.get(), false);
+    result &= check("unrelated setting preserved", config.Read("/Unrelated/Keep", ""), "preserve me");
+    const wxString migrated = contentsOf(config);
+    reporting.load(&config);
+    result &= check("second load does not flush", config.flushCount, 1u);
+    result &= check("second load is unchanged", contentsOf(config), migrated);
+    // No ReportingConfiguration::save() call: load itself must persist migration.
+    auto disk = reload(config);
+    ReportingConfiguration after;
+    after.load(disk.get());
+    result &= check("migrated V2 after restart", after.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
+    result &= check("restart is unchanged", contentsOf(*disk), migrated);
+    after.save(disk.get());
+    auto saved = reload(*disk);
+    result &= check("migrated value survives normal save", saved->Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "qso.freedv.org");
+    return result;
+}
+
+bool reporterCustomHostsDoNotMigrate()
+{
+    bool result = true;
+    for (const char* hostname : {"custom-v2.example", "qso.freedv.org", "",
+            "reporter-radev2.k6aq.net:443", "REPORTER-RADEV2.K6AQ.NET", "$FREEDV_CUSTOM_REPORTER"})
+    {
+        wxStringInputStream stream(wxString(BASE_CONFIG) +
+            "[Reporting/FreeDV]\nHostname=reporter-radev2.k6aq.net\n"
+            "[Reporting/FreeDV/RADEV2]\nHostname=" + wxString::FromUTF8(hostname) + "\n");
+        ReporterMigrationConfig config(stream);
+        ReportingConfiguration reporting;
+        reporting.load(&config);
+        result &= check("custom V2 preserved", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), hostname);
+        result &= check("former V2 default in V1 is preserved", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "reporter-radev2.k6aq.net");
+        result &= check("custom V2 does not flush migration", config.flushCount, 0u);
+        reporting.save(&config);
+        auto disk = reload(config);
+        ReportingConfiguration after;
+        after.load(disk.get());
+        result &= check("custom V2 survives restart", after.getFreeDVReporterHostname(RadeMode::RADEV2), hostname);
+    }
+    return result;
+}
+
 bool reportingDefaultsWithNothingConfigured()
 {
     auto config = makeTestConfig();
@@ -235,6 +413,13 @@ bool reportingDefaultsWithNothingConfigured()
     result &= check("grid square", reporting.reportingGridSquare.get(), "");
     result &= check("frequency", reporting.reportingFrequency.get(), (uint64_t)0);
     result &= check("CSV log path", reporting.csvLogFilePath.get(), "/nonexistent/freedv_rx_log.csv");
+    result &= check("default V1 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV1), "qso.freedv.org");
+    result &= check("default V2 hostname", reporting.getFreeDVReporterHostname(RadeMode::RADEV2), "qso.freedv.org");
+    result &= check("default TLS", reporting.freedvReporterUseTls.get(), true);
+    reporting.save(config.get());
+    auto disk = reload(*config);
+    result &= check("saved default V1", disk->Read("/Reporting/FreeDV/Hostname", ""), "qso.freedv.org");
+    result &= check("saved default V2", disk->Read("/Reporting/FreeDV/RADEV2/Hostname", ""), "qso.freedv.org");
     return result;
 }
 
@@ -736,6 +921,10 @@ int main()
         return -1;
     }
 
+    executeTestCase("radeModeDefaultsAndValidation", radeModeDefaultsAndValidation);
+    executeTestCase("radeModesSurviveRestart", radeModesSurviveRestart);
+    executeTestCase("radioSidebandDefaultsAndValidation", radioSidebandDefaultsAndValidation);
+    executeTestCase("radioSidebandSurvivesRestartForBothProtocols", radioSidebandSurvivesRestartForBothProtocols);
     executeTestCase("audioSampleRatesDefaultToUnset", audioSampleRatesDefaultToUnset);
     executeTestCase("audioSampleRatesMigrateFromPerCardRates", audioSampleRatesMigrateFromPerCardRates);
     executeTestCase("audioPerDirectionRatesTakePrecedence", audioPerDirectionRatesTakePrecedence);
@@ -745,6 +934,9 @@ int main()
     executeTestCase("equalizerSettingsSurviveRestart", equalizerSettingsSurviveRestart);
     executeTestCase("reportingMigratesFromPskReporterSettings", reportingMigratesFromPskReporterSettings);
     executeTestCase("reportingCurrentSettingsTakePrecedence", reportingCurrentSettingsTakePrecedence);
+    executeTestCase("reporterHostsAreIndependent", reporterHostsAreIndependent);
+    executeTestCase("reporterFormerV2DefaultMigrates", reporterFormerV2DefaultMigrates);
+    executeTestCase("reporterCustomHostsDoNotMigrate", reporterCustomHostsDoNotMigrate);
     executeTestCase("reportingDefaultsWithNothingConfigured", reportingDefaultsWithNothingConfigured);
 #if defined(__linux__)
     executeTestCase("csvLogPathDefaultsToXdgDataHome", csvLogPathDefaultsToXdgDataHome);

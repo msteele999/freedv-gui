@@ -137,6 +137,9 @@ if(APPLE)
         set(FREEDV_BUNDLE_BUILD_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${W2MWS_RELEASE_NUMBER}")
         set(FREEDV_BUNDLE_RELEASE_VERSION "${FreeDV_VERSION}-${FREEDV_VERSION_TAG}-W2MWS.${W2MWS_RELEASE_NUMBER}")
     endif()
+    if(FREEDV_BUILD_VERSION_OVERRIDE)
+        set(FREEDV_BUNDLE_RELEASE_VERSION "${FREEDV_DISPLAY_VERSION}")
+    endif()
     set_target_properties(FreeDV PROPERTIES
         BUNDLE True
         MACOSX_BUNDLE_GUI_IDENTIFIER "${FREEDV_APPLICATION_IDENTIFIER}"
@@ -359,7 +362,6 @@ if(APPLE)
         set(SANITIZER_LIB_NAME libclang_rt.asan_osx_dynamic.dylib)
     endif()
 
-    # Get folder containing libasan so we don't need to enter it to macdylibbundler.
     execute_process(
         COMMAND ${CMAKE_C_COMPILER} -print-file-name=${SANITIZER_LIB_NAME}
         OUTPUT_VARIABLE CLANG_SANITIZER_FILE

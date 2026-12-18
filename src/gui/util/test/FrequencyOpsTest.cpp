@@ -112,6 +112,35 @@ bool upperSidebandJustOutside60MetersDigital()
     return result;
 }
 
+bool radioSidebandOverride()
+{
+    for (const uint64_t frequency : {1997000ULL, 5250000ULL, 5450000ULL, 7177000ULL,
+                                   9999999ULL, 10000000ULL, 14236000ULL, 144200000ULL})
+    {
+        for (const bool analogModes : {false, true})
+        {
+            if (GetModeForFrequency(frequency, analogModes, false, RadioSideband::LSB) !=
+                (analogModes ? Mode::LSB : Mode::DIGL)) return false;
+            if (GetModeForFrequency(frequency, analogModes, false, RadioSideband::Default) !=
+                (analogModes ? Mode::USB : Mode::DIGU)) return false;
+            // Voice policy, including 60m and the 10MHz boundary, is invariant.
+            if (GetModeForFrequency(frequency, analogModes, true, RadioSideband::LSB) !=
+                GetModeForFrequency(frequency, analogModes, true)) return false;
+        }
+    }
+    return true;
+}
+
+bool radioModeLabels()
+{
+    return std::string(RadioSidebandModeLabel(Mode::DIGU)) == "DIG-U" &&
+        std::string(RadioSidebandModeLabel(Mode::DIGL)) == "DIG-L" &&
+        std::string(RadioSidebandModeLabel(Mode::USB)) == "USB" &&
+        std::string(RadioSidebandModeLabel(Mode::LSB)) == "LSB" &&
+        std::string(RadioSidebandModeLabel(Mode::UNKNOWN)) == "Unknown" &&
+        std::string(RadioSidebandModeLabel(Mode::FM)) == "Unknown";
+}
+
 // Going to a station on the sideband it's said it's on: that sideband,
 // whatever the band's usual one, in the same kind of mode (data or not) as
 // GetModeForFrequency() would use. Not known: as GetModeForFrequency().
@@ -132,6 +161,12 @@ bool followsGivenSideband()
                            (analogMode ? HamlibRigController::USB : HamlibRigController::DIGU));
                 result &= (GetModeForSideband(frequency, Sideband::UNKNOWN, useAnalog, inAnalog) ==
                            GetModeForFrequency(frequency, useAnalog, inAnalog));
+                result &= (GetModeForSideband(frequency, Sideband::UNKNOWN, useAnalog, inAnalog, RadioSideband::LSB) ==
+                           GetModeForFrequency(frequency, useAnalog, inAnalog, RadioSideband::LSB));
+                // Explicit digital LSB wins over a peer's USB; analog follows
+                // the peer as before and does not inherit the digital override.
+                result &= (GetModeForSideband(frequency, Sideband::USB, useAnalog, inAnalog, RadioSideband::LSB) ==
+                           (inAnalog ? Mode::USB : (useAnalog ? Mode::LSB : Mode::DIGL)));
             }
         }
     }
@@ -149,6 +184,8 @@ bool lowerSidebandModes()
 
 int main()
 {
+    executeTestCase("radioSidebandOverride", radioSidebandOverride);
+    executeTestCase("radioModeLabels", radioModeLabels);
     executeTestCase("lowerSidebandBelow10MHzAnalog", lowerSidebandBelow10MHzAnalog);
     executeTestCase("upperSidebandBelow10MHzDigital", upperSidebandBelow10MHzDigital);
     executeTestCase("upperSidebandFrom10MHzAnalog", upperSidebandFrom10MHzAnalog);

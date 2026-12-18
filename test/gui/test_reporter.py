@@ -302,19 +302,19 @@ def test_stations():
             check(12000 < number(row[DISTANCE]) < 14000, "VK5DGR is %s km from DM12" % row[DISTANCE])
 
             # Transmitting...
-            k1abc.transmit("RADEV1", True)
+            k1abc.transmit("RADEV2", True)
             wait_for_cell(app, "K1ABC", STATUS, "TX")
-            wait_for_cell(app, "K1ABC", TX_MODE, "RADEV1")
+            wait_for_cell(app, "K1ABC", TX_MODE, "RADEV2")
             wait_for_color(app, "K1ABC", TX_COLOR)
             wait_for_cell(app, "K1ABC", LAST_TX, lambda text: text != "")
 
             # ...and being received by someone, which highlights the receiver.
-            vk5dgr.receive("K1ABC", "RADEV1", 7)
+            vk5dgr.receive("K1ABC", "RADEV2", 7)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "K1ABC")
             wait_for_cell(app, "VK5DGR", SNR, lambda text: text.strip() in ("7", "7.0"))
             wait_for_color(app, "VK5DGR", RX_COLOR)
 
-            k1abc.transmit("RADEV1", False)
+            k1abc.transmit("RADEV2", False)
             wait_for_cell(app, "K1ABC", STATUS, "RX")
             wait_for_color(app, "K1ABC", lambda color: color != TX_COLOR)
 
@@ -1038,7 +1038,7 @@ def test_qsy():
             quit_and_check_log(app)
 
 
-def test_row_actions():
+def test_row_actions(sideband=0):
     """What can be done to a station in the list with the mouse, other than
     selecting it: looking it up, copying its message and tuning to it."""
     with audio_devices(), ReporterServer() as server:
@@ -1052,12 +1052,12 @@ def test_row_actions():
         settings = reporter_settings(server.hostname)
         settings.update(audio_settings())
         settings.update({"/Reporting/ManualFrequencyReporting": False, "/Hamlib/UseForPTT": True,
-                         "/Hamlib/RigNameStr": "Hamlib Dummy"})
+                         "/Hamlib/RigNameStr": "Hamlib Dummy", "/Modem/RadioSideband": sideband})
         with freedvtest.start(settings=settings) as app:
             open_reporter(app)
             wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
             wait_for_cell(app, "K1ABC", MESSAGE, "Calling CQ on 40m")
-            vk5dgr.receive("K1ABC", "RADEV1", 5)
+            vk5dgr.receive("K1ABC", "RADEV2", 5)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "K1ABC")
 
             lookups = ["Lookup via QRZ", "Lookup via HamQTH", "Lookup via HamCall"]
@@ -1155,6 +1155,8 @@ def test_row_actions():
             app.activate_row(LIST, (CALLSIGN, "K1ABC"))
             app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == "7.1770", timeout=15,
                            description="FreeDV's radio to be tuned to K1ABC's frequency")
+            app.wait_until(lambda: app.get("main.textRadioSidebandMode")["label"] ==
+                           ("DIG-L" if sideband else "DIG-U"), description="Reporter-selected radio sideband")
             # (Followed by the radio's sideband, with a server that passes
             # that on.)
             wait_for_cell(app, CALLSIGN_OF_FREEDV, FREQUENCY, lambda text: text.split(" ")[0] == "7.1770", timeout=45)
@@ -1582,19 +1584,19 @@ def test_sort_every_column():
         with freedvtest.start(settings=reporter_settings(server.hostname)) as app:
             open_reporter(app)
             wait_for_callsigns(app, ["VK5DGR", "K1ABC", "W6XYZ"])
-            k1abc.transmit("RADEV1", True)
+            k1abc.transmit("RADEV2", True)
             wait_for_cell(app, "K1ABC", STATUS, "TX")
-            k1abc.transmit("RADEV1", False)
+            k1abc.transmit("RADEV2", False)
             wait_for_cell(app, "K1ABC", STATUS, "RX")
             # (W6XYZ a moment later, so that when each last transmitted differs.)
             time.sleep(1.1)
-            w6xyz.transmit("RADEV1", True)
+            w6xyz.transmit("RADEV2", True)
             wait_for_cell(app, "W6XYZ", STATUS, "TX")
-            w6xyz.transmit("RADEV1", False)
+            w6xyz.transmit("RADEV2", False)
             wait_for_cell(app, "W6XYZ", STATUS, "RX")
-            vk5dgr.receive("K1ABC", "RADEV1", 12)
+            vk5dgr.receive("K1ABC", "RADEV2", 12)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "K1ABC")
-            w6xyz.receive("AB1CD", "RADEV1", 3)
+            w6xyz.receive("AB1CD", "RADEV2", 3)
             wait_for_cell(app, "W6XYZ", RX_CALLSIGN, "AB1CD")
 
             # Where sorting by a column is known to put them.
@@ -1784,22 +1786,22 @@ def test_sorted_updates():
 
             # Who's transmitting
             sort_by(STATUS)
-            k1abc.transmit("RADEV1", True)
+            k1abc.transmit("RADEV2", True)
             wait_for_cell(app, "K1ABC", STATUS, "TX")
             wait_for_order("VK5DGR", "K1ABC", "K1ABC began transmitting")       # RX, TX
-            vk5dgr.transmit("RADEV1", True)
+            vk5dgr.transmit("RADEV2", True)
             wait_for_cell(app, "VK5DGR", STATUS, "TX")
-            k1abc.transmit("RADEV1", False)
+            k1abc.transmit("RADEV2", False)
             wait_for_cell(app, "K1ABC", STATUS, "RX")
             wait_for_order("K1ABC", "VK5DGR", "they swapped over")
-            vk5dgr.transmit("RADEV1", False)
+            vk5dgr.transmit("RADEV2", False)
             wait_for_cell(app, "VK5DGR", STATUS, "RX")
 
             # The mode last transmitted in
             sort_by(TX_MODE)
-            transmit(k1abc, "RADEV1")
+            transmit(k1abc, "RADEV2")
             transmit(vk5dgr, "700D")
-            wait_for_order("VK5DGR", "K1ABC", "transmitting in 700D and RADEV1")
+            wait_for_order("VK5DGR", "K1ABC", "transmitting in 700D and RADEV2")
             transmit(vk5dgr, "RADEV2")
             wait_for_cell(app, "VK5DGR", TX_MODE, "RADEV2")
             wait_for_order("K1ABC", "VK5DGR", "VK5DGR changed to RADEV2")
@@ -1810,27 +1812,27 @@ def test_sorted_updates():
             sort_by(LAST_TX)
             wait_for_order("K1ABC", "VK5DGR", "sorting by last transmission")
             time.sleep(1.1)
-            transmit(k1abc, "RADEV1")
+            transmit(k1abc, "RADEV2")
             wait_for_order("VK5DGR", "K1ABC", "K1ABC transmitted again")
 
             # Who they last received, and how well
             sort_by(RX_CALLSIGN)
-            k1abc.receive("ZL1ZZ", "RADEV1", 20)
+            k1abc.receive("ZL1ZZ", "RADEV2", 20)
             wait_for_cell(app, "K1ABC", RX_CALLSIGN, "ZL1ZZ")
-            vk5dgr.receive("AA1AA", "RADEV1", -3)
+            vk5dgr.receive("AA1AA", "RADEV2", -3)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "AA1AA")
             wait_for_order("VK5DGR", "K1ABC", "receiving AA1AA and ZL1ZZ")
-            vk5dgr.receive("ZZ9ZZ", "RADEV1", -3)
+            vk5dgr.receive("ZZ9ZZ", "RADEV2", -3)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "ZZ9ZZ")
             wait_for_order("K1ABC", "VK5DGR", "VK5DGR received ZZ9ZZ")
-            vk5dgr.receive("ZZ9ZZ", "RADEV1", -3)  # the same again
+            vk5dgr.receive("ZZ9ZZ", "RADEV2", -3)  # the same again
 
             sort_by(SNR)
             wait_for_order("VK5DGR", "K1ABC", "sorting by SNR")                 # -3, 20
-            vk5dgr.receive("ZZ9ZZ", "RADEV1", 25)
+            vk5dgr.receive("ZZ9ZZ", "RADEV2", 25)
             wait_for_cell(app, "VK5DGR", SNR, lambda text: text.strip() in ("25", "25.0"))
             wait_for_order("K1ABC", "VK5DGR", "VK5DGR's SNR rose to 25")
-            vk5dgr.receive("ZZ9ZZ", "RADEV1", 25)
+            vk5dgr.receive("ZZ9ZZ", "RADEV2", 25)
 
             # Receiving nothing in particular (as after changing frequency)
             # clears who and how well, sorted by either.
@@ -2171,9 +2173,9 @@ def test_numeric_filters():
             with freedvtest.start(settings=settings) as app:
                 open_reporter(app)
                 wait_for_callsigns(app, everyone)
-                k1abc.receive("W6XYZ", "RADEV1", 12)
-                vk5dgr.receive("W6XYZ", "RADEV1", -2)
-                w6xyz.receive("K1ABC", "RADEV1", 5)
+                k1abc.receive("W6XYZ", "RADEV2", 12)
+                vk5dgr.receive("W6XYZ", "RADEV2", -2)
+                w6xyz.receive("K1ABC", "RADEV2", 5)
                 wait_for_cell(app, "W6XYZ", RX_CALLSIGN, "K1ABC")
                 wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "W6XYZ")
 
@@ -2291,9 +2293,9 @@ def test_text_filters():
         with freedvtest.start(settings=reporter_settings(server.hostname)) as app:
             open_reporter(app)
             wait_for_callsigns(app, everyone)
-            k1abc.transmit("RADEV1", True)
+            k1abc.transmit("RADEV2", True)
             wait_for_cell(app, "K1ABC", STATUS, "TX")
-            vk5dgr.receive("K1ABC", "RADEV1", 9)
+            vk5dgr.receive("K1ABC", "RADEV2", 9)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "K1ABC")
             wait_for_cell(app, "W6XYZ", MESSAGE, "Listening")
 
@@ -2303,7 +2305,7 @@ def test_text_filters():
                     (LOCATOR, not_equal, "FN42", ["VK5DGR", "W6XYZ"]),
                     (VERSION, equal, "alpha 2", ["W6XYZ"]),
                     (VERSION, after, "alpha 1", ["K1ABC", "W6XYZ"]),    # in alphabetical order
-                    (TX_MODE, equal, "RADEV1", ["K1ABC"]),
+                    (TX_MODE, equal, "RADEV2", ["K1ABC"]),
                     (STATUS, equal, "RX Only", ["VK5DGR"]),
                     (STATUS, equal, "TX", ["K1ABC"]),
                     (MESSAGE, equal, "listening", ["W6XYZ"]),
@@ -2788,9 +2790,9 @@ def test_connection_burst():
                     elif action < 0.65:
                         stations[callsign].set_frequency(rng.choice(frequencies))
                     elif action < 0.75:
-                        stations[callsign].transmit("RADEV1", rng.random() < 0.5)
+                        stations[callsign].transmit("RADEV2", rng.random() < 0.5)
                     elif action < 0.82:
-                        stations[callsign].receive(rng.choice(sorted(stations)), "RADEV1", rng.randrange(-5, 30))
+                        stations[callsign].receive(rng.choice(sorted(stations)), "RADEV2", rng.randrange(-5, 30))
                     elif action < 0.88:
                         stations[callsign].set_message(rng.choice(["", "CQ", "QRV", "testing 1 2 3"]))
                     elif action < 0.94:
@@ -2842,7 +2844,6 @@ def test_connection_burst():
             quit_and_check_log(app)
 
 
-
 def test_frequency_in_khz():
     """The list when frequencies are reported in kHz rather than MHz:
     cells and filter comparisons both use the chosen unit."""
@@ -2880,6 +2881,138 @@ def test_frequency_in_khz():
             wait_for_cell(app, "K1ABC", FREQUENCY, lambda text: text.replace(",", "") == "3500.0")
 
             quit_and_check_log(app)
+
+def test_mode_specific_servers():
+    """Both startup modes and repeated switches isolate the window and socket."""
+    with ReporterServer() as v1, ReporterServer() as v2:
+        stations = [v1.station("K1ABC", "FN42"), v2.station("VK5DGR", "PF95")]
+        for station in stations:
+            station.set_frequency(FREQUENCY_OF_FREEDV)
+        for initial in (0, 1):
+            settings = reporter_settings(v1.hostname, **{
+                "/Reporting/FreeDV/RADEV2/Hostname": v2.hostname,
+                "/Modem/SelectedRadeMode": initial + 1,
+            })
+            with freedvtest.start(settings=settings) as app:
+                open_reporter(app)
+                wait_for_callsigns(app, [stations[initial].callsign])
+                for index in (1 - initial, initial, 1 - initial):
+                    previous_callsign = stations[1 - index].callsign
+                    stations[1 - index].set_message("Old server update before switching")
+                    app.set_value("main.choiceRadeMode", index=index)
+                    check(previous_callsign not in callsigns(app), "Old server's row survived the switch")
+                    wait_for_callsigns(app, [stations[index].callsign])
+                    expected_counts = (1, 0) if index == 0 else (0, 1)
+                    app.wait_until(lambda: (v1.freedv_connection_count, v2.freedv_connection_count) == expected_counts,
+                                   timeout=15, description="one connection to only the selected server")
+                    stations[1 - index].set_message("Old server update after switching")
+                    stations[index].set_message("Selected server update")
+                    wait_for_cell(app, stations[index].callsign, MESSAGE, "Selected server update")
+                    check_equal(callsigns(app), [stations[index].callsign], "Window data sources mixed")
+                    saved = freedvtest.read_config(app.config_path)
+                    check_equal(saved["/Reporting/FreeDV/Hostname"], v1.hostname, "V1 hostname changed")
+                    check_equal(saved["/Reporting/FreeDV/RADEV2/Hostname"], v2.hostname, "V2 hostname changed")
+                quit_and_check_log(app)
+            # No connection may outlive the app between startup cases.
+            deadline = time.monotonic() + 15
+            while (v1.freedv_connection_count or v2.freedv_connection_count) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            check_equal((v1.freedv_connection_count, v2.freedv_connection_count), (0, 0), "Connections after quit")
+
+
+def test_mode_specific_reporting():
+    """Outbound reports follow the selected server across V1/V2/V1 sessions."""
+    with audio_devices(), ReporterServer() as v1, ReporterServer() as v2:
+        watchers = [v1.viewer(), v2.viewer()]
+        settings = reporter_settings(v1.hostname, **{
+            "/Reporting/FreeDV/RADEV2/Hostname": v2.hostname,
+            "/Modem/SelectedRadeMode": 1,
+        })
+        settings.update(audio_settings())
+        with freedvtest.start(settings=settings) as app:
+            open_reporter(app)
+            for step, index in enumerate((0, 1, 0)):
+                app.set_value("main.choiceRadeMode", index=index)
+                expected_counts = (1, 0) if index == 0 else (0, 1)
+                app.wait_until(lambda: (v1.freedv_connection_count, v2.freedv_connection_count) == expected_counts,
+                               timeout=15, description="old socket shutdown before reporting")
+                old_messages = list(watchers[1 - index].events("message_update", CALLSIGN_OF_FREEDV))
+                start_modem(app)
+                app.wait_until(lambda: CALLSIGN_OF_FREEDV in watchers[index].callsigns(), timeout=15,
+                               description="FreeDV to report to its mode's server")
+                check(CALLSIGN_OF_FREEDV not in watchers[1 - index].callsigns(), "Listed on both servers")
+                message = "Mode-specific report %d" % step
+                app.set_value("reporter.cbStatusMessage", message)
+                app.click("reporter.btnSend")
+                watchers[index].wait_for_event("message_update", CALLSIGN_OF_FREEDV,
+                                               lambda data: data["message"] == message)
+                check_equal(watchers[1 - index].events("message_update", CALLSIGN_OF_FREEDV), old_messages,
+                            "Report reached the previous server")
+                stop_modem(app)
+                app.wait_until(lambda: CALLSIGN_OF_FREEDV not in watchers[index].callsigns(), timeout=15,
+                               description="FreeDV to stop reporting before switching")
+            quit_and_check_log(app)
+
+    # Equal hostnames must still replace the session when the mode changes.
+    _check_shared_server_reporting()
+
+
+def _check_shared_server_reporting():
+    """Both startup modes and reconnects use one socket and the active mode."""
+    with audio_devices(), ReporterServer() as server:
+        viewer = server.viewer()
+        for initial in (0, 1):
+            settings = reporter_settings(server.hostname, **{
+                "/Reporting/FreeDV/RADEV2/Hostname": server.hostname,
+                "/Modem/SelectedRadeMode": initial + 1,
+            })
+            settings.update(audio_settings())
+            with freedvtest.start(settings=settings) as app:
+                open_reporter(app)
+                previous_sid = None
+                for step, index in enumerate((initial, 1 - initial, initial)):
+                    mode = "RADEV1" if index == 0 else "RADEV2"
+                    app.set_value("main.choiceRadeMode", index=index)
+                    app.wait_until(lambda: server.freedv_connection_count == 1, timeout=15,
+                                   description="one connection to the shared server")
+                    start_modem(app)
+                    app.wait_until(lambda: viewer.callsigns() == [CALLSIGN_OF_FREEDV], timeout=15,
+                                   description="one visible station on the shared server")
+                    sid = viewer.sid_of(CALLSIGN_OF_FREEDV)
+                    check(sid != previous_sid, "Previous mode's Reporter session survived")
+                    viewer.wait_for_event("tx_report", CALLSIGN_OF_FREEDV,
+                                          lambda data: data["sid"] == sid and data["mode"] == mode)
+                    check_equal(server.freedv_connection_count, 1, "Shared server connection count")
+                    message = "Shared server %s step %d" % (mode, step)
+                    app.set_value("reporter.cbStatusMessage", message)
+                    app.click("reporter.btnSend")
+                    viewer.wait_for_event("message_update", CALLSIGN_OF_FREEDV,
+                                          lambda data: data["sid"] == sid and data["message"] == message)
+                    if step == 1:
+                        # The backend must also retain the active mode on a new
+                        # socket after an interruption of the shared endpoint.
+                        server.interrupt_freedv()
+                        app.wait_until(lambda: viewer.callsigns() == [CALLSIGN_OF_FREEDV] and
+                                       viewer.sid_of(CALLSIGN_OF_FREEDV) != sid, timeout=20,
+                                       description="replacement session after shared-server reconnect")
+                        sid = viewer.sid_of(CALLSIGN_OF_FREEDV)
+                        viewer.wait_for_event("tx_report", CALLSIGN_OF_FREEDV,
+                                              lambda data: data["sid"] == sid and data["mode"] == mode)
+                        app.wait_until(lambda: server.freedv_connection_count == 1, timeout=15,
+                                       description="one shared-server socket after reconnect")
+                    previous_sid = sid
+                    stop_modem(app)
+                    app.wait_until(lambda: viewer.callsigns() == [], timeout=15,
+                                   description="station hidden before the next mode")
+                    saved = freedvtest.read_config(app.config_path)
+                    for key in ("/Reporting/FreeDV/Hostname", "/Reporting/FreeDV/RADEV2/Hostname"):
+                        check_equal(saved[key], server.hostname, "Independent shared hostname changed")
+                quit_and_check_log(app)
+            deadline = time.monotonic() + 15
+            while server.freedv_connection_count and time.monotonic() < deadline:
+                time.sleep(0.05)
+            check_equal(server.freedv_connection_count, 0, "Shared-server connections after quit")
+
 
 def require_sidebands(viewer, callsign):
     """Skips the scenario if the server doesn't pass on the sideband of a
@@ -3202,6 +3335,8 @@ def test_sideband_analog():
 
 
 SCENARIOS = {
+    "mode_specific_servers": test_mode_specific_servers,
+    "mode_specific_reporting": test_mode_specific_reporting,
     "live_view": test_live_view,
     "stations": test_stations,
     "sorting": test_sorting,
@@ -3216,6 +3351,9 @@ SCENARIOS = {
     "status_message": test_status_message,
     "qsy": test_qsy,
     "row_actions": test_row_actions,
+    "row_actions_lsb": lambda: test_row_actions(1),
+
+
     "selected_row_then_removed": test_selected_row_then_removed,
     "turn_off": test_turn_off,
     "off_at_start": test_off_at_start,

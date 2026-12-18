@@ -19,16 +19,41 @@ on:
         type: string
       sanitizer-mode:
         description: >
-          true for the sanitizer-instrumented pass: tolerates a failure in
-          any one test step so the others still run, then fails the job
-          for real only if a sanitizer violation shows up in the logs.
+          Selects sanitizer artifacts and extended timeouts. Functional failures
+          and sanitizer diagnostics remain fatal; later tests still run.
         required: false
         type: boolean
         default: false
-      loss-threshold:
-        description: 'RADE loss threshold to pass to TestFreeDVRadeLoss.ps1'
-        required: true
+      mode-to-test:
+        description: 'Explicit mode for all three functional audio tests'
+        required: false
         type: string
+        default: 'RADEV1'
+      loss-threshold:
+        description: 'Existing RADEV1 upper threshold; required for V1 packaged checks'
+        required: false
+        type: string
+        default: ''
+      loss-baseline:
+        description: >
+          Software-only baseline RADE loss (from rade-loss-baseline), passed
+          to TestFreeDVRadeLoss.ps1, which allows baseline +/- 10%. Empty (e.g.
+          that job failed) fails the test, as Windows has no rade_c tools to
+          compute one with. The verification report quotes the baseline the
+          test used.
+        required: false
+        type: string
+        default: ''
+      rade-c-commit:
+        description: 'rade_c commit used for the loss baseline, for the RADE verification report'
+        required: false
+        type: string
+        default: ''
+      radae-commit:
+        description: 'radae commit used for the loss baseline, for the RADE verification report'
+        required: false
+        type: string
+        default: ''
 
 jobs:
   test:
@@ -39,6 +64,7 @@ jobs:
 
     runs-on: ${{ matrix.runner }}
     env:
+      RADE_TEST_MODE: ${{ inputs['mode-to-test'] }}
       # The radio path is on VAC and the mic/speaker on VB-Cable, not the other way
       # around: VB-Cable occasionally inserts ~10 ms of silence into its loop early in a
       # stream, which is a timing jump RADE loses sync on (a spurious fullduplex/rade_loss
@@ -86,9 +112,16 @@ jobs:
           Copy-Item -Path ${{github.workspace}}/test/freedv-ctest-fullduplex.conf.tmpl -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
           Copy-Item -Path ${{github.workspace}}/test/TestFreeDVReporting.ps1 -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
           Copy-Item -Path ${{github.workspace}}/test/freedv-ctest-reporting.conf.tmpl -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
-          Copy-Item -Path ${{github.workspace}}/test/hamlibserver.py -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
           Copy-Item -Path ${{github.workspace}}/test/TestFreeDVRadeLoss.ps1 -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
           Copy-Item -Path ${{github.workspace}}/test/freedv-ctest-loss.conf.tmpl -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
+
+    - name: Copy RADE verification report script to install folder
+      if: ${{ !inputs['sanitizer-mode'] }}
+      shell: pwsh
+      run: |
+          Copy-Item -Path ${{github.workspace}}/test/RadeVerificationReport.ps1 -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
+          Copy-Item -Path ${{github.workspace}}/test/rade_verification_report.py -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
+          Copy-Item -Path ${{github.workspace}}/test/rade_verification_report.md.in -Destination ${{github.workspace}}\FreeDV-Install-Location\bin
 
     - name: Copy sanitizer suppression files to install folder
       if: ${{ inputs['sanitizer-mode'] }}
@@ -119,7 +152,7 @@ jobs:
       if: ${{ !cancelled() }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
       run: |
-          .\TestFreeDVFullDuplex.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -ModeToTest RADEV1 -NumberOfRuns 1 *>&1 | Tee-Object -FilePath fullduplex.log
+          .\TestFreeDVFullDuplex.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -ModeToTest $env:RADE_TEST_MODE -NumberOfRuns 1 *>&1 | Tee-Object -FilePath fullduplex.log
 
     - name: Test RADE Loss
       id: test-rade-loss
@@ -127,8 +160,24 @@ jobs:
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
       if: ${{ !cancelled() }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
+      env:
+        LOSS_BASELINE: ${{ inputs['loss-baseline'] }}
+        LOSS_THRESHOLD: ${{ inputs['loss-threshold'] }}
+        RADE_RADAE_COMMIT: ${{ inputs['radae-commit'] }}
       run: |
-          .\TestFreeDVRadeLoss.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -LossThreshold ${{ inputs['loss-threshold'] }} *>&1 | Tee-Object -FilePath rade_loss.log
+          # Match the selected waveform without changing either parent's policy.
+          if ($env:RADE_TEST_MODE -notin @("RADEV1", "RADEV2")) { throw "Invalid RADE test mode" }
+          $valueText = if ($env:RADE_TEST_MODE -eq "RADEV1") { $env:LOSS_THRESHOLD } else { $env:LOSS_BASELINE }
+          $value = 0.0
+          if (-not [double]::TryParse($valueText, [Globalization.NumberStyles]::Float,
+                  [cultureinfo]::InvariantCulture, [ref]$value) -or
+                  [double]::IsNaN($value) -or [double]::IsInfinity($value) -or $value -le 0) {
+              throw "Missing or invalid mode-specific RADE loss reference"
+          }
+          $thresholdArgs = if ($env:RADE_TEST_MODE -eq "RADEV1") {
+              @{ LossThreshold = $value }
+          } else { @{ BaselineLoss = $value } }
+          .\TestFreeDVRadeLoss.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -ModeToTest $env:RADE_TEST_MODE @thresholdArgs *>&1 | Tee-Object -FilePath rade_loss.log
 
     # Reporting reuses test.wav: preserve the loss recording first. This local
     # copy creates no artifact on a successful job, including sanitizer jobs.
@@ -144,6 +193,34 @@ jobs:
               $_.Extension -in '.wav', '.f32', '.log' -or $_.Name -like 'sox-*.json'
           } | Copy-Item -Destination $destination
 
+    # Supplemental human-readable report for standard x64. Its advisory
+    # generation never replaces the independent gating audio-test steps.
+    - name: Generate RADE verification report
+      shell: pwsh
+      working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
+      if: ${{ !inputs['sanitizer-mode'] && !cancelled() && matrix.arch == 'x86_64' && inputs['mode-to-test'] == 'RADEV2' }}
+      continue-on-error: true
+      run: |
+          .\RadeVerificationReport.ps1 `
+            -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" `
+            -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" `
+            -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" `
+            -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" `
+            -Level1Log rade_loss.log `
+            -RepoRoot ${{github.workspace}} `
+            -RadeCCommit "${{ inputs['rade-c-commit'] }}" `
+            -RadaeCommit "${{ inputs['radae-commit'] }}" `
+            -Tester "FreeDV CI" `
+            -OutputFile ${{github.workspace}}\rade_verification_report.md
+
+    - name: Upload RADE verification report
+      uses: actions/upload-artifact@v7
+      if: ${{ !inputs['sanitizer-mode'] && !cancelled() && matrix.arch == 'x86_64' && inputs['mode-to-test'] == 'RADEV2' }}
+      with:
+        name: ${{ inputs['mode-to-test'] }}-rade-verification-report-windows
+        path: ${{github.workspace}}/rade_verification_report.md
+        if-no-files-found: warn
+
     - name: Test RADE Reporting
       id: test-rade-reporting
       shell: pwsh
@@ -151,7 +228,7 @@ jobs:
       if: ${{ !cancelled() }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
       run: |
-          .\TestFreeDVReporting.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" *>&1 | Tee-Object -FilePath reporting.log
+          .\TestFreeDVReporting.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -ModeToTest $env:RADE_TEST_MODE *>&1 | Tee-Object -FilePath reporting.log
 
     # Detect sanitizer diagnostics even when the child exits successfully.
     - name: Check for sanitizer errors
@@ -187,7 +264,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: ${{ !inputs['sanitizer-mode'] && failure() }}
       with:
-        name: screenshot-${{ matrix.arch }}.png
+        name: ${{ inputs['mode-to-test'] }}-screenshot-${{ matrix.arch }}.png
         path: ${{github.workspace}}/screenshot-${{ matrix.arch }}.png
         archive: false
 
@@ -195,7 +272,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: ${{ inputs['sanitizer-mode'] && (steps.test-rade.outcome == 'failure' || steps.test-rade-loss.outcome == 'failure' || steps.test-rade-reporting.outcome == 'failure' || steps.check-sanitizer-errors.outcome == 'failure') }}
       with:
-        name: screenshot-${{ matrix.sanitizer_name }}-${{ matrix.arch }}.png
+        name: ${{ inputs['mode-to-test'] }}-screenshot-${{ matrix.sanitizer_name }}-${{ matrix.arch }}.png
         path: ${{github.workspace}}/screenshot-${{ matrix.sanitizer_name }}-${{ matrix.arch }}.png
         archive: false
 
@@ -203,7 +280,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: always()
       with:
-        name: crashdumps-${{ inputs['sanitizer-mode'] && format('{0}-{1}', matrix.sanitizer_name, matrix.arch) || matrix.arch }}
+        name: ${{ inputs['mode-to-test'] }}-crashdumps-${{ inputs['sanitizer-mode'] && format('{0}-{1}', matrix.sanitizer_name, matrix.arch) || matrix.arch }}
         path: ${{github.workspace}}\CrashDumps\*.dmp
         if-no-files-found: ignore
 
@@ -242,7 +319,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: ${{ failure() && !cancelled() }}
       with:
-        name: audio-failure-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
+        name: ${{ inputs['mode-to-test'] }}-audio-failure-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
         path: |
           ${{github.workspace}}/audio-failure/
           ${{github.workspace}}/FreeDV-Install-Location/bin/*.log

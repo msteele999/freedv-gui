@@ -30,8 +30,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import freedvtest
 import freedvtest.audio
-from freedvtest.audio import (Loopback, Tone, VirtualAudioDevices, device, file_level, play, record, record_level,
-                              tone_share, write_tone)
+from freedvtest.audio import (Loopback, Speech, Tone, VirtualAudioDevices, device, file_level, play, record,
+                              record_level, tone_share, write_tone)
 
 RADIO_RX = device("FreeDVGuiTest_Radio_To_Computer")
 RADIO_TX = device("FreeDVGuiTest_Computer_To_Radio")
@@ -483,7 +483,7 @@ def test_receive():
     into what it hears from it."""
     reporting = dict(Reporting__Enable=True, Reporting__Callsign=CALLSIGN, Reporting__GridSquare="DM12")
     with audio_devices(), Loopback(RADIO_TX, RADIO_RX):
-        with freedvtest.start(settings=settings(Rig__HalfDuplex=False, Debug__showDecodeStats=True,
+        with freedvtest.start(settings=settings(Rig__HalfDuplex=False, Modem__SelectedRadeMode=2, Debug__showDecodeStats=True,
                                                 **reporting)) as app:
             app.wait_for_window("main")
             check_equal(label(app, "main.textSNR"), "--", "SNR before starting")
@@ -505,7 +505,7 @@ def test_receive():
             except freedvtest.FreeDVError:
                 check(False, "SNR of a clean signal is " + label(app, "main.textSNR"))
             check(app.get("main.gaugeSNR")["value"] > 0, "The SNR gauge isn't showing anything")
-            check_equal(label(app, "main.textCurrentDecodeMode"), "Mode: RADEV1", "Mode while receiving")
+            check_equal(label(app, "main.textCurrentDecodeMode"), "Mode: RADEV2", "Mode while receiving")
             time.sleep(3)
             check_equal(app.state()["sync"], 1, "Sync a few seconds on")
 
@@ -514,12 +514,21 @@ def test_receive():
             app.click("main.btnCenterRx")
             app.click("main.btnBerReset")
 
-            # The callsign arrives as the transmission ends.
+            # Sync is lost at the end of the transmission (its end-of-over).
+            # Full duplex, FreeDV carries on sending what the microphone
+            # hears (here, nothing) once PTT is released, and the receiver
+            # finds that again within a second or so, so it's watched for
+            # from the moment PTT is released, and more often than usual.
             app.click("main.btnPTT")
+            deadline = time.monotonic() + 10
+            while app.state()["sync"] != 0:
+                check(time.monotonic() < deadline, "Sync wasn't lost at the end of the transmission")
+                time.sleep(0.02)
             wait_for_transmit(app, False)
+
+            # The callsign comes with the signal (RADE V2 sends it all the way through).
             app.wait_until(lambda: app.get("main.cboLastReportedCallsigns")["value"] == CALLSIGN, timeout=15,
                            description="the callsign to be received")
-            app.wait_until(lambda: app.state()["sync"] == 0, timeout=15, description="sync to be lost")
 
             app.click("main.btnCallSignReset")
             check_equal(app.get("main.cboLastReportedCallsigns")["value"], "", "Last callsign after clearing")
@@ -579,7 +588,20 @@ def test_analog():
             check_equal(label(app, "main.btnAnalog"), "Switch to Analog", "Analog button's label")
             check_equal(app.state()["analog"], False, "Analog mode")
             with Tone(RADIO_RX):
-                check_silent(SPEAKER_MONITOR, "The radio is still being played through the speaker")
+                # Give it a few seconds to go quiet: with both pairs shared (as
+                # on Windows CI), what was going round the loop while
+                # transmitting can take a moment to drain after going back to
+                # receive. Something still passing the radio through stays
+                # loud and fails.
+                levels = []
+                def quiet():
+                    levels.append(level(SPEAKER_MONITOR, 0.5))
+                    return levels[-1] < SILENT
+                try:
+                    app.wait_until(quiet, timeout=5)
+                except freedvtest.FreeDVError:
+                    check(False, "The radio is still being played through the speaker (levels %s)"
+                          % ", ".join("%d" % l for l in levels))
 
             stop_modem(app)
             quit_and_check_log(app)
@@ -811,7 +833,9 @@ def test_voice_keyer_reply():
                 start_modem(app)
 
                 # Someone to answer: FreeDV's own transmission, kept for later.
-                with Tone(MICROPHONE):
+                # (Speech, not a tone: a tone isn't something RADE carries,
+                # and its receiver can take one for the end of an over.)
+                with Speech(MICROPHONE):
                     app.click("main.btnPTT")
                     wait_for_transmit(app)
                     time.sleep(1)
@@ -1267,8 +1291,8 @@ def test_recording_options():
             f.write("date,time,callsign,mode,frequency_hz,snr_db\n")
             # The last one written is the one on top: FreeDV puts each
             # heard station at the top of the list.
-            f.write("2026-03-03,04:05:06,vk5dgr/p,RADEV1,14236000,6\n")
-            f.write("2026-03-04,05:06:07,K1ABC/P,RADEV1,14236000,7\n")
+            f.write("2026-03-03,04:05:06,vk5dgr/p,RADEV2,14236000,6\n")
+            f.write("2026-03-04,05:06:07,K1ABC/P,RADEV2,14236000,7\n")
 
         extra = dict(QuickRecord__SavePath=raw_folder, QuickRecord__SaveDecodedPath=decoded_folder,
                      Reporting__Enable=True, Reporting__Callsign=CALLSIGN, Reporting__GridSquare="DM12",
@@ -1597,7 +1621,7 @@ def test_mouse_controls():
         csv_log = os.path.join(folder, "heard.csv")
         with open(csv_log, "w") as f:
             f.write("date,time,callsign,mode,frequency_hz,snr_db\n")
-            f.write("2026-03-04,05:06:07,K1ABC,RADEV1,14236000,7\n")
+            f.write("2026-03-04,05:06:07,K1ABC,RADEV2,14236000,7\n")
         extra = dict(Reporting__Enable=True, Reporting__Callsign=CALLSIGN, Reporting__GridSquare="DM12",
                      Reporting__CSV__LogFilePath=csv_log)
 
@@ -1917,8 +1941,8 @@ def test_frequency_units():
         csv_log = os.path.join(folder, "heard.csv")
         with open(csv_log, "w") as f:
             f.write("date,time,callsign,mode,frequency_hz,snr_db\n")
-            f.write("2026-03-04,05:06:07,K1ABC,RADEV1,14236000,7\n")
-            f.write("2026-03-04,05:16:07,VK5DGR,RADEV1,7177500,3\n")
+            f.write("2026-03-04,05:06:07,K1ABC,RADEV2,14236000,7\n")
+            f.write("2026-03-04,05:16:07,VK5DGR,RADEV2,7177500,3\n")
         extra = dict(Reporting__Enable=True, Reporting__Callsign=CALLSIGN, Reporting__GridSquare="DM12",
                      Reporting__CSV__LogFilePath=csv_log, Reporting__Frequency=14236000)
 
@@ -2419,7 +2443,12 @@ def test_menus():
         with freedvtest.start(settings=start) as app:
             app.wait_for_window("main")
             title = app.get("main")["label"]
-            check(title.startswith("FreeDV ") and "(freedv.conf)" in title, "Window title is %r" % title)
+            identity = app.state()
+            application_title = identity["applicationTitle"]
+            application_version = identity["applicationVersion"]
+            expected_title = re.escape(application_title + " (freedv.conf)")
+            check(re.fullmatch(expected_title + r"(?: \[Expires [0-9]{2}/[0-9]{2}/[0-9]{2}(?:[0-9]{2})?\])?", title) is not None,
+                  "Window title is %r" % title)
 
             # File > Keep On Top, which is only offered where it works.
             if sys.platform != "linux":
@@ -2435,7 +2464,11 @@ def test_menus():
             app.menu("Help/About FreeDV")
             boxes = app.message_boxes(clear=True)
             check_equal([box["caption"] for box in boxes], ["About"], "Message displayed")
-            check(boxes[0]["message"].startswith("FreeDV GUI ") and "freedv-gui git hash:" in boxes[0]["message"],
+            # Read the build's identity from the same helpers as the UI, so
+            # stable and experimental releases share these assertions.
+            check(boxes[0]["message"].startswith(application_title + "\n") and
+                  "FreeDV GUI " + application_version in boxes[0]["message"] and
+                  "freedv-gui git hash:" in boxes[0]["message"] and "Using Hamlib" in boxes[0]["message"],
                   "About says %r" % boxes[0]["message"])
 
             # Settings > Export Configuration
@@ -2573,18 +2606,18 @@ def test_heard_list():
         with open(csv_log, "w") as f:
             f.write("date,time,callsign,mode,frequency_hz,snr_db\n")
             for n, callsign in enumerate(callsigns):
-                f.write("2026-03-04,05:%02d:%02d,%s,RADEV1,%d,%d\n"
+                f.write("2026-03-04,05:%02d:%02d,%s,RADEV2,%d,%d\n"
                         % (n // 60, n % 60, callsign, 14236000 + n * 500, n % 20))
                 if n == 110:
                     # Things that aren't stations heard are passed over.
                     f.write("\n")
                     f.write("2026-03-04,06:00:00,NOFREQ\n")
-                    f.write("2026-03-04,06:00:01,BADFREQ,RADEV1,somewhere,3\n")
+                    f.write("2026-03-04,06:00:01,BADFREQ,RADEV2,somewhere,3\n")
                     f.write("2026-03-04\n")
                     f.write("2026-03-04,06:00:02\n")
-                    f.write("2026-03-04,06:00:03,NOFREQ,RADEV1\n")
-                    f.write("2026-03-04,06:00:04,NOSNR,RADEV1,14236000\n")
-                    f.write("2026-03-04,06:00:05,BADSNR,RADEV1,14236000,loud\n")
+                    f.write("2026-03-04,06:00:03,NOFREQ,RADEV2\n")
+                    f.write("2026-03-04,06:00:04,NOSNR,RADEV2,14236000\n")
+                    f.write("2026-03-04,06:00:05,BADSNR,RADEV2,14236000,loud\n")
 
         def heard(app):
             return [(item["columns"][0], item["columns"][1].replace(",", ""))
@@ -2698,7 +2731,7 @@ def test_receive_reports():
         with open(csv_log, "w") as f:
             f.write("date,time,callsign,mode,frequency_hz,snr_db\n")
             f.write("2026-10-23,12:00:00,%s,RADEV1,14236000,10\n" % CALLSIGN)
-        extra = dict(Rig__HalfDuplex=False, Reporting__Enable=True, Reporting__Callsign=CALLSIGN,
+        extra = dict(Rig__HalfDuplex=False, Modem__SelectedRadeMode=2, Reporting__Enable=True, Reporting__Callsign=CALLSIGN,
                      Reporting__GridSquare="DM12", Reporting__Frequency=14236000, Reporting__FrequencyAsKHz=True,
                      Reporting__ManualFrequencyReporting=True, Reporting__FreeDV__Enable=False,
                      Reporting__CSV__LogFilePath=csv_log, CallsignList__UseUTCTime=True,
@@ -2734,14 +2767,36 @@ def test_receive_reports():
                 except socket.timeout:
                     check(False, "Nothing was sent to other programs about the callsign received")
                 check_equal((told.get("type"), told.get("callsign"), told.get("mode"), told.get("frequency_hz")),
-                            ("fdv_callsign", CALLSIGN, "RADEV1", 14236000), "What other programs were told")
+                            ("fdv_callsign", CALLSIGN, "RADEV2", 14236000), "What other programs were told")
+
+                # Losing sync ends the over. A first decode in a new over is
+                # sent to all reporting services again, even at the same frequency.
+                app.wait_until(lambda: app.state()["sync"] == 0, timeout=20,
+                               description="the first over to end")
+                listener.setblocking(False)
+                try:
+                    while True:
+                        listener.recv(65536)
+                except BlockingIOError:
+                    pass
+                listener.settimeout(20)
+                app.click("main.btnPTT")
+                wait_for_transmit(app)
+                app.wait_until(lambda: app.state()["sync"] == 1, timeout=20,
+                               description="FreeDV to sync on the second over")
+                time.sleep(8)
+                app.click("main.btnPTT")
+                wait_for_transmit(app, False)
+                repeated = json.loads(listener.recv(65536).decode("utf-8"))
+                check_equal((repeated.get("callsign"), repeated.get("mode"), repeated.get("frequency_hz")),
+                            (CALLSIGN, "RADEV2", 14236000), "Same callsign reported in a new over")
 
                 # ...and it's logged.
                 stop_modem(app)
                 quit_and_check_log(app)
                 with open(csv_log, "r") as f:
                     logged = [line.strip().split(",") for line in f if line.strip()]
-                check(len(logged) >= 2 and logged[-1][2:5] == [CALLSIGN, "RADEV1", "14236000"],
+                check(len(logged) >= 2 and logged[-1][2:5] == [CALLSIGN, "RADEV2", "14236000"],
                       "The log of stations heard is %r" % logged)
 
                 # Which is where the list comes from the next time.
@@ -3223,6 +3278,208 @@ def test_bad_command_line():
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def test_rade_mode_selection():
+    """The same selector follows the persisted selection in both workspaces."""
+    for independent in (False, True):
+        for stored, expected in ((None, 0), (1, 0), (2, 1), (99, 0), ("invalid", 0)):
+            config = settings(Windows__Independent__active=independent)
+            if stored is not None:
+                config["/Modem/SelectedRadeMode"] = stored
+            with freedvtest.start(settings=config) as app:
+                app.wait_for_window("main")
+                selector = app.get("main.choiceRadeMode")
+                check(selector["shown"] and selector["enabled"], "Mode selector unavailable")
+                check_equal(selector["selection"], expected, "Persisted mode selection")
+                check_equal(selector["value"], ("RADEV1", "RADEV2 (experimental)")[expected],
+                            "Mode selector label")
+                for index in (1, 0):
+                    app.set_value("main.choiceRadeMode", index=index)
+                    check_equal(app.state()["running"], False, "Selection started the modem")
+                    check_equal(freedvtest.read_config(app.config_path)["/Modem/SelectedRadeMode"],
+                                str(index + 1), "Saved selected mode")
+                quit_and_check_log(app)
+
+
+def test_rade_mode_startup():
+    """CLI overrides, manual/automatic startup and repeated V2/V1/V2 sessions."""
+    with audio_devices():
+        # The audio CI scripts specify -utmode without setting SelectedRadeMode.
+        # Also check both directions against an explicitly conflicting config.
+        for stored, mode, index in ((None, "RADEV2", 1), (1, "RADEV2", 1), (2, "RADEV1", 0)):
+            config = settings()
+            if stored is not None:
+                config["/Modem/SelectedRadeMode"] = stored
+            with freedvtest.start(settings=config,
+                                  args=("-ut", "rx", "-utmode", mode, "-txtime", "2")) as app:
+                app.wait_for_window("main")
+                check_equal(app.get("main.choiceRadeMode")["selection"], index, "CLI mode selection")
+                app.wait_until(lambda: app.state()["running"] and
+                               label(app, "main.textCurrentDecodeMode") == "Mode: " + mode,
+                               description="CLI-selected active codec")
+                check_equal(app.message_boxes(), [], "CLI startup errors")
+                check_equal(app.wait_for_exit(timeout=90), 0, "CLI test exit code")
+                check("rade_open: V%d " % (index + 1) in app.log(), "Wrong RADE codec initialized")
+
+        for independent in (False, True):
+            for auto_start in (False, True):
+                with freedvtest.start(settings=settings(
+                        Windows__Independent__active=independent,
+                        Modem__SelectedRadeMode=2, Modem__autoStartOnLaunch=auto_start)) as app:
+                    app.wait_for_window("main")
+                    if auto_start:
+                        app.wait_until(lambda: app.state()["running"] and app.get("main.btnOnOff")["enabled"],
+                                       description="automatic RADEV2 startup")
+                    else:
+                        start_modem(app)
+                    for index, mode in ((1, "RADEV2"), (0, "RADEV1"), (1, "RADEV2")):
+                        if app.get("main.choiceRadeMode")["selection"] != index:
+                            app.set_value("main.choiceRadeMode", index=index)
+                            start_modem(app)
+                        app.wait_until(lambda: label(app, "main.textCurrentDecodeMode") == "Mode: " + mode,
+                                       description="active codec label")
+                        check_equal(app.message_boxes(), [], "Startup errors")
+                        check_equal(app.get("main.choiceRadeMode")["enabled"], False, "Running selector")
+                        stop_modem(app)
+                        check(app.get("main.choiceRadeMode")["enabled"], "Selector after stop")
+                    quit_and_check_log(app)
+
+
+def test_rade_mode_while_running():
+    """Both modes keep the selected mode locked for the session."""
+    with audio_devices():
+        for independent, stored in ((False, 1), (True, 1), (False, 2), (True, 2)):
+            with freedvtest.start(settings=settings(Windows__Independent__active=independent,
+                                                   Modem__SelectedRadeMode=stored)) as app:
+                app.wait_for_window("main")
+                start_modem(app)
+                check_equal(app.get("main.choiceRadeMode")["enabled"], False, "Mode selector while running")
+                try:
+                    app.set_value("main.choiceRadeMode", index=2 - stored)
+                except freedvtest.FreeDVError as error:
+                    check("disabled" in str(error), "Unexpected mode selection error: %s" % error)
+                else:
+                    raise AssertionError("Mode selection allowed while running")
+                check_equal(app.get("main.choiceRadeMode")["selection"], stored - 1, "Running mode selection")
+                stop_modem(app)
+                check(app.get("main.choiceRadeMode")["enabled"], "Mode selector disabled after stop")
+                quit_and_check_log(app)
+
+
+def test_radio_sideband_selection():
+    """Sideband preference is shared by both workspaces and both protocols."""
+    for independent in (False, True):
+        for protocol in (1, 2):
+            for stored, expected in ((None, False), (0, False), (1, True), (-1, False),
+                                     (2, False), ("invalid", False), ("1junk", False)):
+                config = settings(Windows__Independent__active=independent,
+                                  Modem__SelectedRadeMode=protocol, Reporting__Frequency=7177000)
+                if stored is not None:
+                    config["/Modem/RadioSideband"] = stored
+                with freedvtest.start(settings=config) as app:
+                    app.wait_for_window("main")
+                    for name in ("main.radioSidebandDefault", "main.radioSidebandLsb"):
+                        check(app.get(name)["shown"] and app.get(name)["enabled"], name + " unavailable")
+                    check_equal(app.get("main.radioSidebandLsb")["value"], expected, "Loaded sideband")
+                    check_equal(app.get("main.radioSidebandDefault")["value"], not expected, "Default selection")
+                    check_equal(label(app, "main.textRadioSidebandMode"), "CAT Off", "Disabled CAT status")
+                    frequency = app.get("main.cboReportFrequency")["value"]
+                    for name, value in (("main.radioSidebandLsb", 1), ("main.radioSidebandDefault", 0),
+                                        ("main.radioSidebandLsb", 1)):
+                        app.click(name)
+                        # Click is acknowledged before its event handler runs.
+                        # Wait for the immediate save to finish, without using
+                        # shutdown to flush configuration or masking a missing key.
+                        app.wait_until(lambda: freedvtest.read_config(app.config_path).get("/Modem/RadioSideband") ==
+                                       str(value), description="sideband preference saved while stopped")
+                        check_equal(app.get("main.cboReportFrequency")["value"], frequency, "Dial frequency")
+                        check_equal(app.state()["running"], False, "Stopped modem")
+                        check_equal(label(app, "main.textRadioSidebandMode"), "CAT Off", "Unchanged CAT state")
+                    quit_and_check_log(app)
+                    with freedvtest.start(config=app.config_path) as again:
+                        again.wait_for_window("main")
+                        check(again.get("main.radioSidebandLsb")["value"], "Preference lost on restart")
+                        quit_and_check_log(again)
+
+
+def test_radio_sideband_session_lock():
+    """Running RX, TX, Tune and startup never permit a preference change."""
+    with audio_devices():
+        for independent in (False, True):
+            for protocol in (1, 2):
+                with freedvtest.start(settings=settings(Windows__Independent__active=independent,
+                        Modem__SelectedRadeMode=protocol, Modem__RadioSideband=1)) as app:
+                    app.wait_for_window("main")
+                    start_modem(app)
+                    def locked():
+                        for name in ("main.radioSidebandDefault", "main.radioSidebandLsb"):
+                            check_equal(app.get(name)["enabled"], False, "Session sideband lock")
+                        try:
+                            app.click("main.radioSidebandDefault")
+                        except freedvtest.FreeDVError as error:
+                            check("disabled" in str(error), "Unexpected sideband selection error")
+                        else:
+                            raise AssertionError("Sideband selection allowed during session")
+                        check(app.get("main.radioSidebandLsb")["value"], "Locked preference changed")
+                    locked()
+                    app.click("main.btnPTT")
+                    wait_for_transmit(app)
+                    locked()
+                    app.click("main.btnPTT")
+                    wait_for_transmit(app, False)
+                    app.click("main.btnTune")
+                    locked()
+                    app.click("main.btnTune")
+                    stop_modem(app)
+                    app.wait_until(lambda: app.get("main.radioSidebandDefault")["enabled"],
+                                   description="sideband unlock after stop")
+                    quit_and_check_log(app)
+
+
+def test_radio_sideband_cat():
+    """Dummy CAT supplies actual mode readback, including analog transitions."""
+    with audio_devices():
+        for independent in (False, True):
+            for protocol in (1, 2):
+                for sideband, analog_modes in ((0, False), (0, True), (1, False), (1, True)):
+                    with freedvtest.start(settings=settings(Windows__Independent__active=independent,
+                            Modem__SelectedRadeMode=protocol, Modem__RadioSideband=sideband,
+                            Hamlib__UseForPTT=True, Hamlib__RigNameStr="Hamlib Dummy",
+                            Hamlib__SerialPort="", Hamlib__UseAnalogModes=analog_modes,
+                            Reporting__Frequency=7177000)) as app:
+                        app.wait_for_window("main")
+                        start_modem(app)
+                        digital = ("LSB" if sideband else "USB") if analog_modes else (
+                            "DIG-L" if sideband else "DIG-U")
+                        def mode_is(expected):
+                            app.wait_until(lambda: label(app, "main.textRadioSidebandMode") == expected,
+                                           description="CAT to confirm " + expected)
+                        mode_is(digital)
+                        app.click("main.btnAnalog")
+                        mode_is("LSB")
+                        app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] ==
+                                       ("7.1770" if sideband else "7.1800"), description="analog dial")
+                        app.click("main.btnAnalog")
+                        mode_is(digital)
+                        app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == "7.1770",
+                                       description="restored digital dial")
+                        # At 20m the override changes sidebands for analog voice,
+                        # but the operator alone chooses the dial frequency.
+                        app.set_value("main.cboReportFrequency", "14.2360")
+                        mode_is(digital)
+                        app.click("main.btnAnalog")
+                        mode_is("USB")
+                        app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] ==
+                                       "14.2360", description="20m analog dial unchanged")
+                        app.click("main.btnAnalog")
+                        mode_is(digital)
+                        app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == "14.2360",
+                                       description="20m digital dial unchanged")
+                        stop_modem(app)
+                        app.wait_until(lambda: label(app, "main.textRadioSidebandMode") == "Unknown",
+                                       description="disconnected CAT status")
+                        quit_and_check_log(app)
+
+
 def test_restart_cycles():
     """Start Modem and Stop Modem over and over, receiving in between, which
     takes the audio pipeline and the modems down and builds them again."""
@@ -3449,6 +3706,12 @@ def test_voice_keyer_recording_while_running():
 
 
 SCENARIOS = {
+    "radio_sideband_cat": test_radio_sideband_cat,
+    "radio_sideband_selection": test_radio_sideband_selection,
+    "radio_sideband_session_lock": test_radio_sideband_session_lock,
+    "rade_mode_selection": test_rade_mode_selection,
+    "rade_mode_startup": test_rade_mode_startup,
+    "rade_mode_while_running": test_rade_mode_while_running,
     "transmit": test_transmit,
     "ptt_key": test_ptt_key,
     "ptt_key_elsewhere": test_ptt_key_elsewhere,

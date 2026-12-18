@@ -513,29 +513,8 @@ void PlotWaterfall::drawGraticule(wxGraphicsContext* ctx)
     drawDataGridlines_(ctx);
 
     float freq_hz_to_px = (float)m_imgWidth/(MAX_F_HZ-MIN_F_HZ);
-    float verticalBarLength = PLOT_BORDER + YBOTTOM_TEXT_OFFSET + 5;
-    
-    float sum = 0.0;
-    for (auto& f : rxOffsets_)
-    {
-        sum += f;
-    }
-    float averageOffset = rxOffsets_.size() == 0 ? 0 : sum / rxOffsets_.size();
-    
     if (m_rxFreq != 0.0) {
-        int x;
-
-        // get average offset and draw sync tuning line
-        ctx->SetPen(wxPen(sync_ ? GREEN_COLOR : ORANGE_COLOR, 3));
-        x = (m_rxFreq + averageOffset) * freq_hz_to_px;
-        x += PLOT_BORDER + leftOffset_;
-        ctx->StrokeLine(x, 0, x, verticalBarLength);
-    
-        // red rx tuning line
-        ctx->SetPen(wxPen(RED_COLOR, 3));
-        x = m_rxFreq*freq_hz_to_px;
-        x += PLOT_BORDER + leftOffset_;
-        ctx->StrokeLine(x, 0, x, 2 * verticalBarLength / 3);
+        drawTuningIndicator_(ctx, m_rxFreq, freq_hz_to_px, PLOT_BORDER + leftOffset_);
     }
 
     ctx->SetPen(wxPen(FreeDVTheme::GetPalette().accent, 1));
@@ -870,13 +849,22 @@ void PlotWaterfall::plotPixelData(wxGraphicsContext* gc)
 void PlotWaterfall::OnDoubleClickCommon(wxMouseEvent& event)
 {
     m_mouseDown = true;
-    wxClientDC dc(this);
-
-    wxPoint pt(event.GetLogicalPosition(dc));
+    // Mouse events and the plot geometry both use client coordinates. A
+    // wxClientDC adds an unnecessary native drawing-context transform on macOS.
+    wxPoint pt(event.GetPosition());
 
     // map x coord to edges of actual plot
     pt.x -= PLOT_BORDER + leftOffset_;
     pt.y -= PLOT_BORDER;
+
+    // Keep the widget and cached plot dimensions visible when diagnosing a
+    // click on an axis margin or a plot whose native layout has changed.
+    const wxSize clientSize = GetClientSize();
+    log_info("Waterfall double-click: position=(%d,%d) client=(%d,%d) leftOffset=%d "
+             "image=(%d,%d) grid=(%d,%d) relative=(%d,%d) inside=%d",
+        event.GetX(), event.GetY(), clientSize.GetWidth(), clientSize.GetHeight(), leftOffset_,
+        m_imgWidth, m_imgHeight, m_rGrid.GetWidth(), m_rGrid.GetHeight(), pt.x, pt.y,
+        (pt.x >= 0) && (pt.x <= m_imgWidth) && (pt.y >= 0));
 
     // valid click if inside of plot
     if ((pt.x >= 0) && (pt.x <= m_imgWidth) && (pt.y >=0)) 
@@ -884,6 +872,8 @@ void PlotWaterfall::OnDoubleClickCommon(wxMouseEvent& event)
         float freq_hz_to_px = (float)m_imgWidth/(MAX_F_HZ-MIN_F_HZ);
         int clickFreq = (int)((float)pt.x/freq_hz_to_px);
         clickFreq -= clickFreq % 10;
+        log_info("Waterfall double-click: hzPerPixel=%.6f roundedFrequency=%d",
+            1.0 / freq_hz_to_px, clickFreq);
         
         // communicate back to other threads
         clickTune(clickFreq);

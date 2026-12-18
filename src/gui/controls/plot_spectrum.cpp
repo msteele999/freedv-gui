@@ -352,7 +352,6 @@ void PlotSpectrum::drawGraticuleLabels_(wxGraphicsContext* ctx)
 //-------------------------------------------------------------------------
 void PlotSpectrum::drawGraticuleFast(wxGraphicsContext* ctx, bool repaintDataOnly)
 {
-    int      x;
     float    freq_hz_to_px;
 
 #if wxCHECK_VERSION(3,2,0)
@@ -417,30 +416,12 @@ void PlotSpectrum::drawGraticuleFast(wxGraphicsContext* ctx, bool repaintDataOnl
 
     freq_hz_to_px = (float)m_rGrid.GetWidth()/(MAX_F_HZ-MIN_F_HZ);
 
-    // red rx tuning line
+    // The tuning indicator: where the modem is tuned, ">>>" or "<<<" when the
+    // signal is mistuned, and the rx frequency in red.
     if (!repaintDataOnly)
     {
         if (m_rxFreq != 0.0) {
-            float verticalBarLength = PLOT_BORDER + YBOTTOM_TEXT_OFFSET + 5;
-            float sum = 0.0;
-            for (auto& f : rxOffsets_)
-            {
-                sum += f;
-            }
-
-            float averageOffset = rxOffsets_.size() == 0 ? 0 : sum / rxOffsets_.size();
-   
-            // get average offset and draw sync tuning line
-            ctx->SetPen(wxPen(sync_ ? GREEN_COLOR : ORANGE_COLOR, 3));
-            x = (m_rxFreq + averageOffset) * freq_hz_to_px;
-            x += PLOT_BORDER + leftOffset_;
-            ctx->StrokeLine(x, 0, x, verticalBarLength);
-   
-            // red rx tuning line
-            ctx->SetPen(wxPen(RED_COLOR, 3));
-            x = m_rxFreq*freq_hz_to_px;
-            x += PLOT_BORDER + leftOffset_;
-            ctx->StrokeLine(x, 0, x, 2 * verticalBarLength / 3);
+            drawTuningIndicator_(ctx, m_rxFreq, freq_hz_to_px, PLOT_BORDER + leftOffset_);
         }
     }
 
@@ -459,19 +440,28 @@ void PlotSpectrum::drawGraticuleFast(wxGraphicsContext* ctx, bool repaintDataOnl
 void PlotSpectrum::OnDoubleClickCommon(wxMouseEvent& event)
 {
     m_mouseDown = true;
-    wxClientDC dc(this);
-
-    wxPoint pt(event.GetLogicalPosition(dc));
+    // Mouse events and the plot geometry both use client coordinates. A
+    // wxClientDC adds an unnecessary native drawing-context transform on macOS.
+    wxPoint pt(event.GetPosition());
 
     // map x coord to edges of actual plot
     pt.x -= PLOT_BORDER + leftOffset_;
     pt.y -= PLOT_BORDER;
+
+    const wxSize clientSize = GetClientSize();
+    log_info("Spectrum double-click: position=(%d,%d) client=(%d,%d) leftOffset=%d "
+             "grid=(%d,%d) relative=(%d,%d) inside=%d clickTuneEnabled=%d",
+        event.GetX(), event.GetY(), clientSize.GetWidth(), clientSize.GetHeight(), leftOffset_,
+        m_rGrid.GetWidth(), m_rGrid.GetHeight(), pt.x, pt.y,
+        (pt.x >= 0) && (pt.x <= m_rGrid.GetWidth()) && (pt.y >= 0), m_clickTune);
 
     // valid click if inside of plot
     if ((pt.x >= 0) && (pt.x <= m_rGrid.GetWidth()) && (pt.y >=0) && m_clickTune) {
         float freq_hz_to_px = (float)m_rGrid.GetWidth()/(MAX_F_HZ-MIN_F_HZ);
         int clickFreq = (int)((float)pt.x/freq_hz_to_px);
         clickFreq -= clickFreq % 10;
+        log_info("Spectrum double-click: hzPerPixel=%.6f roundedFrequency=%d",
+            1.0 / freq_hz_to_px, clickFreq);
 
         // see PlotWaterfall::OnMouseDown()
 

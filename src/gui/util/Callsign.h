@@ -45,16 +45,11 @@ public:
     // box is empty; otherwise the value that was there before.
     static wxString AcceptedValue(wxString entered, wxString const& previous);
 
-    // The characters a callsign can contain: ASCII letters, digits and "/".
+    // The characters a callsign can contain, which is also what a callsign box
+    // lets be typed: ASCII letters, digits and "/". RADEV2's on-air text
+    // carries "/"; entry remains mode-independent and RADEV1 keeps its own
+    // on-air length limit.
     static const char* const ALLOWED_CHARACTERS;
-
-    // The characters a callsign box lets you type: the above without "/".
-    // The on-air text of 1600 and 700C/D/E has no code for "/" - codec2's
-    // reliable_text gives it the same six-bit value as "0" - so a portable
-    // callsign arrives at other stations as, e.g., K1ABC0P and is reported to
-    // FreeDV Reporter that way. One put in the configuration by hand still
-    // works: the server accepts it and RADE carries it.
-    static const char* const TYPABLE_CHARACTERS;
 
 private:
     Callsign() = delete;

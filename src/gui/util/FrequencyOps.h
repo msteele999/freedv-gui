@@ -23,12 +23,16 @@
 #define FREQUENCY_OPS_H
 
 #include "../../rig_control/HamlibRigController.h"
+#include "../../config/RadioSideband.h"
 #include "reporting/IReporter.h"
 
-inline HamlibRigController::Mode GetModeForFrequency(uint64_t frequency, bool useAnalogModes, bool inAnalog)
+inline HamlibRigController::Mode GetModeForFrequency(uint64_t frequency, bool useAnalogModes, bool inAnalog,
+    RadioSideband sideband = RadioSideband::Default)
 {
     if (!inAnalog)
     {
+        if (sideband == RadioSideband::LSB)
+            return useAnalogModes ? HamlibRigController::LSB : HamlibRigController::DIGL;
         // Always DIGU or USB if Analog decode isn't active.
         return (useAnalogModes) ? HamlibRigController::USB : HamlibRigController::DIGU;
     }
@@ -55,6 +59,28 @@ inline HamlibRigController::Mode GetModeForFrequency(uint64_t frequency, bool us
     return newMode;
 }
 
+inline bool IsLowerRadioSideband(IRigFrequencyController::Mode mode)
+{
+    return mode == IRigFrequencyController::LSB || mode == IRigFrequencyController::DIGL;
+}
+
+inline bool IsUpperRadioSideband(IRigFrequencyController::Mode mode)
+{
+    return mode == IRigFrequencyController::USB || mode == IRigFrequencyController::DIGU;
+}
+
+inline const char* RadioSidebandModeLabel(IRigFrequencyController::Mode mode)
+{
+    switch (mode)
+    {
+    case IRigFrequencyController::DIGU: return "DIG-U";
+    case IRigFrequencyController::DIGL: return "DIG-L";
+    case IRigFrequencyController::USB: return "USB";
+    case IRigFrequencyController::LSB: return "LSB";
+    default: return "Unknown";
+    }
+}
+
 // Whether a mode is on the lower sideband.
 inline bool IsLowerSidebandMode(HamlibRigController::Mode mode)
 {
@@ -67,8 +93,14 @@ inline bool IsLowerSidebandMode(HamlibRigController::Mode mode)
 // when that's what GetModeForFrequency() would use. UNKNOWN gives what
 // GetModeForFrequency() does.
 inline HamlibRigController::Mode GetModeForSideband(
-    uint64_t frequency, IReporter::Sideband sideband, bool useAnalogModes, bool inAnalog)
+    uint64_t frequency, IReporter::Sideband sideband, bool useAnalogModes, bool inAnalog,
+    RadioSideband preference = RadioSideband::Default)
 {
+    // Explicit digital LSB takes precedence; Default follows the station.
+    // In analog, the experimental preference leaves voice policy alone.
+    if (!inAnalog && preference == RadioSideband::LSB)
+        return GetModeForFrequency(frequency, useAnalogModes, inAnalog, preference);
+
     bool analogMode = useAnalogModes || inAnalog;
     switch (sideband)
     {
@@ -77,7 +109,7 @@ inline HamlibRigController::Mode GetModeForSideband(
         case IReporter::Sideband::LSB:
             return analogMode ? HamlibRigController::LSB : HamlibRigController::DIGL;
         default:
-            return GetModeForFrequency(frequency, useAnalogModes, inAnalog);
+            return GetModeForFrequency(frequency, useAnalogModes, inAnalog, preference);
     }
 }
 

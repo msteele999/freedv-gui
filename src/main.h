@@ -24,6 +24,7 @@
 
 #include "config.h"
 #include <atomic>
+#include <chrono>
 #include <wx/wx.h>
 
 #include <wx/tglbtn.h>
@@ -519,6 +520,11 @@ class MainFrame : public TopFrame
         void OnHelp( wxCommandEvent& event ) override;
 
         void OnTogBtnOnOff( wxCommandEvent& event ) override;
+        void updateRadeModeSelection_();
+        void OnRadeModeSelected(wxCommandEvent& event);
+        void updateRadioSidebandSelection_();
+        void updateRadioSidebandStatus_();
+        void OnRadioSidebandSelected(wxCommandEvent& event);
         void OnTogBtnRecord( wxCommandEvent& event ) override;
 
         virtual void OnLogQSO(wxCommandEvent& event) override;
@@ -533,6 +539,9 @@ class MainFrame : public TopFrame
         void OnDeleteConfigUI( wxUpdateUIEvent& event );
 #ifdef _USE_TIMER
         void OnTimer(wxTimerEvent &evt);
+
+        // The demodulator's tuning verdict for the spectrum and waterfall.
+        MistuneState plotMistuneState_();
 #endif
 
         int VoiceKeyerStartTx(void);
@@ -591,7 +600,7 @@ class MainFrame : public TopFrame
     private:
         const wxString SNR_FORMAT_STR;
         const wxString MODE_FORMAT_STR;
-        const wxString MODE_RADE_FORMAT_STR;
+        wxString MODE_RADE_FORMAT_STR; // Cached from the successfully opened codec.
         const wxString NO_SNR_LABEL;
         const wxString EMPTY_STR;
         const wxString MODEM_LABEL;
@@ -697,6 +706,22 @@ class MainFrame : public TopFrame
         bool realigned_; // used to inhibit resize hack once already done
         bool syncState_; // GUI copy of current sync state
 
+        // The callsign last reported to the reporting services, and on what
+        // frequency: a decode of the same callsign on the same frequency
+        // isn't reported to them again during the same over (PSK Reporter
+        // gets one report per callsign and frequency per over). Kept here
+        // rather than read back from the "stations heard" controls, which
+        // the user can change or clear. Reset when sync is lost (the over
+        // has ended) and when the modem starts.
+        std::string lastReportedCallsign_;
+        int64_t lastReportedFrequency_;
+
+        // The callsign decoded since sync was last gained, if any: what's
+        // reported as being received while there's sync but no new callsign.
+        // Cleared on losing sync, so another station synced to later isn't
+        // reported under this one's callsign.
+        std::string syncedCallsign_;
+
         // Signalled once the detached rig PTT/frequency controller disconnect
         // threads (see performFreeDVOff_()) finish tearing down. Only waited on,
         // with a bounded timeout, when terminating_ is set -- lets a responsive
@@ -794,6 +819,8 @@ class MainFrame : public TopFrame
         void addReportFrequencyToList_(wxString const& freq);
         
         void initializeFreeDVReporter_();
+        // Keep last-heard UI history without carrying an old server's RX identity forward.
+        bool reporterHasReceivedCallsign_ = false;
         void updateVoiceKeyerButtonLabel_();
         
         void onFrequencyModeChange_(IRigFrequencyController*, uint64_t freq, IRigFrequencyController::Mode mode);
@@ -833,8 +860,8 @@ class MainFrame : public TopFrame
             IReporter::Sideband sideband;
         };
 
-        void onReportingRefused_(std::string const& reason);
-        void onQsyRequest_(std::string callsign, uint64_t freqHz, std::string message, IReporter::Sideband sideband);
+        void onReportingRefused_(const std::weak_ptr<FreeDVReporter>& reporter, std::string const& reason);
+        void onQsyRequest_(const std::weak_ptr<FreeDVReporter>& reporter, std::string callsign, uint64_t freqHz, std::string message, IReporter::Sideband sideband);
         void onQsyRequestUIThread_(QsyRequestArgs* args);
         
         bool isFrequencyControlEnabled_()

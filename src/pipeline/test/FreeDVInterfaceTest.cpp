@@ -26,6 +26,55 @@ std::string utRxFeatureFile;
 wxString utFreeDVMode;
 std::atomic<bool> g_bwExpandEnabled(false);
 
+#if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
+namespace StartupFault {
+enum class Point { None, Modem, V1Text, V2Text, Encoder, Decoder };
+std::atomic<Point> point{Point::None};
+std::atomic<int> live{0};
+bool consume(Point expected)
+{
+    return point.compare_exchange_strong(expected, Point::None);
+}
+}
+
+extern "C" struct rade* __real_rade_open(char*, int);
+extern "C" void __real_rade_close(struct rade*);
+extern "C" struct rade* __wrap_rade_open(char* model, int flags)
+{
+    if (StartupFault::consume(StartupFault::Point::Modem)) return nullptr;
+    auto handle = __real_rade_open(model, flags);
+    if (handle) ++StartupFault::live;
+    return handle;
+}
+extern "C" void __wrap_rade_close(struct rade* handle)
+{
+    if (handle) --StartupFault::live;
+    __real_rade_close(handle);
+}
+
+#define WRAP_STARTUP_HANDLE(openFn, closeFn, Handle, failure) \
+    extern "C" Handle __real_##openFn(void); \
+    extern "C" void __real_##closeFn(Handle); \
+    extern "C" Handle __wrap_##openFn(void) \
+    { \
+        if (StartupFault::consume(StartupFault::Point::failure)) return nullptr; \
+        auto handle = __real_##openFn(); \
+        if (handle) ++StartupFault::live; \
+        return handle; \
+    } \
+    extern "C" void __wrap_##closeFn(Handle handle) \
+    { \
+        if (handle) --StartupFault::live; \
+        __real_##closeFn(handle); \
+    }
+
+WRAP_STARTUP_HANDLE(rade_text_create, rade_text_destroy, rade_text_t, V1Text)
+WRAP_STARTUP_HANDLE(rade_v2_text_create, rade_v2_text_destroy, rade_v2_text_t, V2Text)
+WRAP_STARTUP_HANDLE(rade_speech_enc_open, rade_speech_enc_close, rade_speech_enc*, Encoder)
+WRAP_STARTUP_HANDLE(rade_speech_dec_open, rade_speech_dec_close, rade_speech_dec*, Decoder)
+#undef WRAP_STARTUP_HANDLE
+#endif
+
 namespace {
 
 constexpr int MODEM_SAMPLE_RATE = 8000;
@@ -64,14 +113,14 @@ std::atomic<float> g_rxFreqOffset(0.0f);
 class Interface
 {
 public:
-    explicit Interface(bool usingReliableText = false)
+    explicit Interface(bool usingReliableText = false, RadeMode mode = RadeMode::RADEV1)
     {
         g_rxState = 0;
         g_sigPwrAvg = 0.0f;
         g_rxFreqOffset = 0.0f;
         g_bwExpandEnabled = false;
 
-        dv.start(100, usingReliableText);
+        dv.start(100, usingReliableText, false, mode);
     }
 
     ~Interface()
@@ -285,6 +334,71 @@ bool reportsNamesAndSizes()
     return result;
 }
 
+bool v2UsesItsOwnFrameSizesAndRestartsAsV1()
+{
+    FreeDVInterface dv;
+    if (!dv.start(100, false)) return false;
+    const int v1Speech = dv.getTxNumSpeechSamples();
+    const int v1Modem = dv.getTxNNomModemSamples();
+    dv.stop();
+    if (!dv.start(100, true, false, RadeMode::RADEV2)) return false;
+    if (!checkTrue("V2 starts without stale mistune", dv.getMistuneState() == MistuneState::UNKNOWN)) return false;
+    bool result = checkText("V2 receive identity", dv.getCurrentModeStr(), "RADEV2") &&
+        checkText("V2 transmit identity", dv.getCurrentTxModeStr(), "RADEV2") &&
+        checkTrue("V2 speech frame differs", dv.getTxNumSpeechSamples() != v1Speech) &&
+        checkTrue("V2 modem frame differs", dv.getTxNNomModemSamples() != v1Modem) &&
+        check("V2 speech RX/TX sizes", dv.getRxNumSpeechSamples(), dv.getTxNumSpeechSamples());
+    dv.stop();
+    dv.stop(); // Failed-start cleanup and normal cleanup may both call stop().
+    result &= checkTrue("V1 restart", dv.start(100, true));
+    result &= checkTrue("V1 has no V2 mistune", dv.getMistuneState() == MistuneState::UNKNOWN);
+    result &= checkText("V1 identity restored", dv.getCurrentModeStr(), "RADEV1");
+    result &= check("V1 speech frame restored", dv.getTxNumSpeechSamples(), v1Speech);
+    dv.stop();
+    result &= checkTrue("invalid mode rejected", !dv.start(100, false, false, static_cast<RadeMode>(-1)));
+    result &= checkTrue("invalid mode did not start", !dv.isRunning());
+    return result;
+}
+
+bool v2ReceivesAudioAndTextBeforeEndOfOver()
+{
+    Interface iface(true, RadeMode::RADEV2);
+    iface.dv.setReliableText("K6AQ");
+    auto tx = iface.transmitPipeline();
+    auto rx = iface.receivePipeline();
+    // One 112-bit codeword takes about 4.5 s; allow time for sync and
+    // repeated copies. Unlike V1, the callsign must arrive before EOO.
+    auto onAir = feed(*tx, noisyTone(RADE_SPEECH_RATE, 20.0));
+    bool everSynced = false;
+    auto heard = feed(*rx, onAir, [&]() { everSynced |= iface.dv.getSync() != 0; });
+    bool result = checkTrue("V2 acquired sync", everSynced) &&
+        checkTrue("V2 produced decoded speech", !heard.empty()) &&
+        checkText("V2 streaming callsign before EOO", waitForReliableText(iface.dv), "K6AQ");
+
+    iface.dv.restartTxVocoder();
+    short nothing[1] = {0};
+    int count = 0;
+    short* endOfOver = tx->execute(nothing, 0, &count);
+    result &= checkTrue("V2 emitted EOO", count > 0);
+    std::vector<short> tail(endOfOver, endOfOver + count);
+    tail.insert(tail.end(), MODEM_SAMPLE_RATE, 0);
+    feed(*rx, tail);
+    result &= check("V2 unsynced after EOO", iface.dv.getSync(), 0);
+    return result;
+}
+
+bool v2WithoutTextStillReceivesAudio()
+{
+    Interface iface(false, RadeMode::RADEV2);
+    iface.dv.setReliableText("K6AQ"); // No text object exists in this session.
+    auto tx = iface.transmitPipeline();
+    auto rx = iface.receivePipeline();
+    auto onAir = transmitOver(iface, *tx, 4.0);
+    auto heard = feed(*rx, onAir);
+    return checkTrue("V2 speech with reporting disabled", !heard.empty()) &&
+        checkText("V2 text stays disabled", takeReliableText(iface.dv), "");
+}
+
 bool receivesItsOwnTransmissionAndCallsign()
 {
     Interface iface(true);
@@ -297,7 +411,7 @@ bool receivesItsOwnTransmissionAndCallsign()
     result &= checkText("callsign before receiving anything", takeReliableText(iface.dv), "");
 
     bool endOfOverProduced = false;
-    auto onAir = transmitOver(iface, *tx, 4.0, &endOfOverProduced);
+    auto onAir = transmitOver(iface, *tx, 10.0, &endOfOverProduced);
     result &= checkTrue("no end of over was produced", endOfOverProduced);
 
     bool everSynced = false;
@@ -511,9 +625,9 @@ bool reliableTextAskedForBeforeStartingIsIgnored()
 // The figure for how big a transmit frame has to be doesn't depend on a
 // transmit pipeline happening to exist: the TX thread owns that pipeline and
 // frees it when the session ends, while other threads still ask for the size.
-bool transmitFrameSizeOutlivesTheTransmitPipeline()
+bool transmitFrameSizeOutlivesTheTransmitPipelineForMode(RadeMode mode)
 {
-    Interface iface;
+    Interface iface(false, mode);
 
     int withoutPipeline = iface.dv.getTxNNomModemSamples();
 
@@ -531,17 +645,23 @@ bool transmitFrameSizeOutlivesTheTransmitPipeline()
     return result;
 }
 
+bool transmitFrameSizeOutlivesTheTransmitPipeline()
+{
+    return transmitFrameSizeOutlivesTheTransmitPipelineForMode(RadeMode::RADEV1) &&
+           transmitFrameSizeOutlivesTheTransmitPipelineForMode(RadeMode::RADEV2);
+}
+
 // The UI writes the RX statistics block from handlers that can land after
 // another thread has stopped the modem (the Analog toggle clears the SNR
 // readout), so it has to outlive the session that filled it.
-bool rxStatsOutliveTheModem()
+bool rxStatsOutliveTheModemForMode(RadeMode mode)
 {
     FreeDVInterface dv;
 
     bool result = true;
     result &= checkTrue("no RX statistics before starting", dv.getCurrentRxModemStats() != nullptr);
 
-    dv.start(100, false);
+    dv.start(100, false, false, mode);
     dv.getCurrentRxModemStats()->snr_est = 12.0f;
     dv.stop();
 
@@ -554,7 +674,7 @@ bool rxStatsOutliveTheModem()
     dv.getCurrentRxModemStats()->snr_est = 5.0f;
     dv.getCurrentRxModemStats()->sync_metric = 0.75f;
 
-    dv.start(100, false);
+    dv.start(100, false, false, mode);
     result &= check("RX SNR carried into the new session",
         dv.getCurrentRxModemStats()->snr_est, 0.0f);
     result &= check("RX sync metric carried into the new session",
@@ -563,11 +683,17 @@ bool rxStatsOutliveTheModem()
     return result;
 }
 
+bool rxStatsOutliveTheModem()
+{
+    return rxStatsOutliveTheModemForMode(RadeMode::RADEV1) &&
+           rxStatsOutliveTheModemForMode(RadeMode::RADEV2);
+}
+
 // A new callsign can be handed over on one thread (Settings, reporting
 // restarted mid-session) while another is turning the modem off.
-bool callsignChangeWhileAnotherThreadStops()
+bool callsignChangeWhileAnotherThreadStopsForMode(RadeMode mode)
 {
-    Interface iface(true);
+    Interface iface(true, mode);
 
     std::atomic<bool> finished{false};
     std::atomic<int> changes{0};
@@ -594,11 +720,17 @@ bool callsignChangeWhileAnotherThreadStops()
     return true;
 }
 
+bool callsignChangeWhileAnotherThreadStops()
+{
+    return callsignChangeWhileAnotherThreadStopsForMode(RadeMode::RADEV1) &&
+           callsignChangeWhileAnotherThreadStopsForMode(RadeMode::RADEV2);
+}
+
 // Queries may overlap UI/worker shutdown. They must never use a cached raw
 // modem or pipeline pointer after stop, nor block the audio callback.
-bool frameSizeQueriesRemainSafeWhileStopping()
+bool frameSizeQueriesRemainSafeWhileStoppingForMode(RadeMode mode)
 {
-    Interface iface;
+    Interface iface(false, mode);
     const int tx = iface.dv.getTxNNomModemSamples();
     const int rx = iface.dv.getRxNumModemSamples();
     const int speech = iface.dv.getTxNumSpeechSamples();
@@ -625,14 +757,20 @@ bool frameSizeQueriesRemainSafeWhileStopping()
            iface.dv.getRxNumSpeechSamples() == 0;
 }
 
-bool stoppedFrameSizesAreZero()
+bool frameSizeQueriesRemainSafeWhileStopping()
+{
+    return frameSizeQueriesRemainSafeWhileStoppingForMode(RadeMode::RADEV1) &&
+           frameSizeQueriesRemainSafeWhileStoppingForMode(RadeMode::RADEV2);
+}
+
+bool stoppedFrameSizesAreZeroForMode(RadeMode mode)
 {
     FreeDVInterface dv;
     if (dv.getTxNNomModemSamples() || dv.getRxNumModemSamples() ||
         dv.getTxNumSpeechSamples() || dv.getRxNumSpeechSamples()) return false;
-    if (!dv.start(100, false)) return false;
+    if (!dv.start(100, false, false, mode)) return false;
     // A second start is rejected without replacing the live session.
-    if (dv.start(100, false) || !dv.isRunning()) return false;
+    if (dv.start(100, false, false, mode) || !dv.isRunning()) return false;
     dv.stop();
     dv.stop();
     return !dv.isRunning() && dv.getTxNNomModemSamples() == 0 &&
@@ -640,12 +778,107 @@ bool stoppedFrameSizesAreZero()
            dv.getRxNumSpeechSamples() == 0;
 }
 
+bool stoppedFrameSizesAreZero()
+{
+    return stoppedFrameSizesAreZeroForMode(RadeMode::RADEV1) &&
+           stoppedFrameSizesAreZeroForMode(RadeMode::RADEV2);
+}
+
+// Public frame contracts at the approved pin. No private RADE/Opus headers.
+bool bothModeFrameAndEooContracts()
+{
+    for (auto mode : RadeModes::selectable)
+    {
+        char model[1] = {0};
+        auto reference = std::unique_ptr<struct rade, decltype(&rade_close)>(
+            rade_open(model, RADE_USE_C_ENCODER | RADE_USE_C_DECODER | RADE_VERBOSE_0 |
+                      (mode == RadeMode::RADEV2 ? RADE_MODE_V2 : 0)), &rade_close);
+        if (!reference) return false;
+        const bool v2 = mode == RadeMode::RADEV2;
+        const int features = rade_n_features_in_out(reference.get());
+        const int eoo = rade_n_tx_eoo_out(reference.get());
+        if (!check("public features per modem frame", features, v2 ? 144 : 432) ||
+            !check("public modem samples per frame", rade_n_tx_out(reference.get()), v2 ? 320 : 960) ||
+            !check("public EOO samples", eoo, v2 ? 960 : 1152)) return false;
+        Interface iface(false, mode);
+        if (!iface.dv.isRunning()) return false;
+        if (!check("speech frame dimensions", iface.dv.getTxNumSpeechSamples(),
+                   (features / RADE_SPEECH_NB_FEATURES) * RADE_SPEECH_FRAME_SAMPLES) ||
+            !check("RX frame bound", iface.dv.getRxNumModemSamples(), rade_nin_max(reference.get())) ||
+            !check("EOO including 200 ms tail", iface.dv.getTxNNomModemSamples(), eoo + 1600)) return false;
+        auto tx = iface.transmitPipeline();
+        iface.dv.restartTxVocoder();
+        int samples = 0;
+        tx->execute(nullptr, 0, &samples);
+        if (!check("emitted EOO matches sizing contract", samples, eoo + 1600)) return false;
+        tx.reset();
+        if (!check("sizing survives pipeline destruction", iface.dv.getTxNNomModemSamples(), eoo + 1600)) return false;
+    }
+    return true;
+}
+
+bool stoppedModeChangesAndInvalidStartupCanRetry()
+{
+    FreeDVInterface dv;
+    for (int cycle = 0; cycle < 2; ++cycle)
+    {
+        for (auto mode : RadeModes::selectable)
+        {
+            const std::string previous = dv.getCurrentModeStr();
+            if (dv.start(100, true, false, static_cast<RadeMode>(-1)) || dv.isRunning()) return false;
+            if (!checkText("failed start preserves active identity", dv.getCurrentModeStr(), previous)) return false;
+            if (dv.getTxNNomModemSamples() || dv.getTxNumSpeechSamples() ||
+                dv.getRxNumModemSamples() || dv.getRxNumSpeechSamples()) return false;
+            if (!dv.start(100, true, false, mode)) return false;
+            if (!checkText("selected active identity", dv.getCurrentModeStr(), RadeModes::ProtocolName(mode))) return false;
+            dv.stop();
+            dv.stop();
+        }
+    }
+    return true;
+}
+
+#if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
+bool checkedStartupFailuresCleanUpAndRetry()
+{
+    struct Disarm { ~Disarm() { StartupFault::point.store(StartupFault::Point::None); } } disarm;
+    using Point = StartupFault::Point;
+    FreeDVInterface dv;
+    auto stats = dv.getCurrentRxModemStats();
+    auto fft = stats->fft_cfg;
+    for (auto mode : RadeModes::selectable)
+    {
+        for (auto point : { Point::Modem, mode == RadeMode::RADEV2 ? Point::V2Text : Point::V1Text,
+                            Point::Decoder, Point::Encoder })
+        {
+            const std::string previous = dv.getCurrentModeStr();
+            StartupFault::point.store(point);
+            if (dv.start(100, true, false, mode)) return false;
+            if (StartupFault::point.load() != Point::None || StartupFault::live.load() != 0) return false;
+            if (dv.isRunning() || dv.getTxNNomModemSamples() || dv.getTxNumSpeechSamples() ||
+                dv.getRxNumModemSamples() || dv.getRxNumSpeechSamples()) return false;
+            if (!checkText("failed initialization preserves identity", dv.getCurrentModeStr(), previous)) return false;
+            if (dv.getCurrentRxModemStats() != stats || stats->fft_cfg != fft) return false;
+            dv.stop();
+            if (!dv.start(100, true, false, mode)) return false;
+            if (!checkText("retry starts selected mode", dv.getCurrentModeStr(), RadeModes::ProtocolName(mode))) return false;
+            dv.stop();
+            if (StartupFault::live.load() != 0) return false;
+        }
+    }
+    return true;
+}
+#endif
+
 } // namespace
 
 int main()
 {
     executeTestCase("notRunningUntilStarted", notRunningUntilStarted);
     executeTestCase("reportsNamesAndSizes", reportsNamesAndSizes);
+    executeTestCase("v2UsesItsOwnFrameSizesAndRestartsAsV1", v2UsesItsOwnFrameSizesAndRestartsAsV1);
+    executeTestCase("v2ReceivesAudioAndTextBeforeEndOfOver", v2ReceivesAudioAndTextBeforeEndOfOver);
+    executeTestCase("v2WithoutTextStillReceivesAudio", v2WithoutTextStillReceivesAudio);
     executeTestCase("receivesItsOwnTransmissionAndCallsign", receivesItsOwnTransmissionAndCallsign);
     executeTestCase("noCallsignIsReceivedUnlessReliableTextIsInUse", noCallsignIsReceivedUnlessReliableTextIsInUse);
     executeTestCase("staysUnsyncedWhenNothingIsReceived", staysUnsyncedWhenNothingIsReceived);
@@ -660,5 +893,10 @@ int main()
 
     executeTestCase("frameSizeQueriesRemainSafeWhileStopping", frameSizeQueriesRemainSafeWhileStopping);
     executeTestCase("stoppedFrameSizesAreZero", stoppedFrameSizesAreZero);
+    executeTestCase("bothModeFrameAndEooContracts", bothModeFrameAndEooContracts);
+    executeTestCase("stoppedModeChangesAndInvalidStartupCanRetry", stoppedModeChangesAndInvalidStartupCanRetry);
+#if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
+    executeTestCase("checkedStartupFailuresCleanUpAndRetry", checkedStartupFailuresCleanUpAndRetry);
+#endif
     return testResult();
 }
