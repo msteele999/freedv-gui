@@ -4,7 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing stable tag, e.g. v3.0-dev-W2MWS.21'
+        description: 'Existing unified stable tag, e.g. v3.0-dev-W2MWS.26'
+        required: true
+        type: string
+      candidate_commit:
+        description: 'Full fixed source commit used by all three builds and the existing tag'
         required: true
         type: string
       windows_run_id:
@@ -53,6 +57,7 @@ jobs:
       GH_REPO: msteele999/freedv-gui
       GH_HOST: github.com
       RELEASE_TAG: ${{ inputs.tag }}
+      CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
       WINDOWS_RUN_ID: ${{ inputs.windows_run_id }}
       LINUX_RUN_ID: ${{ inputs.linux_run_id }}
       MACOS_SOURCE: ${{ inputs.macos_source }}
@@ -83,7 +88,12 @@ jobs:
 
           REPO = "msteele999/freedv-gui"
           TAG = os.environ["RELEASE_TAG"]
+          CANDIDATE = os.environ["CANDIDATE_COMMIT"]
           MACOS_FALLBACK = "cmake-macos-intel-fallback.yml"
+          LOCAL_VALIDATOR_SHA256 = {4: "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"}
+          ARCHES = {"x86_64", "arm64"}
+          LOCAL_MACOS = os.environ["MACOS_SOURCE"] == "local"
+          verification = {}
 
           def require(condition, message):
               if not condition:
@@ -128,180 +138,8 @@ jobs:
               return {
                   entry["path"]: (entry["mode"], entry["type"], entry["sha"])
                   for entry in data["tree"]
-                  if entry["type"] != "tree" and not (
-                      entry["type"] == "blob" and entry["mode"] in ("100644", "100755")
-                      and re.fullmatch(r"\.github/workflows/[^/]+\.ya?ml", entry["path"])
-                  )
+                  if entry["type"] != "tree"
               }
-
-          MAC_REUSE_POLICY = json.loads('{"approved_release_workflows":{".github/workflows/release-radev2.yml":"8626ee8aebd4970442c51f80bac6e362db7dbfaa64707df06cd68b884985840d",".github/workflows/w2mws-release.yml":"d9cf0427e9e835c73f3e26a30b0ec0661a89d4c21631b86bcdd84f76472da7f4"},"equivalence_ledger_sha256":"09beb79b0a6336cfd947a65881c6c82305a3d9a22362795b1fceab2ffe92aa54","releases":{"v3.0-dev-W2MWS-radev2.15":{"corrected_ci_commit":"35fe7bf9f20eeda68bbbd2e4c7607aa373009b6a","corrected_tree_sha256":"a71568678704fb40ad57a899e51dcdace3747e5cf1d307102021a1cc4e46b3b4","dmg_sha256":"2b4a98f35235cfd7a389b0f2bbb81b693aa83bae3a8fd0eea58601fd50c01f21","original_build_commit":"191989eecfd8b216b9619913a476aa1d3c32aa82","original_tree_sha256":"1aa3bbf5f0d789c138f57e01354153f64da8acb2359749bbde715e06d878d86d","verification_changes":[{"after":{"git_object":"784c751a8a555ce308bffa6124d816ef1bd1f985","mode":"100644","sha256":"904239ec70b00323a561f43579caee32aeaa3dad3ff2c515ce99b2e4c0f95114","type":"blob"},"before":{"git_object":"90a37ec6a4e392f5ab8584b71ee806ebf63302dc","mode":"100644","sha256":"65094ce4ab15bfe75b843651ab158dcf4cce8f7fe1f33c08ee359639188e6eca","type":"blob"},"path":".github/workflows/cmake-windows.yml"},{"after":{"git_object":"3ee54949125acc21b540de0633fce528192722b9","mode":"100644","sha256":"2cadea6ca82764badba388aa0c1753bc4cd7b6d65c1f3ee5522a874f3d178368","type":"blob"},"before":{"git_object":"d2f67f0fe89d47c89124f9e0ad03772196eb746e","mode":"100644","sha256":"da393122b46a9ee8085fb2795ed07f4985685761c1b82a3f7229d6183809d0be","type":"blob"},"path":".github/workflows/windows-audio-test.yml"},{"after":{"git_object":"ab816ee3c55190b1ee04ba6d5e7c1a74a0005386","mode":"100644","sha256":"9117b469e427ec1cebc0e3a77c8133f583ca2e3f4f579f7ebc45ebf4c89e1371","type":"blob"},"before":{"git_object":"61dda2f8306e808cb9677da689052e49229de093","mode":"100644","sha256":"10ae5e5f1177ccd32ee44dfbce1d3cdd176578ba96ef563709aa209e8a883a78","type":"blob"},"path":"cmake/CollectUnitTests.cmake.in"},{"after":{"git_object":"661bdadcbb8085e7d1eae3877364cda3cbd227f9","mode":"100644","sha256":"4b493f01e73a5866f18a11de21532ed3c0aa73bb2b35826a7517a576efe8e09f","type":"blob"},"before":null,"path":"cmake/RunOutputCheckedTest.cmake"},{"after":{"git_object":"3c57335c38a95d34501811d6fd8e5e32ae7e9a4a","mode":"100644","sha256":"678819afe773f7a636e6614ee30b60eb7d5994e3d8cc1365ced2d15f7eaffcfd","type":"blob"},"before":{"git_object":"aed65dad38883e00bc081418f31edd3bfbbcd4a8","mode":"100644","sha256":"7c303444520b9fe59d9a458b062e0503bd593285782980b989135f80d3b809bf","type":"blob"},"path":"CMakeLists.txt"},{"after":{"git_object":"29a338794df572f83a7216bed3b4ae7f04cb4cb9","mode":"100644","sha256":"13ca9a16fb15061c28ba4aab748deb4f6b37d2e65b641e27d5e53ea4bb2c0a92","type":"blob"},"before":{"git_object":"e32c6abc49d198a04d3076fc3d65c84ee9ef5c57","mode":"100644","sha256":"222a96bb869d5ed1b5ca0485326d198a03ee795e622cbfcf27171a2468353ed9","type":"blob"},"path":"src/pipeline/test/TxRxThreadTest.cpp"},{"after":{"git_object":"0c58bbd6db95a9064fa60decc66fcb72ed31873d","mode":"100644","sha256":"5a839583f70ff742907b0e897c0e2cd0cb10eca88ed1ad3c7e7585084988bc4c","type":"blob"},"before":{"git_object":"31f19a95e42d12c8814ceb7d0a9285ae8ec1d271","mode":"100644","sha256":"072e20ea9b6fca1cc0b0c801e7d2edceb21ad1ca39e421da43b2260ad0d0cc79","type":"blob"},"path":"test/RunUnitTests.ps1"},{"after":{"git_object":"61818f50bf63dc76da6cbfd1e11993308b7d54e9","mode":"100644","sha256":"5faa618e61cb8fc09e64409bea9b697e9be641cc880558390772b97bed9668c5","type":"blob"},"before":{"git_object":"d9a55c30676b39aacfd61a1201f18b972a61d8bb","mode":"100644","sha256":"76303a2f0204d8b516327a812efa60a6c08b9fe20e3615d79c01feb14ac6e458","type":"blob"},"path":"test/TestFreeDVRadeLoss.ps1"}]},"v3.0-dev-W2MWS.25":{"corrected_ci_commit":"8247bb45476912826272112c08226841d058cb39","corrected_tree_sha256":"e21d2982c7901c4a04008c306ffe23c1776a7f495ab98c9f68b8f27d7685e96a","dmg_sha256":"cb603a15fa93820e985bdae70daa300dc1ed072fc1122785bebe52f8190f7824","original_build_commit":"eeba13114f668b66e74ec4959571d2dc4d69d489","original_tree_sha256":"6fb60c3710358388957a1c646892d2fdf9e935a488a80511fd9764094d008946","verification_changes":[{"after":{"git_object":"6dd5185b9e7615da71b630f2e8861f96c913292d","mode":"100644","sha256":"a0ddfdcb483ebb3f72af1351d1343a2308d0792fb5459e748dcd40865c7c38f2","type":"blob"},"before":{"git_object":"88f36966951f8c79f85b2fc27db203a5efd7518f","mode":"100644","sha256":"bf4365db911b135177b4102d74d18f5481d606184035083b4905a98099951e2b","type":"blob"},"path":".github/workflows/cmake-windows.yml"},{"after":{"git_object":"05aa962afbf4b31b5e7c0fb03f684a979a0e764b","mode":"100644","sha256":"749c23cc8f6c5c978c7c9b4071a454efc5f0176bd0ad91f8b45ca99051e57dd4","type":"blob"},"before":{"git_object":"e92fe6e75b16a1e246598f4b5932a6776baae1f1","mode":"100644","sha256":"8792f66061799a77cf020f430d627c9cf7db0a896aa65ff0654a780ea1d59148","type":"blob"},"path":".github/workflows/windows-audio-test.yml"},{"after":{"git_object":"ab816ee3c55190b1ee04ba6d5e7c1a74a0005386","mode":"100644","sha256":"9117b469e427ec1cebc0e3a77c8133f583ca2e3f4f579f7ebc45ebf4c89e1371","type":"blob"},"before":{"git_object":"61dda2f8306e808cb9677da689052e49229de093","mode":"100644","sha256":"10ae5e5f1177ccd32ee44dfbce1d3cdd176578ba96ef563709aa209e8a883a78","type":"blob"},"path":"cmake/CollectUnitTests.cmake.in"},{"after":{"git_object":"661bdadcbb8085e7d1eae3877364cda3cbd227f9","mode":"100644","sha256":"4b493f01e73a5866f18a11de21532ed3c0aa73bb2b35826a7517a576efe8e09f","type":"blob"},"before":null,"path":"cmake/RunOutputCheckedTest.cmake"},{"after":{"git_object":"7a4b94217549abac3247e1e895078c9a4e15c8cf","mode":"100644","sha256":"d27245d5e70d05c19403d0a0108d4d6aba14da7cbf120bd041593e98c7f5c95f","type":"blob"},"before":{"git_object":"6ad8dc363269471b4fa5863ba67f9ca9e35d1b5f","mode":"100644","sha256":"d2024fc829a727f0f95516181e9c83dff08e70c78d44ed458551c40ba5880dd1","type":"blob"},"path":"CMakeLists.txt"},{"after":{"git_object":"dcaa391aa7c3af46461d2a7c4fbb16461d0172be","mode":"100644","sha256":"b028a7a9de3b88194fe95515402569de89e24ea55484b23e315ec9818059ac53","type":"blob"},"before":{"git_object":"56a9c5616b2f521373a3f20f3acca50171b24a2b","mode":"100644","sha256":"577e3dce5e3e4da66bd75f8af58d5c4eff3e5f1eb87e0513f166563425e72a1a","type":"blob"},"path":"src/pipeline/test/TxRxThreadTest.cpp"},{"after":{"git_object":"0c58bbd6db95a9064fa60decc66fcb72ed31873d","mode":"100644","sha256":"5a839583f70ff742907b0e897c0e2cd0cb10eca88ed1ad3c7e7585084988bc4c","type":"blob"},"before":{"git_object":"31f19a95e42d12c8814ceb7d0a9285ae8ec1d271","mode":"100644","sha256":"072e20ea9b6fca1cc0b0c801e7d2edceb21ad1ca39e421da43b2260ad0d0cc79","type":"blob"},"path":"test/RunUnitTests.ps1"},{"after":{"git_object":"458571ef21e5d09cab9098aa99ce1e6414af8a8f","mode":"100644","sha256":"d00f39c5c6a71b65e265fccd18559dd1dc669b8c12129a71e8d5b827ac62951d","type":"blob"},"before":{"git_object":"e020168dd81966821d7c49d0f8c3bf6c239e228e","mode":"100644","sha256":"c2550250724114cf087421d99e1cb9168b702dde390bd5a66984f2a568f96014","type":"blob"},"path":"test/TestFreeDVRadeLoss.ps1"}]}},"schema":"freedv-exact-macos-verification-transition","schema_version":1}')
-          MAC_REUSE_VALIDATOR_SHA256 = 'ecab987c87413c373da71b8cd3589b8734a5cf5179cd183eae81762f9cc72891'
-          MAC_FROZEN_RELEASE_COMMITS = {'v3.0-dev-W2MWS.25': 'b5aa9854a0c29d067ed4c68cba28181f7e27364c', 'v3.0-dev-W2MWS-radev2.15': '63275d6073ae1fd82e44ad3d147d6d85c8eec047'}
-          MAC_RELEASE_WORKFLOW_VALIDATOR_SHA256 = '865094f2e9de902d2835d49d3c559ecc466b200d8d603fa861d201df097ddafc'
-          MAC_ASSEMBLER_UPDATE_SHA256 = {'.github/workflows/w2mws-release.yml': '07ca8779fb4edb2342c4f8517ba11f5d20537a1451609d17ad749ee48fd72daa', '.github/workflows/release-radev2.yml': 'ffd8151cd645579c55509bb4b891a3928eb11d0d9f8eadcc9844789522644f17'}
-
-          def mac_tree_fingerprint(value):
-              leaves = [[path, *value[path]] for path in sorted(value)]
-              return hashlib.sha256(json.dumps(leaves, separators=(",", ":")).encode()).hexdigest()
-
-
-          def mac_workflow_digest(data, validator_digest):
-              # Two exact self-reference slots, not a path or source exclusion. Their
-              # literal values must equal the pinned policy and validator before masking.
-              text = data.decode("utf-8")
-              require("\r" not in text and text.endswith("\n"), "Noncanonical release workflow bytes")
-              slots = {
-                  "MAC_REUSE_POLICY": "json.loads(" + repr(json.dumps(MAC_REUSE_POLICY, sort_keys=True, separators=(",", ":"))) + ")",
-                  "MAC_REUSE_VALIDATOR_SHA256": repr(validator_digest),
-              }
-              for name, value in slots.items():
-                  prefix = "          " + name + " = "
-                  lines = text.splitlines(keepends=True)
-                  positions = [i for i, line in enumerate(lines) if line.startswith(prefix)]
-                  require(len(positions) == 1 and lines[positions[0]] == prefix + value + "\n",
-                          f"Altered or duplicate release workflow binding: {name}")
-                  lines[positions[0]] = prefix + "@EXACT_BINDING@\n"
-                  text = "".join(lines)
-              return hashlib.sha256(text.encode()).hexdigest()
-
-
-          def verify_mac_transition(tag, build_commit, release_commit, dmg_digest,
-                                    read_tree, read_blob, read_parents, validator_digest):
-              require(tag in MAC_REUSE_POLICY["releases"], "No approved macOS transition for this release")
-              approved = MAC_REUSE_POLICY["releases"][tag]
-              require(build_commit == approved["original_build_commit"] and dmg_digest == approved["dmg_sha256"],
-                      "Unapproved original Mac build or DMG")
-              corrected = approved["corrected_ci_commit"]
-              require(read_parents(corrected) == [build_commit], "Corrected CI commit has unexpected parentage")
-              original, ci = read_tree(build_commit), read_tree(corrected)
-              require(mac_tree_fingerprint(original) == approved["original_tree_sha256"] and
-                      mac_tree_fingerprint(ci) == approved["corrected_tree_sha256"], "Pinned complete source tree mismatch")
-              changes = sorted(p for p in original.keys() | ci.keys() if original.get(p) != ci.get(p))
-              require(changes == sorted(f["path"] for f in approved["verification_changes"]),
-                      "Unexpected original-to-CI source differences")
-              for item in approved["verification_changes"]:
-                  path = item["path"]
-                  for side, snapshot, commit in (("before", original, build_commit), ("after", ci, corrected)):
-                      expected = item[side]
-                      if expected is None:
-                          require(path not in snapshot, f"Unexpected existing file: {path}")
-                      else:
-                          require(snapshot.get(path) == (expected["mode"], expected["type"], expected["git_object"]) and
-                                  hashlib.sha256(read_blob(commit, path)).hexdigest() == expected["sha256"],
-                                  f"Unapproved verification file bytes/mode: {path}")
-              require(re.fullmatch(r"[0-9a-f]{40}", release_commit), "Invalid full release commit")
-              cursor, followups = release_commit, []
-              while cursor != corrected:
-                  require(len(followups) < 2, "More than two release-workflow follow-up commits")
-                  parents = read_parents(cursor)
-                  require(len(parents) == 1, "Release follow-up must have exactly one parent")
-                  parent = parents[0]
-                  previous, current = read_tree(parent), read_tree(cursor)
-                  paths = sorted(p for p in previous.keys() | current.keys() if previous.get(p) != current.get(p))
-                  require(paths and set(paths) <= set(MAC_REUSE_POLICY["approved_release_workflows"]),
-                          "Follow-up modifies unapproved paths or has no changes")
-                  files = []
-                  for path in paths:
-                      require(current.get(path, ())[:2] == ("100644", "blob"), "Release workflow mode/type changed")
-                      data = read_blob(cursor, path)
-                      normalized = mac_workflow_digest(data, validator_digest)
-                      require(normalized == MAC_REUSE_POLICY["approved_release_workflows"][path],
-                              f"Unapproved release workflow content: {path}")
-                      files.append({"path": path, "before": list(previous[path]) if path in previous else None,
-                                    "after": list(current[path]),
-                                    "sha256": hashlib.sha256(data).hexdigest(), "binding_normalized_sha256": normalized})
-                  followups.append({"commit": cursor, "parent": parent, "files": files})
-                  cursor = parent
-              final = read_tree(release_commit)
-              return {
-                  "schema": "freedv-approved-macos-verification-transition", "schema_version": 1,
-                  "policy_sha256": hashlib.sha256(json.dumps(MAC_REUSE_POLICY, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
-                  "release_tag": tag, "original_build_commit": build_commit, "corrected_ci_commit": corrected,
-                  "release_commit": release_commit, "dmg_sha256": dmg_digest,
-                  "complete_tree_sha256": {"original": mac_tree_fingerprint(original),
-                                           "corrected_ci": mac_tree_fingerprint(ci), "release": mac_tree_fingerprint(final)},
-                  "verification_changes": approved["verification_changes"],
-                  "release_workflow_followups": list(reversed(followups)),
-                  "source_exclusions": [],
-              }
-
-          _MAC_COMMITS, _MAC_TREES, _MAC_BLOBS = {}, {}, {}
-
-
-          def mac_remote_commit(commit):
-              require(re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid source commit")
-              if commit not in _MAC_COMMITS:
-                  _MAC_COMMITS[commit] = api(f"git/commits/{commit}")
-              return _MAC_COMMITS[commit]
-
-
-          def mac_remote_tree(commit):
-              if commit not in _MAC_TREES:
-                  data = api(f"git/trees/{mac_remote_commit(commit)['tree']['sha']}?recursive=1")
-                  require(data.get("truncated") is False, "Truncated complete transition tree")
-                  leaves = [entry for entry in data["tree"] if entry["type"] != "tree"]
-                  _MAC_TREES[commit] = {entry["path"]: (entry["mode"], entry["type"], entry["sha"]) for entry in leaves}
-                  require(len(_MAC_TREES[commit]) == len(leaves), "Duplicate transition tree paths")
-              return _MAC_TREES[commit]
-
-
-          def mac_remote_blob(commit, path):
-              mode, kind, oid = mac_remote_tree(commit)[path]
-              require(kind == "blob", "Expected transition blob")
-              if oid not in _MAC_BLOBS:
-                  data = api(f"git/blobs/{oid}")
-                  require(data.get("encoding") == "base64", "Unexpected transition blob encoding")
-                  value = base64.b64decode(data["content"])
-                  require(hashlib.sha1(b"blob " + str(len(value)).encode() + b"\0" + value).hexdigest() == oid,
-                          "Transition Git blob identity mismatch")
-                  _MAC_BLOBS[oid] = value
-              return _MAC_BLOBS[oid]
-
-
-          def mac_remote_transition(tag, build_commit, release_commit, dmg_digest):
-              require(release_commit == MAC_FROZEN_RELEASE_COMMITS.get(tag), "Release tag identity changed")
-              return verify_mac_transition(tag, build_commit, release_commit, dmg_digest,
-                                           mac_remote_tree, mac_remote_blob,
-                                           lambda commit: [p["sha"] for p in mac_remote_commit(commit)["parents"]],
-                                           MAC_RELEASE_WORKFLOW_VALIDATOR_SHA256)
-
-          def mac_remote_assembler_source(tag, commit):
-              # This is assembly-tool provenance AFTER the immutable release tag. It
-              # never changes the native manifest's original/tag source transition.
-              anchor = MAC_FROZEN_RELEASE_COMMITS[tag]
-              cursor, followups = commit, []
-              while cursor != anchor:
-                  require(len(followups) < 2, "Too many post-tag assembler-only commits")
-                  parents = [p["sha"] for p in mac_remote_commit(cursor)["parents"]]
-                  require(len(parents) == 1, "Post-tag assembler change must have one parent")
-                  parent = parents[0]
-                  before, after = mac_remote_tree(parent), mac_remote_tree(cursor)
-                  paths = sorted(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
-                  require(paths and set(paths) <= set(MAC_ASSEMBLER_UPDATE_SHA256), "Unexpected post-tag source changes")
-                  files = []
-                  for path in paths:
-                      require(after.get(path, ())[:2] == ("100644", "blob"), "Post-tag workflow mode/type changed")
-                      data = mac_remote_blob(cursor, path)
-                      text = data.decode("utf-8")
-                      require("\r" not in text and text.endswith("\n"), "Noncanonical post-tag workflow")
-                      slots = {"MAC_ASSEMBLER_UPDATE_SHA256": repr(MAC_ASSEMBLER_UPDATE_SHA256),
-                               "MAC_REUSE_VALIDATOR_SHA256": repr(MAC_REUSE_VALIDATOR_SHA256)}
-                      for name, value in slots.items():
-                          prefix = "          " + name + " = "
-                          lines = text.splitlines(keepends=True)
-                          locations = [i for i, line in enumerate(lines) if line.startswith(prefix)]
-                          require(len(locations) == 1 and lines[locations[0]] == prefix + value + "\n",
-                                  "Changed post-tag checksum binding")
-                          lines[locations[0]] = prefix + "@EXACT_BINDING@\n"
-                          text = "".join(lines)
-                      normalized = hashlib.sha256(text.encode()).hexdigest()
-                      require(normalized == MAC_ASSEMBLER_UPDATE_SHA256[path], "Unapproved post-tag workflow content")
-                      files.append({"path": path, "before": list(before[path]), "after": list(after[path]),
-                                    "sha256": hashlib.sha256(data).hexdigest(), "binding_normalized_sha256": normalized})
-                  followups.append({"commit": cursor, "parent": parent, "files": files})
-                  cursor = parent
-              return {"approved_release_workflow_commit": anchor, "assembler_source_commit": commit,
-                      "post_tag_assembler_only_commits": list(reversed(followups)), "source_exclusions": []}
 
           def fallback_host(jobs):
               validation = [job for job in jobs if job["name"] == "build-universal"]
@@ -327,6 +165,7 @@ jobs:
               allowed = (workflow,) if isinstance(workflow, str) else workflow
               require(run["path"] in {f".github/workflows/{name}" for name in allowed},
                       f"Wrong workflow for {platform} run {run_id}")
+              same_source(run["head_sha"], CANDIDATE)
               producer = run["path"].rsplit("/", 1)[-1]
               expected = api(f"actions/workflows/{producer}")
               require(run["workflow_id"] == expected["id"] and
@@ -354,6 +193,8 @@ jobs:
                                   for job in jobs), "macOS dist-pgo-build did not succeed")
               else:
                   require(run["conclusion"] == "success", f"{platform} run did not succeed")
+                  jobs = list_all(f"actions/runs/{run_id}/jobs?filter=latest", "jobs")
+                  verification[platform] = validate_dual_mode_jobs(platform, jobs)
               return run
 
           def validate_artifact(artifact, run):
@@ -415,8 +256,7 @@ jobs:
                   ], stdout=output, check=True)
               require(download.stat().st_size == artifact["size_in_bytes"],
                       f"Download size mismatch: {artifact['name']}")
-              require("sha256:" + sha256(download) == artifact["digest"],
-                      f"Download digest mismatch: {artifact['name']}")
+              check_hash(download, artifact["digest"].removeprefix("sha256:"), "Downloaded CI artifact")
 
               payload_name = payload_name or artifact["name"]
               target = assets / payload_name
@@ -475,14 +315,12 @@ jobs:
                       manifest["host_architecture"] == host_arch, "Fallback manifest runner/host mismatch")
               if label == "macos-15" or "runner_label" in manifest:
                   require(manifest.get("runner_label") == label, "Fallback manifest runner label mismatch")
-              # Schema 1 Intel manifests predate deployment evidence. Preserve
-              # them; ARM64 producers must supply the new evidence in full.
+              # Future candidates require deployment evidence on either recognized host.
               deployment = manifest.get("deployment_target_validation")
-              if label == "macos-15" or "deployment_target_validation" in manifest:
-                  require(isinstance(deployment, dict) and deployment.get("status") == "passed" and
-                          deployment.get("maximum_macos") == "11.0", "Missing fallback deployment validation")
-                  require(manifest["verified_cmake_configuration"].get("CMAKE_OSX_DEPLOYMENT_TARGET") == "11.0",
-                          "Unexpected fallback CMake deployment target")
+              require(isinstance(deployment, dict) and deployment.get("status") == "passed" and
+                      deployment.get("maximum_macos") == "11.0", "Missing fallback deployment validation")
+              require(manifest["verified_cmake_configuration"].get("CMAKE_OSX_DEPLOYMENT_TARGET") == "11.0",
+                      "Unexpected fallback CMake deployment target")
               expected_build = {
                   "BUILD_TYPE": "Release", "UT_ENABLE": "0", "UNIV_BUILD": "1", "BUILD_DEPS": "1",
                   "ENABLE_LTO": "0", "PGO_INSTRUMENT": "0", "PGO_USE_PROFILE": "",
@@ -550,19 +388,6 @@ jobs:
                       manifest["dmg"]["size"] == dmg.stat().st_size and
                       manifest["dmg"]["sha256"] == sha256(dmg), "Fallback DMG manifest/checksum mismatch")
 
-          # Retain historical schema-v1 evidence only for its original releases.
-          # Retain schema-v2; the two exact transitions below require fresh schema-v3 evidence.
-          # The trusted manifest digest binds its native validation evidence to these DMG bytes.
-          LOCAL_VALIDATOR_SHA256 = {1: "c87fc4f00ab4de1473a79319b6a1dd6e494e6f3d6fb94ccecce263c8f463d69c",
-                                    2: "fcfe0950e4bf5d3d8546215f73472ffdff8f2d65277db01bb009f9c9b3e07fc7",
-                                    3: MAC_REUSE_VALIDATOR_SHA256}
-          LEGACY_LOCAL_TAGS = {"v3.0-dev-W2MWS.24", "v3.0-dev-W2MWS-radev2.14"}
-          ARCHES = {"x86_64", "arm64"}
-          LOCAL_MACOS = os.environ["MACOS_SOURCE"] == "local"
-          require(os.environ["MACOS_SOURCE"] in ("local", "ci"), "Invalid macOS source")
-          require(not LOCAL_MACOS or not os.environ["MACOS_RUN_ID"], "Local macOS must not claim a CI run")
-          EXPERIMENTAL = False
-
           def read_json(path):
               def unique(pairs):
                   result = {}
@@ -598,19 +423,18 @@ jobs:
               require(not path.is_absolute() and ".." not in path.parts and (root or value != "."),
                       f"Unsafe inventory path: {value!r}")
 
-          def validate_local_v2(manifest, spec):
+          def validate_local_v4(manifest, spec):
               require(manifest.get("validation_profile") == f"w2mws-local-macos-release-v{manifest['schema_version']}" and
                       manifest.get("final_integrity_rechecks_passed") is True,
                       "Missing approved local validation profile/final rechecks")
               require(manifest["build_configuration"]["configuration"].get("CMAKE_GENERATOR") == "Unix Makefiles",
-                      "Local schema-v2 profile requires the reviewed Makefiles build layout")
+                      "Local schema-v4 profile requires the reviewed Makefiles build layout")
               release = manifest["release_spec"]
               number = int(spec["tag"].rsplit(".", 1)[1])
-              require(release["release_type"] == ("experimental" if EXPERIMENTAL else "stable") and
+              require(release["release_type"] == "stable" and
                       release["release_number"] == number and release["application_version"] == spec["application_version"],
                       "Local release derivation mismatch")
-              # Bind numeric metadata to the tagged source convention, including the
-              # experimental legacy counter. Do not silently substitute the tag suffix.
+              # Bind numeric bundle metadata to the stable candidate source counter.
               data = api(f"contents/CMakeLists.txt?ref={spec['build_commit']}")
               require(data.get("encoding") == "base64", "Missing source identity metadata")
               source_cmake = base64.b64decode(data["content"]).decode("utf-8")
@@ -618,7 +442,7 @@ jobs:
               name = re.search(r'set\(FREEDV_APPLICATION_NAME "([^"]+)"\)', source_cmake)
               identifier = re.search(r'set\(FREEDV_APPLICATION_IDENTIFIER "([^"]+)"\)', source_cmake)
               require(counter and name and identifier, "Missing source bundle convention")
-              require(EXPERIMENTAL or int(counter[1]) == number, "Stable release counter mismatch")
+              require(int(counter[1]) == number, "Stable release counter mismatch")
               identity = {
                   "CFBundleIdentifier": identifier[1], "CFBundleName": name[1], "CFBundleDisplayName": name[1],
                   "CFBundleExecutable": "FreeDV", "CFBundleVersion": f"3.0.{counter[1]}",
@@ -735,7 +559,7 @@ jobs:
                       set(cocoa["linked_core_archive"]["architectures"]) == ARCHES and
                       cocoa["patched_source"]["sha256"] == sources["wxwidgets"]["approved_modified_members"]["src/osx/cocoa/window.mm"],
                       "Cocoa source/object/library evidence mismatch")
-              if manifest["schema_version"] == 3:
+              if manifest["schema_version"] == 4:
                   reconstruction = sources["wxwidgets"]["patch_application"]
                   require(reconstruction["method"] == "exact_unique_full_preimage" and
                           type(reconstruction["fuzz"]) is int and reconstruction["fuzz"] == 0 and
@@ -764,24 +588,18 @@ jobs:
               require(manifest.get("schema") == "freedv-local-macos-validation" and
                       type(schema) is int and schema in LOCAL_VALIDATOR_SHA256 and manifest.get("status") == "passed" and
                       manifest.get("provenance_kind") == "local", "Not a passed approved local macOS manifest")
-              require(schema != 1 or spec["tag"] in LEGACY_LOCAL_TAGS,
-                      "Historical validator cannot validate a new release")
-              require(manifest.get("validator", {}).get("sha256") == LOCAL_VALIDATOR_SHA256[schema],
-                      "Local manifest validator hash does not match its reviewed schema contract")
+              require(schema == 4, "Only the reviewed reusable schema-v4 contract is accepted")
+              validate_manifest_identity(manifest, spec)
               require(manifest.get("release_tag") == spec["tag"] and
                       manifest.get("expected_build_commit") == spec["build_commit"] and
                       manifest.get("expected_release_commit") == spec["release_commit"], "Local manifest release mismatch")
-              require(spec["tag"] not in MAC_REUSE_POLICY["releases"] or schema == 3,
-                      "These preserved DMGs require fresh schema-v3 native validation")
-              require(schema != 3 or spec["tag"] in MAC_REUSE_POLICY["releases"],
-                      "Schema-v3 transition is restricted to the two approved releases")
               source = manifest["source"]
               require(source["repository"] == REPO and source["build_commit"] == spec["build_commit"] and
                       source["release_commit"] == spec["release_commit"] and
                       source["github_release_tag_commit"] == spec["release_commit"] and
                       source["release_tag"] == spec["tag"] and
-                      (source["application_tree_equal"] is True if schema != 3 else
-                       source["application_tree_equal"] is False and source.get("approved_verification_transition") is True) and
+                      source["application_tree_equal"] is True and source.get("exclusion") == "none" and
+                      source.get("candidate_commit") == spec["build_commit"] and
                       source["tracked_checkout_clean"] is True, "Local source evidence mismatch")
               require(not any(key in manifest for key in ("run_id", "run_attempt", "workflow_sha", "runner_label")),
                       "Local macOS evidence must not masquerade as CI runner provenance")
@@ -790,7 +608,7 @@ jobs:
               runtime = manifest["runtime_testing"]
               require(runtime["status"] == "reported_passed" and runtime["architecture"] == "arm64" and
                       runtime["executed_by_this_validator"] is False,
-                      "Runtime testing must be recorded as Mark's report, not validator execution")
+                      "Runtime testing must be recorded as a human report, not validator execution")
               record = manifest["dmg"]
               require(record["filename"] == spec["dmg"] and record["sha256"] == spec["sha256"] and
                       record["expected_sha256"] == spec["sha256"] and record["size"] == dmg.stat().st_size and
@@ -878,23 +696,16 @@ jobs:
                       else:
                           require(edge["system"] is False and edge["resolved"] in paths,
                                   "Dependency does not resolve to a bundled validated Mach-O")
-              if schema in (2, 3):
-                  validate_local_v2(manifest, spec)
-              if schema == 3:
-                  transition = mac_remote_transition(spec["tag"], spec["build_commit"], spec["release_commit"], spec["sha256"])
-                  require(source.get("verification_transition") == transition and source.get("exclusion") == "none",
-                          "Native and assembler transition evidence differs")
-                  require(source.get("approved_release_workflow_commit") == MAC_FROZEN_RELEASE_COMMITS[spec["tag"]] and
-                          source.get("release_workflow_validator_sha256") == MAC_RELEASE_WORKFLOW_VALIDATOR_SHA256,
-                          "Historical release-workflow identity mismatch")
-                  identity = manifest["original_build_identity"]
-                  require(identity["original_build_commit"] == spec["build_commit"] and
-                          re.fullmatch(r"[0-9a-f]{4,40}", identity["recorded_abbreviation"]) and
-                          spec["build_commit"].startswith(identity["recorded_abbreviation"]),
-                          "Original native build identity was replaced")
-                  for key in ("generated_cpp", "git_state"):
-                      require(re.fullmatch(r"[0-9a-f]{64}", identity[key]["sha256"]) and identity[key]["size"] > 0,
-                              "Missing original native identity records")
+              validate_local_v4(manifest, spec)
+              identity = manifest["build_identity"]
+              require(identity["build_commit"] == spec["build_commit"] and
+                      re.fullmatch(r"[0-9a-f]{4,40}", identity["recorded_abbreviation"]) and
+                      spec["build_commit"].startswith(identity["recorded_abbreviation"]), "Native embedded build identity mismatch")
+              for key in ("generated_cpp", "git_state"):
+                  require(re.fullmatch(r"[0-9a-f]{64}", identity[key]["sha256"]) and identity[key]["size"] > 0,
+                          "Missing native build identity records")
+              require(sorted(runtime.get("waveform_modes", [])) == ["RADEV1", "RADEV2"],
+                      "Missing attested native runtime coverage for both modes")
               return manifest
 
           def existing_release():
@@ -912,7 +723,7 @@ jobs:
               release = matches[0]
               require(release["draft"] is True,
                       "Only an existing draft may be reused; published releases are immutable here")
-              require(release["prerelease"] is EXPERIMENTAL, "Draft prerelease status does not match release type")
+              require(release["prerelease"] is False, "Draft prerelease status does not match release type")
               return release
 
           def release_assets(release):
@@ -946,6 +757,106 @@ jobs:
                           for key in ("id", "name", "size", "digest", "updated_at")), "Validated draft input changed")
               return current, assets_now
 
+          def validate_manifest_identity(manifest, spec):
+              require(manifest.get("schema") == "freedv-local-macos-validation" and manifest.get("schema_version") == 4 and
+                      manifest.get("status") == "passed" and manifest.get("provenance_kind") == "local", "Unapproved manifest contract")
+              require(manifest.get("validator", {}).get("sha256") == LOCAL_VALIDATOR_SHA256[4], "Incorrect validator SHA256")
+              same_source(spec["build_commit"], CANDIDATE)
+              same_source(spec["release_commit"], CANDIDATE)
+              same_source(manifest.get("expected_build_commit"), CANDIDATE)
+              same_source(manifest.get("expected_release_commit"), CANDIDATE)
+              require(manifest.get("release_tag") == spec["tag"] == TAG, "Cross-release manifest")
+
+
+          def same_source(actual, expected):
+              require(re.fullmatch(r"[0-9a-f]{40}", expected) and actual == expected,
+                      "Artifact build source differs from the fixed release candidate")
+
+
+          def check_hash(path, expected, label):
+              require(re.fullmatch(r"[0-9a-f]{64}", expected or "") and sha256(path) == expected,
+                      f"{label} SHA256 mismatch")
+
+
+          def compare_assembly_inputs(original, current):
+              before, after = dict(original), dict(current)
+              origin = before.pop("assembler")
+              execution = after.pop("assembler")
+              require(before == after, "Existing provenance describes different inputs; review manually")
+              return origin, execution
+
+
+          def asset_reuse(path, existing_path):
+              check_hash(existing_path, sha256(path), "Existing asset collision")
+              return True
+
+
+          def require_inventory(chosen, expected):
+              require(set(chosen) == set(expected), "Incomplete or unexpected installer inventory")
+              require(len({item["id"] for item in chosen.values()}) == len(chosen), "Duplicate installer IDs")
+              require(len({item["name"] for item in chosen.values()}) == len(chosen), "Duplicate installer names")
+
+
+          def production_slot(platform, name):
+              if not name.startswith("FreeDV-") or not name.endswith((".exe", ".AppImage", ".dmg")):
+                  return None
+              match = patterns[platform].fullmatch(name)
+              require(match is not None, f"Unexpected production installer: {name!r}")
+              if platform == "macos":
+                  return "macos"
+              return platform + "-" + ("arm64" if match[1] in ("aarch64", "arm64") else "x86_64")
+
+
+          def check_draft_installers(available):
+              extras = {name for name in available if name.lower().endswith((".exe", ".appimage", ".dmg"))} - set(release_names.values())
+              require(not extras, f"Unrelated installer assets require manual review: {sorted(extras)}")
+
+
+          def validate_dual_mode_jobs(platform, jobs):
+              records = []
+              def passed(prefix, tokens=(), steps=()):
+                  matches = [j for j in jobs if (j["name"] == prefix or j["name"].startswith(prefix + " (") or
+                              j["name"].startswith(prefix + " / ")) and
+                             all(re.search(r"(?<![A-Za-z0-9_-])" + re.escape(token) + r"(?![A-Za-z0-9_-])", j["name"])
+                                 for token in tokens)]
+                  require(len(matches) == 1, f"Missing/ambiguous required verification job: {prefix} {tokens}")
+                  j = matches[0]
+                  require(j["status"] == "completed" and j["conclusion"] == "success", f"Required verification failed/skipped: {j['name']}")
+                  for step in steps:
+                      require(any(s["name"] == step and s["status"] == "completed" and s["conclusion"] == "success"
+                                  for s in j["steps"]), f"Required verification step failed/skipped: {step}")
+                  records.append({k: j[k] for k in ("id", "name", "status", "conclusion")})
+                  records[-1]["run_attempt"] = j.get("run_attempt")
+              if platform == "windows":
+                  for prefix in ("test", "test-radev2"):
+                      for arch in ("x86_64", "aarch64"):
+                          passed(prefix, (arch,), ("Test RADE", "Test RADE Loss", "Test RADE Reporting"))
+                  for prefix in ("test-sanitizer", "test-radev2-sanitizer"):
+                      for san, arch in (("UBSAN", "x86_64"), ("UBSAN", "aarch64"), ("ASAN", "x86_64")):
+                          passed(prefix, (san, arch), ("Test RADE", "Test RADE Loss", "Test RADE Reporting", "Check for sanitizer errors"))
+                  for variant, arch in (("plain", "x86_64"), ("plain", "aarch64"), ("UBSAN", "x86_64"),
+                                        ("UBSAN", "aarch64"), ("ASAN", "x86_64")):
+                      passed("unit-tests", (variant, arch))
+                  passed("gui-tests")
+              elif platform == "linux":
+                  for os_name in ("ubuntu-22.04", "ubuntu-24.04", "ubuntu-26.04", "ubuntu-22.04-arm", "ubuntu-24.04-arm", "ubuntu-26.04-arm"):
+                      passed("test-application", (os_name, "WITH_ASAN=0", "USE_NATIVE_AUDIO=1"), ("Execute unit tests",))
+                      passed("test-application", (os_name, "WITH_ASAN=0", "USE_NATIVE_AUDIO=0"))
+                      for mode in ("RADEV1", "RADEV2"):
+                          passed("test-appimage-ubuntu", (os_name, mode), ("Sanity check RADE",))
+                  for os_name in ("ubuntu-26.04", "ubuntu-26.04-arm"):
+                      for san in ("WITH_ASAN=1", "WITH_UBSAN=1", "WITH_TSAN=1", "WITH_RTSAN=1"):
+                          passed("test-application", (os_name, san, "USE_NATIVE_AUDIO=1"), ("Execute unit tests", "Execute GUI tests"))
+                  for fedora in ("42", "43"):
+                      for mode in ("RADEV1", "RADEV2"):
+                          passed("test-appimage-fedora", (fedora, mode), ("Sanity check RADE",))
+                  passed("coverage", (), ("Execute unit and GUI tests",))
+                  passed("lint")
+              else:
+                  raise RuntimeError("Unsupported dual-mode CI platform")
+              return records
+
+
           require(os.environ["GITHUB_REPOSITORY"] == REPO, "Run this workflow in msteele999/freedv-gui")
           require(re.fullmatch(r"v3\.0-dev-W2MWS\.[0-9]+", TAG), "Invalid stable W2MWS release tag")
           specifications = [
@@ -958,14 +869,33 @@ jobs:
                   "Run IDs must be positive decimal integers")
           require(len({run_id for _, run_id, _ in specifications}) == len(specifications), "Duplicate workflow run IDs")
           release_sha = tag_commit()  # A missing remote tag is fatal; never create a tag.
-          reference = application_tree(release_sha)
-          approved_mac_transition = None
-          if TAG in MAC_REUSE_POLICY["releases"]:
-              approved = MAC_REUSE_POLICY["releases"][TAG]
-              approved_mac_transition = mac_remote_transition(TAG, approved["original_build_commit"], release_sha, approved["dmg_sha256"])
-              # The running assembler must itself be the reviewed workflow follow-up.
-              require(os.environ["GITHUB_WORKFLOW_SHA"] == os.environ["GITHUB_SHA"], "Unexpected running workflow source")
-              assembler_workflow_transition = mac_remote_assembler_source(TAG, os.environ["GITHUB_WORKFLOW_SHA"])
+          same_source(release_sha, CANDIDATE)
+          require(int(TAG.rsplit(".", 1)[1]) >= 26, "Unified release infrastructure starts with .26")
+          require(os.environ["MACOS_SOURCE"] in ("local", "ci"), "Invalid macOS source")
+          require(not LOCAL_MACOS or not os.environ["MACOS_RUN_ID"], "Local builds must not claim a CI run")
+          identity_data = api(f"contents/CMakeLists.txt?ref={CANDIDATE}")
+          require(identity_data.get("encoding") == "base64", "Missing candidate identity metadata")
+          identity_source = base64.b64decode(identity_data["content"]).decode("utf-8")
+          require(re.search(r"set\(W2MWS_RELEASE_NUMBER " + TAG.rsplit(".", 1)[1] + r"\)", identity_source),
+                  "Candidate release counter differs from the tag")
+          dependency_contract = {
+              "git_commits": {"backend": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+                              "rade": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+                              "rnnoise": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387"},
+              "archive_sha256": {"opus": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+                                 "wxwidgets": "e23668b201f7be4379db70006e307414657a1739300c3720f5915947533031f9"},
+              "recipe_evidence": {},
+              "scope": "Candidate recipe declarations; actual populated/built native dependency evidence is validated separately.",
+          }
+          for recipe in ("cmake/BuildFreeDVBackend.cmake", "cmake/BuildWxWidgets.cmake"):
+              data = api(f"contents/{recipe}?ref={CANDIDATE}")
+              require(data.get("encoding") == "base64", "Missing candidate dependency recipe")
+              contents = base64.b64decode(data["content"])
+              text = contents.decode("utf-8")
+              required = dependency_contract["git_commits"].values() if recipe.endswith("Backend.cmake") else [dependency_contract["archive_sha256"]["wxwidgets"], 'set(WXWIDGETS_VERSION "3.4.0")']
+              require(all(value in text for value in required), "Candidate dependency contract needs separate review")
+              dependency_contract["recipe_evidence"][recipe] = {"git_blob": data["sha"], "sha256": hashlib.sha256(contents).hexdigest()}
+          reference = application_tree(CANDIDATE)
           runs = {}
           chosen = {}
           fallback_artifact = None
@@ -986,19 +916,7 @@ jobs:
           for platform, run_id, workflow in specifications:
               run = validate_run(platform, run_id, workflow)
               runs[platform] = run
-              source = application_tree(run["head_sha"])
-              differences = sorted(path for path in reference.keys() | source.keys()
-                                   if reference.get(path) != source.get(path))
-              if approved_mac_transition is not None:
-                  if platform in ("windows", "linux"):
-                      require(run["head_sha"] == approved_mac_transition["corrected_ci_commit"],
-                              f"{platform} must use the exact approved corrected CI commit")
-                  else:
-                      if run["head_sha"] != approved["corrected_ci_commit"]:
-                          mac_remote_assembler_source(TAG, run["head_sha"])
-              else:
-                  require(not differences,
-                          f"{platform} application source differs from release tag: {differences[:20]}")
+              same_source(run["head_sha"], CANDIDATE)
               artifacts = list_all(f"actions/runs/{run_id}/artifacts", "artifacts")
               if platform == "macos" and run["path"] == f".github/workflows/{MACOS_FALLBACK}":
                   manifest_name = f"macos-intel-fallback-validation-{run_id}-{run['run_attempt']}"
@@ -1008,21 +926,14 @@ jobs:
                   validate_artifact(fallback_artifact, run)
               for artifact in artifacts:
                   name = artifact["name"]
-                  # Exclude logs, reports and prefixed instrumented/sanitizer packages.
-                  if not name.startswith("FreeDV-") or not name.endswith((".exe", ".AppImage", ".dmg")):
+                  slot = production_slot(platform, name)
+                  if slot is None:
                       continue
-                  match = patterns[platform].fullmatch(name)
-                  require(match is not None, f"Unexpected production installer in {platform}: {name!r}")
-                  arch = "arm64" if platform != "macos" and match[1] in ("aarch64", "arm64") else (
-                      "x86_64" if platform != "macos" else "")
-                  slot = f"{platform}-{arch}" if arch else platform
                   require(slot not in chosen, f"Duplicate production artifact for {slot}")
                   validate_artifact(artifact, run)
                   chosen[slot] = artifact
           ci_slots = required_slots - {"macos"} if LOCAL_MACOS else required_slots
-          require(set(chosen) == ci_slots, f"Expected CI slots {sorted(ci_slots)}; found {sorted(chosen)}")
-          require(len({a["id"] for a in chosen.values()}) == len(ci_slots), "Duplicate artifact IDs")
-          require(len({a["name"] for a in chosen.values()}) == len(ci_slots), "Duplicate installer filenames")
+          require_inventory(chosen, ci_slots)
 
           work = Path(tempfile.mkdtemp(prefix="w2mws-release-", dir=os.environ["RUNNER_TEMP"]))
           downloads = work / "downloads"
@@ -1030,6 +941,8 @@ jobs:
           downloads.mkdir()
           assets.mkdir()
           draft = existing_release()
+          require(draft is not None, "Create the intended draft and stage its inputs before assembly")
+          check_draft_installers(release_assets(draft))
           local_inputs = {}
           local_manifest = None
           if LOCAL_MACOS:
@@ -1047,10 +960,11 @@ jobs:
               manifest_path = assets / manifest_name
               macos_payload = assets / release_names["macos"]
               download_release_asset(local_inputs[manifest_name], manifest_path)
-              require(sha256(manifest_path) == trusted_hash, "Local manifest differs from the trusted Mac checksum")
+              check_hash(manifest_path, trusted_hash, "Trusted local manifest")
               download_release_asset(local_inputs[macos_payload.name], macos_payload)
               evidence = read_json(manifest_path)
-              build_commit = evidence["expected_build_commit"]
+              build_commit = CANDIDATE
+              same_source(evidence["expected_build_commit"], CANDIDATE)
               require(re.fullmatch(r"[0-9a-f]{40}", build_commit), "Invalid local source commit")
               references = {platform: {"run_id": run_id,
                   "x86_64_artifact_id": str(chosen[f"{platform}-x86_64"]["id"]),
@@ -1061,8 +975,7 @@ jobs:
                       "dmg": macos_payload.name, "sha256": evidence["dmg"]["sha256"],
                       "ci_artifact_references": references}
               local_manifest = validate_local_manifest(spec, manifest_path, macos_payload)
-              if approved_mac_transition is None:
-                  require(application_tree(build_commit) == reference, "Local macOS application sources differ from tag")
+              same_source(local_manifest["expected_build_commit"], CANDIDATE)
           fallback_manifest = None
           if fallback_artifact is not None:
               validation = work / "validation"
@@ -1070,13 +983,38 @@ jobs:
               path = collect(fallback_artifact, runs["macos"], "manifest", downloads, validation,
                              "macos-intel-fallback-validation.json")
               fallback_manifest = json.loads(path.read_text(encoding="utf-8"))
+          reference_evidence = {}
+          for platform in ("windows", "linux"):
+              run = runs[platform]
+              candidates = list_all(f"actions/runs/{run['id']}/artifacts", "artifacts")
+              reference_evidence[platform] = {}
+              for mode in ("RADEV1", "RADEV2"):
+                  matches = [a for a in candidates if a["name"] == "reference-" + mode]
+                  require(len(matches) == 1, "Missing/duplicate mode-bound reference evidence")
+                  artifact = matches[0]
+                  validate_artifact(artifact, run)
+                  folder = work / f"reference-{platform}-{mode}"
+                  folder.mkdir()
+                  evidence_path = collect(artifact, run, "manifest", downloads, folder, "baseline-evidence.json")
+                  record = read_json(evidence_path)
+                  require(record["mode"] == mode and record["source_commit"] == CANDIDATE and
+                          record["rade_c_commit"] == "28d4483acf7e4926a198b55d4efe1727d1b8dec5" and
+                          record["radae_commit"] == "b9abf772ea1ba5c7763904d3492520ac45770420" and
+                          record["opus_archive"] == "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz" and
+                          record["opus_archive_hash"] == "SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1" and
+                          record["corpus_sha256"] == "88cad4597e0b3be99d70ffd216e4f0c0b83fe353017dad369893068260f1fc5a" and
+                          record["reference_flags"] == (["--v2"] if mode == "RADEV2" else []) and
+                          record["input"] == "16000 Hz mono signed 16-bit PCM" and
+                          record["clip_start"] == 100 and record["clip_end"] == 300,
+                          "Mode-bound reference declarations differ from the approved recipe")
+                  baseline = Decimal(str(record["baseline"]))
+                  require(baseline.is_finite() and baseline > 0, "Invalid mode-bound reference value")
+                  reference_evidence[platform][mode] = {"artifact_id": artifact["id"], "artifact_digest": artifact["digest"],
+                                                         "payload_sha256": sha256(evidence_path), "evidence": record}
           payloads = [macos_payload] if LOCAL_MACOS else []
-          notes = [f"FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release {TAG.rsplit('.', 1)[1]} (`{TAG}`).", "",
-                   f"Release tag commit: `{release_sha}`.",
-                   ("macOS retains its original build identity; exact approved test/CI and release-workflow transitions are recorded below."
-                    if LOCAL_MACOS and approved_mac_transition is not None else
-                    "Application sources match the tag; only workflow YAML files may differ."), "",
-                   "Validated CI runs:"]
+          notes = [f"Validated draft assembly for `{TAG}`.", "",
+                   f"All installer sources: candidate/tag commit `{CANDIDATE}`.",
+                   "Assembler execution identity is recorded separately in PROVENANCE.json / retry evidence.", "", "Validated CI runs:"]
           for platform, run_id, _ in specifications:
               notes.append(f"- {platform}: https://github.com/{REPO}/actions/runs/{run_id} "
                            f"(commit `{runs[platform]['head_sha']}`)")
@@ -1084,13 +1022,9 @@ jobs:
               notes.extend(["", f"macOS: LOCAL build `{local_manifest['expected_build_commit']}`; "
                             "universal x86_64 + arm64, deployment target macOS 11.0, non-PGO, LTO disabled. "
                             "Ad hoc signed; no Developer ID signing or notarization. "
-                            "Native ARM64 runtime testing was reported by Mark, not executed by CI. "
+                            "Native ARM64 runtime testing was reported by the tester, not executed by CI. "
                             "Intel and Big Sur runtime testing is not established. No macOS CI provenance is claimed.",
                             f"Local manifest: `{manifest_name}` (SHA256 `{trusted_hash}`)."])
-              if approved_mac_transition is not None:
-                  notes.append(f"Approved verification-only transition: `{approved_mac_transition['original_build_commit']}` -> "
-                               f"`{approved_mac_transition['corrected_ci_commit']}`; release `{release_sha}`. "
-                               "No macOS rebuild or changed embedded identity is claimed.")
           if fallback_manifest is not None:
               notes.extend(["", f"macOS: universal fallback build on {fallback_manifest['host_architecture']}; "
                             "universal x86_64 + arm64, non-PGO, LTO disabled, "
@@ -1144,6 +1078,11 @@ jobs:
               validate_artifact(current, runs["macos"])
               require(all(current[key] == fallback_artifact[key] for key in ("name", "digest", "size_in_bytes")),
                       "Fallback manifest artifact changed after download")
+          for platform, modes in reference_evidence.items():
+              for mode, reference_record in modes.items():
+                  current = api(f"actions/artifacts/{reference_record['artifact_id']}")
+                  validate_artifact(current, runs[platform])
+                  require(current["digest"] == reference_record["artifact_digest"], "Reference artifact changed after validation")
           notes_file = work / "release-notes.md"
           notes_file.write_text("\n".join(notes) + "\n", encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
@@ -1151,7 +1090,10 @@ jobs:
 
           provenance = {
               "schema": "freedv-release-assembly", "schema_version": 1,
-              "release_tag": TAG, "release_commit": release_sha,
+              "release_tag": TAG, "release_commit": release_sha, "candidate_commit": CANDIDATE,
+              "verification": verification, "reference_evidence": reference_evidence,
+              "dependency_contract": dependency_contract,
+              "source_contract": "All builds and tag identify the same exact candidate; assembler execution is separate.",
               "assembler": {"kind": "github_actions", "run_id": os.environ["GITHUB_RUN_ID"],
                             "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
                             "workflow_ref": os.environ["GITHUB_WORKFLOW_REF"],
@@ -1166,12 +1108,8 @@ jobs:
               "macos": {"kind": "local", "manifest": manifest_name,
                         "manifest_sha256": trusted_hash, "validator_sha256": local_manifest["validator"]["sha256"],
                         "build_commit": local_manifest["expected_build_commit"],
-                        "runtime_testing": local_manifest["runtime_testing"],
-                        **({"verification_transition": local_manifest["source"]["verification_transition"]}
-                           if local_manifest.get("schema_version") == 3 else {}),
-                        **({"approved_release_workflow_commit": MAC_FROZEN_RELEASE_COMMITS[TAG],
-                            "assembler_workflow_transition": assembler_workflow_transition}
-                           if TAG in MAC_FROZEN_RELEASE_COMMITS else {}),
+                        "runtime_testing": {key: value for key, value in local_manifest["runtime_testing"].items() if key != "evidence_input"},
+                        "dependencies": {key: local_manifest["dependencies"][key] for key in ("expected_git_commits", "expected_archive_sha256")},
                         "scope": "Native validation occurred on the Mac. CI verifies the trusted manifest and DMG bytes; it does not repeat native validation."}
                        if LOCAL_MACOS else {"kind": "github_actions", "run_id": runs["macos"]["id"]},
               "installer_sha256": {path.name: sha256(path) for path in payloads},
@@ -1187,14 +1125,11 @@ jobs:
                   original = read_json(original_path)
                   # Preserve the first assembly's exact bytes and truthful run
                   # identity. A retry must independently validate identical inputs.
-                  before = dict(original)
-                  after = dict(provenance)
-                  origin = before.pop("assembler")
-                  current_assembler = after.pop("assembler")
-                  require(before == after, "Existing provenance describes different inputs; review manually")
+                  origin, current_assembler = compare_assembly_inputs(original, provenance)
+                  require(origin["workflow_ref"].startswith(REPO + "/.github/workflows/w2mws-release.yml@"), "Unapproved original assembler workflow")
                   require(set(origin) == set(current_assembler) and
                           all(origin[key] == current_assembler[key]
-                              for key in ("kind", "workflow_ref", "workflow_sha")),
+                              for key in ("kind",)),
                           "Original assembler workflow identity differs; review manually")
                   require(all(re.fullmatch(r"[1-9][0-9]*", origin[key])
                               for key in ("run_id", "run_attempt")), "Invalid original assembler identity")
@@ -1235,46 +1170,39 @@ jobs:
           uploads = payloads + [provenance_path, checksum_path]
           if recovery_path is not None:
               uploads.append(recovery_path)
-          if draft is None:
-              require(existing_release() is None, "A release appeared during validation; rerun to review it")
-              subprocess.run([
-                  "gh", "release", "create", TAG, "--repo", REPO, "--verify-tag", "--draft", "--latest=false",
-                  *(["--prerelease"] if EXPERIMENTAL else []),
-                  "--title", f"FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release {TAG.rsplit('.', 1)[1]}", "--notes-file", str(notes_file), *map(str, uploads),
-              ], check=True)
-          else:
-              current, available = unchanged_draft(draft, local_inputs)
-              pending = []
-              # Preflight every output collision before uploading anything. Matching
-              # bytes may be reused; different bytes are never replaced automatically.
-              for path in uploads:
-                  if path.name in available:
-                      copy = downloads / f"existing-{available[path.name]['id']}"
-                      download_release_asset(available[path.name], copy)
-                      require(sha256(copy) == sha256(path), f"Existing asset differs: {path.name}; review manually")
-                  else:
-                      pending.append(path)
-              marker = "<!-- W2MWS validated assembly -->"
-              body = current.get("body") or ""
-              section = marker + "\n" + notes_file.read_text(encoding="utf-8") + marker
-              if marker in body:
-                  require(body.count(marker) == 2 and section in body,
-                          "Existing assembly notes differ; review manually")
-                  new_body = body
+          current, available = unchanged_draft(draft, local_inputs)
+          pending = []
+          # Preflight every output collision before uploading anything. Matching
+          # bytes may be reused; different bytes are never replaced automatically.
+          for path in uploads:
+              if path.name in available:
+                  copy = downloads / f"existing-{available[path.name]['id']}"
+                  download_release_asset(available[path.name], copy)
+                  asset_reuse(path, copy)
               else:
-                  new_body = body + "\n\n" + section
-              for path in pending:
-                  _, available = unchanged_draft(draft, local_inputs)
-                  require(path.name not in available, f"Asset appeared during assembly: {path.name}")
-                  require(tag_commit() == release_sha, "Release tag moved")
-                  subprocess.run(["gh", "release", "upload", TAG, str(path), "--repo", REPO], check=True)
-              unchanged_draft(draft, local_inputs)
+                  pending.append(path)
+          marker = "<!-- W2MWS validated assembly -->"
+          body = current.get("body") or ""
+          section = marker + "\n" + notes_file.read_text(encoding="utf-8") + marker
+          if marker in body:
+              require(body.count(marker) == 2 and section in body,
+                      "Existing assembly notes differ; review manually")
+              new_body = body
+          else:
+              new_body = body + "\n\n" + section
+          for path in pending:
+              _, available = unchanged_draft(draft, local_inputs)
+              require(path.name not in available, f"Asset appeared during assembly: {path.name}")
               require(tag_commit() == release_sha, "Release tag moved")
-              notes_file.write_text(new_body, encoding="utf-8")
-              subprocess.run(["gh", "release", "edit", TAG, "--repo", REPO,
-                              "--notes-file", str(notes_file)], check=True)
+              subprocess.run(["gh", "release", "upload", TAG, str(path), "--repo", REPO], check=True)
+          unchanged_draft(draft, local_inputs)
+          require(tag_commit() == release_sha, "Release tag moved")
+          notes_file.write_text(new_body, encoding="utf-8")
+          subprocess.run(["gh", "release", "edit", TAG, "--repo", REPO,
+                          "--notes-file", str(notes_file)], check=True)
           final = existing_release()
           require(final is not None, "Draft missing after assembly")
+          check_draft_installers(release_assets(final))
           final_assets = release_assets(final)
           for path in uploads:
               require(path.name in final_assets, f"Missing final asset: {path.name}")
