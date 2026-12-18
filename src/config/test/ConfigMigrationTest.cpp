@@ -45,7 +45,7 @@ bool radeModeDefaultsAndValidation()
         RadeModes::CanStart(RadeMode::RADEV1) && RadeModes::CanStart(RadeMode::RADEV2) &&
         !RadeModes::CanStart(static_cast<RadeMode>(-1)) &&
         check("V1 display", wxString(RadeModes::DisplayName(RadeMode::RADEV1)), "RADEV1") &&
-        check("V2 display", wxString(RadeModes::DisplayName(RadeMode::RADEV2)), "RADEV2 (experimental)");
+        check("V2 display", wxString(RadeModes::DisplayName(RadeMode::RADEV2)), "RADEV2");
 }
 
 bool radeModesSurviveRestart()

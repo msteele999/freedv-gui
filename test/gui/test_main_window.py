@@ -3290,7 +3290,7 @@ def test_rade_mode_selection():
                 selector = app.get("main.choiceRadeMode")
                 check(selector["shown"] and selector["enabled"], "Mode selector unavailable")
                 check_equal(selector["selection"], expected, "Persisted mode selection")
-                check_equal(selector["value"], ("RADEV1", "RADEV2 (experimental)")[expected],
+                check_equal(selector["value"], ("RADEV1", "RADEV2")[expected],
                             "Mode selector label")
                 for index in (1, 0):
                     app.set_value("main.choiceRadeMode", index=index)

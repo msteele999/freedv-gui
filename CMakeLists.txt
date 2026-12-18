@@ -101,13 +101,8 @@ set(FREEDV_VERSION_TAG "dev")
 add_definitions(-DUNOFFICIAL_RELEASE)
 endif(NOT DEFINED FREEDV_VERSION_TAG)
 
-# Optional source-tree identity. Shared version generation retains the existing
-# W2MWS convention when no override is supplied (e.g. on the stable branch).
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake" OPTIONAL)
-set(FREEDV_DISPLAY_VERSION "${FreeDV_VERSION}-${FREEDV_VERSION_TAG}-W2MWS.${W2MWS_RELEASE_NUMBER}")
-if(FREEDV_BUILD_VERSION_OVERRIDE)
-    set(FREEDV_DISPLAY_VERSION "${FREEDV_BUILD_VERSION_OVERRIDE}")
-endif()
+# The product identity does not depend on the selected RADE waveform.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake")
 
 # Prevent in-source builds to protect automake/autoconf config.
 # If an in-source build is attempted, you will still need to clean up a few
@@ -834,18 +829,8 @@ if(WIN32)
         set(CPACK_NSIS_PACKAGE_NAME "FreeDV W2MWS")
         set(CPACK_NSIS_DISPLAY_NAME "FreeDV W2MWS")
         set(CPACK_PACKAGE_VERSION "${FREEDV_DISPLAY_VERSION}")
-        if(FREEDV_BUILD_VERSION_OVERRIDE)
-            set(CPACK_PACKAGE_INSTALL_DIRECTORY "FreeDV W2MWS RADEV2")
-            set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "FreeDV W2MWS RADEV2")
-            set(CPACK_NSIS_PACKAGE_NAME "FreeDV W2MWS RADEV2")
-            set(CPACK_NSIS_DISPLAY_NAME "FreeDV W2MWS RADEV2")
-        endif()
         set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-        if(FREEDV_BUILD_VERSION_OVERRIDE)
-            set(CPACK_PACKAGE_EXECUTABLES freedv "FreeDV W2MWS RADEV2")
-        else()
-            set(CPACK_PACKAGE_EXECUTABLES freedv "FreeDV W2MWS")
-        endif()
+        set(CPACK_PACKAGE_EXECUTABLES freedv "FreeDV W2MWS")
         set(CPACK_CREATE_DESKTOP_LINKS freedv)
         set(CPACK_W2MWS_SHORTCUTS ON)
     else()
@@ -865,23 +850,19 @@ if(WIN32)
 
     set(CPACK_WIN_VERSION "${CPACK_PACKAGE_VERSION_MAJOR}.${CPACK_PACKAGE_VERSION_MINOR}.${CPACK_VER_TWEAK}")
 
-    # Windows' fixed version fields must stay numeric. Its string fields may
-    # carry the full build identity without changing installer versioning.
+    # Preserve stable numeric executable and installer version fields.
     set(FREEDV_RESOURCE_VERSION "${CPACK_WIN_VERSION}")
-    if(FREEDV_BUILD_VERSION_OVERRIDE)
-        set(FREEDV_RESOURCE_VERSION "${FREEDV_DISPLAY_VERSION}")
-    endif()
 
     string(TIMESTAMP COPYRIGHT_YEAR "%Y")
     set(CPACK_NSIS_DEFINES
         "${CPACK_NSIS_DEFINES}
 VIProductVersion \\\"${CPACK_WIN_VERSION}\\\"
 VIFileVersion \\\"${CPACK_WIN_VERSION}\\\"
-VIAddVersionKey \\\"ProductName\\\" \\\"FreeDV\\\"
+VIAddVersionKey \\\"ProductName\\\" \\\"${FREEDV_APPLICATION_NAME}\\\"
 VIAddVersionKey \\\"ProductVersion\\\" \\\"${CPACK_WIN_VERSION}\\\"
 VIAddVersionKey \\\"Company\\\" \\\"FreeDV\\\"
 VIAddVersionKey \\\"LegalCopyright\\\" \\\"Copyright (c) ${COPYRIGHT_YEAR} FreeDV\\\"
-VIAddVersionKey \\\"FileDescription\\\" \\\"FreeDV - ${PROJECT_DESCRIPTION}\\\"
+VIAddVersionKey \\\"FileDescription\\\" \\\"${FREEDV_APPLICATION_NAME} - ${PROJECT_DESCRIPTION}\\\"
 VIAddVersionKey \\\"FileVersion\\\" \\\"${CPACK_WIN_VERSION}\\\"
 VIAddVersionKey \\\"GitHash\\\" \\\"${GIT_HASH}\\\"
     ")

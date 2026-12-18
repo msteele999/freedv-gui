@@ -31,7 +31,7 @@ inline const char* DisplayName(RadeMode mode)
     switch (mode)
     {
     case RadeMode::RADEV1: return "RADEV1";
-    case RadeMode::RADEV2: return "RADEV2 (experimental)";
+    case RadeMode::RADEV2: return "RADEV2";
     }
     return DisplayName(RadeMode::RADEV1);
 }

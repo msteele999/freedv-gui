@@ -2,12 +2,12 @@
 #define FREEDV_APPLICATION_TITLE_H
 
 #include <wx/string.h>
+#include "git_version.h"
 
-// Human-readable identity for this experimental build. Keep the technical
-// version used by logging, reporting, packaging and release tags separate.
+// Use the same generated W2MWS version as About, logging and reporting.
 inline wxString GetFreeDVApplicationTitle()
 {
-    return wxT("FreeDV W2MWS RADEV2 Experimental v.15");
+    return wxT("FreeDV ") + wxString::FromUTF8(GetFreeDVVersion().c_str());
 }
 
 #endif // FREEDV_APPLICATION_TITLE_H
