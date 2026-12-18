@@ -23,6 +23,7 @@ param (
     [Parameter(Mandatory = $true)] [string] $ComputerToRadioDevice,
     [Parameter(Mandatory = $true)] [string] $MicrophoneToComputerDevice,
     [Parameter(Mandatory = $true)] [string] $ComputerToSpeakerDevice,
+    [ValidateSet("RADEV1", "RADEV2")] [string] $ModeToTest = "RADEV2",
     [int] $Attempts = 3
 )
 
@@ -47,7 +48,7 @@ for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
 
     $rc = 1
     try {
-        & .\GeneratePGOProfiles.ps1 `
+        & .\GeneratePGOProfiles.ps1 -ModeToTest $ModeToTest `
             -RadioToComputerDevice      $RadioToComputerDevice `
             -ComputerToRadioDevice      $ComputerToRadioDevice `
             -MicrophoneToComputerDevice $MicrophoneToComputerDevice `

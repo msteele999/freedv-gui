@@ -1,4 +1,5 @@
 #!/bin/bash
+set -eo pipefail
 
 cd /workspace
 export XDG_RUNTIME_DIR=/run/user/$(id -u)

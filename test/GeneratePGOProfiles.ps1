@@ -47,7 +47,9 @@ param (
     [ValidateNotNullOrEmpty()]
     [string]
     # The sound device to emit TX audio to. This is also recorded from to obtain the RX input.
-    $ComputerToRadioDevice)
+    $ComputerToRadioDevice,
+
+    [ValidateSet("RADEV1", "RADEV2")] [string] $ModeToTest = "RADEV2")
 
 $current_loc = Get-Location
 
@@ -130,7 +132,7 @@ $psi.RedirectStandardError = $true
 $psi.RedirectStandardOutput = $true
 $psi.FileName = "$current_loc\freedv.exe"
 $psi.WorkingDirectory = $current_loc
-$psi.Arguments = @("/f $quoted_conf_filename /ut tx /utmode RADEV2 /txfile `"$current_loc\tx_in.wav`" /txfeaturefile `"$current_loc\txfeatures.f32`"")
+$psi.Arguments = @("/f $quoted_conf_filename /ut tx /utmode $ModeToTest /txfile `"$current_loc\tx_in.wav`" /txfeaturefile `"$current_loc\txfeatures.f32`"")
 
 $process = New-Object System.Diagnostics.Process
 $process.StartInfo = $psi
@@ -142,6 +144,7 @@ $err_output = $process.StandardError.ReadToEnd()
 $output = $process.StandardOutput.ReadToEnd()
 $process.WaitForExit()
 
+$txExitCode = $process.ExitCode
 Write-Host "$output"
 Write-Host "$err_output"
 
@@ -151,13 +154,14 @@ try {
 } catch {
     # Ignore failure as SoX may have already exited on its own
 }
-$soxProcess.WaitForExit()
+if (-not $soxProcess.WaitForExit(5000)) { throw "PGO recorder did not stop" }
+if ($txExitCode -ne 0) { throw "FreeDV PGO TX failed: $txExitCode" }
 
 # Killing SoX above can briefly disturb the shared audio engine; make sure the
 # endpoints are back before the RX pass starts.
 Wait-ForAudioDevices -Names $allDevices
 
-$psi.Arguments = @("/f $quoted_conf_filename /ut rx /utmode RADEV2 /rxfile `"$current_loc\test.wav`" /rxfeaturefile `"$current_loc\rxfeatures.f32`"")
+$psi.Arguments = @("/f $quoted_conf_filename /ut rx /utmode $ModeToTest /rxfile `"$current_loc\test.wav`" /rxfeaturefile `"$current_loc\rxfeatures.f32`"")
 
 $conf_tmpl = Get-Content "$current_loc\freedv-pgo.conf.tmpl"
 $conf_tmpl = $conf_tmpl.Replace("@FREEDV_RADIO_TO_COMPUTER_DEVICE@", $RadioToComputerDevice)
@@ -178,6 +182,7 @@ $output = $process.StandardOutput.ReadToEnd()
 $process.WaitForExit()
 $freedv_exit_code = $process.ExitCode
 
+if ($process.ExitCode -ne 0) { throw "FreeDV PGO pass failed: $($process.ExitCode)" }
 Write-Host "$output"
 Write-Host "$err_output"
 

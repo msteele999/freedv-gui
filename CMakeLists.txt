@@ -946,33 +946,29 @@ endmacro()
 DefineAudioTest(RADEV1)
 DefineAudioTest(RADEV2)
 
-# The -txfile/-txoutfile and -rxfile/-rxoutfile unit-test options.
-freedv_add_output_checked_test(ut_file_recording "PASS: file input and output"
-    sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_ut_recording.sh")
-
-if(NOT ENABLE_RTSAN)
-# Note: loading/saving feature files is currently not RT-safe
-freedv_add_output_checked_test(rade_loss "PASS"
-    sh -c "${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_loss.sh")
-set_tests_properties(rade_loss PROPERTIES TIMEOUT 900)
-endif(NOT ENABLE_RTSAN)
-
-freedv_add_output_checked_test(rade_reporting_clean "Reporting callsign ZZ0ZZZ @ SNR"
-    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh)
-
-freedv_add_output_checked_test(rade_reporting_awgn "Reporting callsign ZZ0ZZZ @ SNR"
-    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh awgn)
-
-freedv_add_output_checked_test(rade_reporting_mpp "Reporting callsign ZZ0ZZZ @ SNR"
-    ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh mpp)
-
-# These tests drive FreeDV end to end through virtual audio, and the Linux and
-# macOS test steps run them without a ctest --timeout, so a stuck FreeDV, sox
-# or parecord runs to the job's limit instead of failing the test. 900s is
-# ~6x what they take (rade_loss 160s, the reporting ones 135-150s). Killed
-# with SIGTERM, which the scripts clean up after; see TIMEOUT_SIGNAL_NAME.
-set_tests_properties(rade_reporting_clean rade_reporting_awgn rade_reporting_mpp
-                     PROPERTIES TIMEOUT 900)
+# Run both waveforms against the same executable. Shared virtual devices and
+# scratch files require serial execution, even with parallel CTest enabled.
+foreach(rade_mode RADEV1 RADEV2)
+    freedv_add_output_checked_test(ut_file_recording_${rade_mode} "PASS: file input and output"
+        ${CMAKE_COMMAND} -E env RADE_TEST_MODE=${rade_mode}
+        bash ${CMAKE_CURRENT_SOURCE_DIR}/test/test_ut_recording.sh)
+    set_tests_properties(fullduplex_${rade_mode} ut_file_recording_${rade_mode}
+        PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+    if(NOT ENABLE_RTSAN)
+        # Loading/saving feature files is not RT-safe: retain this exclusion.
+        freedv_add_output_checked_test(rade_loss_${rade_mode} "PASS"
+            ${CMAKE_COMMAND} -E env RADE_TEST_MODE=${rade_mode}
+            bash ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_loss.sh)
+        set_tests_properties(rade_loss_${rade_mode} PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+    endif()
+    foreach(channel clean awgn mpp)
+        freedv_add_output_checked_test(rade_reporting_${channel}_${rade_mode} "Reporting callsign ZZ0ZZZ @ SNR"
+            ${CMAKE_COMMAND} -E env RADE_TEST_MODE=${rade_mode}
+            bash ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_reporting.sh ${channel})
+        set_tests_properties(rade_reporting_${channel}_${rade_mode}
+            PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+    endforeach()
+endforeach()
 
 # The icon files for each platform: that they hold FreeDV's icon, in the sizes
 # each looks for, and have been remade since contrib/icon last changed (see

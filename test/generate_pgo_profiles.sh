@@ -12,19 +12,9 @@ else
     PYTHON_BINARY=${PYTHON_BINARY:-python3}
 fi
 
-createVirtualAudioCable () {
-    CABLE_NAME=$1
-    pactl load-module module-null-sink sink_name=$CABLE_NAME sink_properties=device.description=$CABLE_NAME 
-}
-
-waitForCableUp () {
-    CABLE_NAME=$1
-    until (pactl list short sinks | grep -E "^[0-9]+\\s+${CABLE_NAME}\\s+" >/dev/null)
-    do
-        echo "Waiting for $CABLE_NAME to come up..."
-        sleep 1;
-    done
-}
+SCRIPTPATH="$( cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
+source "$SCRIPTPATH/virtual_audio_common.sh"
+set -eo pipefail
 
 FREEDV_RADIO_TO_COMPUTER_DEVICE="${FREEDV_RADIO_TO_COMPUTER_DEVICE:-FreeDV_Radio_To_Computer}"
 FREEDV_COMPUTER_TO_SPEAKER_DEVICE="${FREEDV_COMPUTER_TO_SPEAKER_DEVICE:-FreeDV_Computer_To_Speaker}"
@@ -34,17 +24,7 @@ FREEDV_COMPUTER_TO_RADIO_DEVICE="${FREEDV_COMPUTER_TO_RADIO_DEVICE:-FreeDV_Compu
 # Automated script to help find audio dropouts.
 # NOTE: this must be run from "build_*". Also assumes PulseAudio/pipewire or macOS Core Audio,
 # does not work in Windows.
-if [ "$OPERATING_SYSTEM" == "Linux" ]; then
-    DRIVER_INDEX_FREEDV_RADIO_TO_COMPUTER=$(createVirtualAudioCable FreeDV_Radio_To_Computer)
-    waitForCableUp FreeDV_Radio_To_Computer
-    DRIVER_INDEX_FREEDV_COMPUTER_TO_SPEAKER=$(createVirtualAudioCable FreeDV_Computer_To_Speaker)
-    waitForCableUp FreeDV_Computer_To_Speaker
-    DRIVER_INDEX_FREEDV_MICROPHONE_TO_COMPUTER=$(createVirtualAudioCable FreeDV_Microphone_To_Computer)
-    waitForCableUp FreeDV_Microphone_To_Computer
-    DRIVER_INDEX_FREEDV_COMPUTER_TO_RADIO=$(createVirtualAudioCable FreeDV_Computer_To_Radio)
-    waitForCableUp FreeDV_Computer_To_Radio
-    DRIVER_INDEX_LOOPBACK=`pactl load-module module-loopback source="FreeDV_Computer_To_Radio.monitor" sink="FreeDV_Radio_To_Computer"`
-fi
+create_virtual_audio_cables
 
 # Determine correct record device to retrieve TX data
 FREEDV_CONF_FILE=freedv-pgo.conf 
@@ -80,7 +60,8 @@ mv $(pwd)/$FREEDV_CONF_FILE.tmp $(pwd)/$FREEDV_CONF_FILE
 if [ ! -d "$(pwd)/rade_src" ]; then
     git clone -b main https://github.com/drowe67/radae.git rade_src
 fi
-sox $(pwd)/rade_src/wav/all.wav -r 48000 $(pwd)/tx_in.wav
+[ -s "$PWD/rade_src/wav/all.wav" ] || { echo "FAIL: missing PGO speech fixture"; exit 1; }
+sox "$PWD/rade_src/wav/all.wav" -r 48000 "$PWD/tx_in.wav"
 
 # Start recording
 if [ "$OPERATING_SYSTEM" == "Linux" ]; then
@@ -94,7 +75,7 @@ RECORD_PID=$!
 
 # Start FreeDV in test mode to record TX
 TX_ARGS="-txfile $(pwd)/tx_in.wav -txfeaturefile $(pwd)/txfeatures.f32 "
-$FREEDV_BINARY -f $(pwd)/$FREEDV_CONF_FILE -ut tx -utmode RADEV2 $TX_ARGS >tmp.log 2>&1 &
+$FREEDV_BINARY -f $(pwd)/$FREEDV_CONF_FILE -ut tx -utmode "$RADE_TEST_MODE" $TX_ARGS >tmp.log 2>&1 &
 
 FDV_PID=$!
 
@@ -113,7 +94,7 @@ cat tmp.log
 kill $RECORD_PID
 #cp $(pwd)/gmon.out $(pwd)/gmon.out.tx
 
-$FREEDV_BINARY -f $(pwd)/$FREEDV_CONF_FILE -ut rx -utmode RADEV2 -rxfile $(pwd)/test.wav -rxfeaturefile $(pwd)/rxfeatures.f32 >tmp.log 2>&1 &
+$FREEDV_BINARY -f $(pwd)/$FREEDV_CONF_FILE -ut rx -utmode "$RADE_TEST_MODE" -rxfile $(pwd)/test.wav -rxfeaturefile $(pwd)/rxfeatures.f32 >tmp.log 2>&1 &
 FDV_PID=$!
 
 #if [ "$OPERATING_SYSTEM" != "Linux" ]; then
@@ -123,13 +104,5 @@ wait $FDV_PID
 FREEDV_EXIT_CODE=$?
 cat tmp.log
 
-# Clean up PulseAudio virtual devices
-if [ "$OPERATING_SYSTEM" == "Linux" ]; then
-    pactl unload-module $DRIVER_INDEX_LOOPBACK
-    pactl unload-module $DRIVER_INDEX_FREEDV_RADIO_TO_COMPUTER
-    pactl unload-module $DRIVER_INDEX_FREEDV_COMPUTER_TO_SPEAKER
-    pactl unload-module $DRIVER_INDEX_FREEDV_COMPUTER_TO_RADIO
-    pactl unload-module $DRIVER_INDEX_FREEDV_MICROPHONE_TO_COMPUTER
-fi
-
-exit $FREEDV_EXIT_CODE
+# EXIT trap owns process and cable cleanup.
+exit "$FREEDV_EXIT_CODE"

@@ -29,6 +29,10 @@ on:
         required: false
         type: string
         default: 'RADEV1'
+      baseline-mode:
+        description: Waveform emitted by the reference producer; must match mode-to-test.
+        required: true
+        type: string
       loss-threshold:
         description: 'Existing RADEV1 upper threshold; required for V1 packaged checks'
         required: false
@@ -65,6 +69,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       RADE_TEST_MODE: ${{ inputs['mode-to-test'] }}
+      RADE_BASELINE_MODE: ${{ inputs['baseline-mode'] }}
       # The radio path is on VAC and the mic/speaker on VB-Cable, not the other way
       # around: VB-Cable occasionally inserts ~10 ms of silence into its loop early in a
       # stream, which is a timing jump RADE loses sync on (a spurious fullduplex/rade_loss
@@ -165,6 +170,7 @@ jobs:
         LOSS_THRESHOLD: ${{ inputs['loss-threshold'] }}
         RADE_RADAE_COMMIT: ${{ inputs['radae-commit'] }}
       run: |
+          if ($env:RADE_BASELINE_MODE -ne $env:RADE_TEST_MODE) { throw "Cross-mode or missing baseline identity" }
           # Match the selected waveform without changing either parent's policy.
           if ($env:RADE_TEST_MODE -notin @("RADEV1", "RADEV2")) { throw "Invalid RADE test mode" }
           $valueText = if ($env:RADE_TEST_MODE -eq "RADEV1") { $env:LOSS_THRESHOLD } else { $env:LOSS_BASELINE }
@@ -198,10 +204,10 @@ jobs:
     - name: Generate RADE verification report
       shell: pwsh
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
-      if: ${{ !inputs['sanitizer-mode'] && !cancelled() && matrix.arch == 'x86_64' && inputs['mode-to-test'] == 'RADEV2' }}
+      if: ${{ !inputs['sanitizer-mode'] && !cancelled() && matrix.arch == 'x86_64' }}
       continue-on-error: true
       run: |
-          .\RadeVerificationReport.ps1 `
+          .\RadeVerificationReport.ps1 -ModeToTest $env:RADE_TEST_MODE `
             -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" `
             -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" `
             -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" `
@@ -215,7 +221,7 @@ jobs:
 
     - name: Upload RADE verification report
       uses: actions/upload-artifact@v7
-      if: ${{ !inputs['sanitizer-mode'] && !cancelled() && matrix.arch == 'x86_64' && inputs['mode-to-test'] == 'RADEV2' }}
+      if: ${{ !inputs['sanitizer-mode'] && !cancelled() && matrix.arch == 'x86_64' }}
       with:
         name: ${{ inputs['mode-to-test'] }}-rade-verification-report-windows
         path: ${{github.workspace}}/rade_verification_report.md
@@ -237,7 +243,7 @@ jobs:
       shell: pwsh
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
       run: |
-          $pattern = 'AddressSanitizer|UndefinedBehaviorSanitizer|LeakSanitizer'
+          $pattern = 'AddressSanitizer|UndefinedBehaviorSanitizer|LeakSanitizer|runtime error:'
           $hits = Get-ChildItem -Path . -Filter *.log | ForEach-Object { Select-String -Path $_.FullName -Pattern $pattern }
           if ($hits) {
               Write-Host "::error::Sanitizer violation(s) found in test output:"
@@ -308,6 +314,7 @@ jobs:
              checkout_commit = $sourceCommit; workflow_sha = $env:GITHUB_SHA;
              run_id = $env:GITHUB_RUN_ID; run_attempt = $env:GITHUB_RUN_ATTEMPT;
              workflow_ref = $env:GITHUB_WORKFLOW_REF; variant = $env:TEST_VARIANT;
+             mode = $env:RADE_TEST_MODE; baseline_mode = $env:RADE_BASELINE_MODE;
              runner_os = $env:RUNNER_OS; runner_architecture = $env:RUNNER_ARCH;
              binaries = $identities;
              recipe_declarations_only = [regex]::Matches($cmake, '[0-9a-f]{40}') | ForEach-Object { $_.Value } | Sort-Object -Unique

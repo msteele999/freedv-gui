@@ -1,3 +1,7 @@
+# Explicit in CI/CTest; retain the historical V2 default for direct callers.
+RADE_TEST_MODE=${RADE_TEST_MODE:-RADEV2}
+case "$RADE_TEST_MODE" in RADEV1|RADEV2) ;; *) echo "FAIL: invalid RADE_TEST_MODE" >&2; exit 1 ;; esac
+
 # Shared by the test_*.sh scripts that run FreeDV against virtual audio
 # cables; they source it before starting anything.
 #
@@ -73,6 +77,18 @@ stop_test_processes_and_cables () {
 
 # Set before any cable is loaded, so that one loaded before the script is
 # stopped is unloaded too.
-trap stop_test_processes_and_cables EXIT
+preserve_audio_failure () {
+    local status=$1 destination file
+    [ "$status" -ne 0 ] || return 0
+    destination="${RADE_DIAGNOSTIC_DIR:-$PWD/audio-evidence}/$RADE_TEST_MODE/$(basename "$0" .sh)-${RADE_CHANNEL:-default}"
+    mkdir -p "$destination" || return 0
+    for file in *.log *.wav *.f32 *.raw *.conf; do
+        [ ! -f "$file" ] || cp -p "$file" "$destination/" || true
+    done
+    printf 'mode=%s\nexit_status=%s\n' "$RADE_TEST_MODE" "$status" > "$destination/verdict.txt" || true
+}
+
+# Diagnostic collection cannot change the original functional exit status.
+trap 'status=$?; preserve_audio_failure "$status"; stop_test_processes_and_cables; exit "$status"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM

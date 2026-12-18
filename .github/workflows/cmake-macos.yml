@@ -78,6 +78,7 @@ jobs:
   #   added, or a push to a pull request changed only documentation.
   scope:
     # W2MWS uses local macOS releases; upstream and explicit dispatch retain CI.
+    # W2MWS hosted macOS work is manual-only. Upstream events remain enabled.
     if: ${{ github.repository != 'msteele999/freedv-gui' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-slim
     outputs:
@@ -123,7 +124,7 @@ jobs:
 
   lint:
     needs: [scope]
-    if: ${{ needs.scope.outputs.tier != 'none' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier != 'none' }}
     runs-on: macos-26
 
     steps:
@@ -180,7 +181,7 @@ jobs:
   # the disk image as well, on each version it runs on.
   app-icon:
     needs: [scope]
-    if: ${{ needs.scope.outputs.tier != 'none' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier != 'none' }}
     strategy:
       fail-fast: false
       matrix:
@@ -215,11 +216,14 @@ jobs:
         sanitizer: ${{ fromJSON(needs.scope.outputs.tier == 'full' && '["WITH_ASAN=0", "WITH_ASAN=1", "WITH_RTSAN=1", "WITH_TSAN=1", "WITH_UBSAN=1"]' || '["WITH_ASAN=0"]') }}
 
     runs-on: ${{ matrix.os }}
-    needs: [scope, rade-loss-baseline]
+    needs: [scope, rade-loss-baseline, rade-v1-loss-baseline]
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.tier != 'none' }}
 
     env:
-      RADE_BASELINE_LOSS: ${{ needs.rade-loss-baseline.outputs.baseline }}
+      RADE_BASELINE_LOSS_RADEV2: ${{ needs.rade-loss-baseline.outputs.baseline }}
+      RADE_BASELINE_MODE_RADEV1: ${{ needs.rade-v1-loss-baseline.outputs.mode }}
+      RADE_BASELINE_MODE_RADEV2: ${{ needs.rade-loss-baseline.outputs.mode }}
+      RADE_BASELINE_LOSS_RADEV1: ${{ needs.rade-v1-loss-baseline.outputs.baseline }}
       RADE_RADAE_COMMIT: ${{ needs.rade-loss-baseline.outputs.radae_commit }}
 
     steps:
@@ -301,9 +305,26 @@ jobs:
 
   # Only build and publish universal binary after making sure code works properly on both
   # x86 and ARM. No point in doing so if there's a failure on either.
+    - name: Preserve failed verification evidence
+      if: ${{ failure() && !cancelled() }}
+      continue-on-error: true # Collection cannot replace the failed verdict.
+      uses: actions/upload-artifact@v7
+      with:
+        name: audio-failure-test-${{ matrix.os }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+        path: |
+          audio-evidence/
+          build_linux/audio-evidence/
+          build_linux/Testing/Temporary/
+          build_osx/audio-evidence/
+          build_osx/Testing/Temporary/
+          *.log
+          temp-test.txt
+        if-no-files-found: warn
+        retention-days: 14
+
   dist-pgo-instrument:
     needs: [scope]
-    if: ${{ needs.scope.outputs.tier == 'full' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier == 'full' }}
     strategy:
       fail-fast: false
       matrix:
@@ -377,7 +398,9 @@ jobs:
       working-directory: ${{github.workspace}}
       run: |
           cd build_osx
-          LLVM_PROFILE_FILE="code-%p.profraw" FREEDV_COMPUTER_TO_RADIO_DEVICE="BlackHole1 2ch" FREEDV_RADIO_TO_COMPUTER_DEVICE="BlackHole1 2ch" FREEDV_COMPUTER_TO_SPEAKER_DEVICE="VB-Cable" FREEDV_MICROPHONE_TO_COMPUTER_DEVICE="BlackHole2 2ch" ../test/generate_pgo_profiles.sh 2>&1
+          for mode in RADEV1 RADEV2; do
+              RADE_TEST_MODE="$mode" LLVM_PROFILE_FILE="code-%p.profraw" FREEDV_COMPUTER_TO_RADIO_DEVICE="BlackHole1 2ch" FREEDV_RADIO_TO_COMPUTER_DEVICE="BlackHole1 2ch" FREEDV_COMPUTER_TO_SPEAKER_DEVICE="VB-Cable" FREEDV_MICROPHONE_TO_COMPUTER_DEVICE="BlackHole2 2ch" ../test/generate_pgo_profiles.sh 2>&1
+          done
 
     - name: Stash profile data
       uses: actions/upload-artifact@v7
@@ -425,7 +448,7 @@ jobs:
         xcrun notarytool store-credentials --apple-id "${{ env.MACOS_CODE_SIGNING_USERNAME }}" --password "${{ env.MACOS_CODE_SIGNING_PASSWORD }}" --team-id "${{ vars.FREEDV_MACOS_CODE_SIGNING_TEAM_ID }}" ${{ env.MACOS_NOTARYTOOL_PROFILE_NAME }}
 
     - name: Download profile data
-      if: ${{ needs.scope.outputs.tier == 'full' }}
+      if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier == 'full' }}
       uses: actions/download-artifact@v8
       with:
         merge-multiple: false
@@ -433,7 +456,7 @@ jobs:
         path: ${{github.workspace}}
 
     - name: Merge profile data
-      if: ${{ needs.scope.outputs.tier == 'full' }}
+      if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier == 'full' }}
       run: |
           $(xcrun -find llvm-profdata) merge -output ${{ github.workspace }}/code.profdata ${{github.workspace}}/profdata-macos-26-intel/code-*.profraw ${{github.workspace}}/profdata-macos-26/code-*.profraw
 
@@ -447,7 +470,7 @@ jobs:
 
     # Not on a merge: a plain build, to try out.
     - name: Build freedv-gui (unsigned, without PGO)
-      if: ${{ needs.scope.outputs.tier == 'pr' }}
+      if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier == 'pr' }}
       shell: bash
       working-directory: ${{github.workspace}}
       run: |
@@ -492,23 +515,41 @@ jobs:
   # test jobs have no rade_c build to compute it with themselves.
   # (See rade-loss-baseline.yml. Without it, the RADE loss test fails.)
   # Active tiers also run the loss test through ctest.
+  rade-v1-loss-baseline:
+    needs: [scope]
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier != 'none' }}
+    uses: ./.github/workflows/rade-loss-baseline.yml
+    with:
+      mode: RADEV1
+
   rade-loss-baseline:
     needs: [scope]
-    if: ${{ needs.scope.outputs.tier != 'none' }}
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.tier != 'none' }}
     uses: ./.github/workflows/rade-loss-baseline.yml
+    with:
+      mode: RADEV2
 
   # Test .app file generated by dist
   test-app-folder:
     strategy:
       fail-fast: false
       matrix:
+        mode: [RADEV1, RADEV2]
         os: [macos-15, macos-26, xcode-27]  # ARM64, ARM64, ARM64
 
     runs-on: ${{ matrix.os }}
-    needs: [dist-pgo-build, rade-loss-baseline, scope]
+    needs: [dist-pgo-build, rade-loss-baseline, rade-v1-loss-baseline, scope]
     # (Without the baseline, the RADE loss test fails, but the other tests still run.)
     if: ${{ !cancelled() && needs.dist-pgo-build.result == 'success' && needs.scope.outputs.tier == 'full' }}
 
+    env:
+      RADE_TEST_MODE: ${{ matrix.mode }}
+      RADE_BASELINE_MODE: ${{ matrix.mode }}
+      RADE_BASELINE_MODE_RADEV1: ${{ needs.rade-v1-loss-baseline.outputs.mode }}
+      RADE_BASELINE_MODE_RADEV2: ${{ needs.rade-loss-baseline.outputs.mode }}
+      RADE_BASELINE_LOSS_RADEV1: ${{ needs.rade-v1-loss-baseline.outputs.baseline }}
+      RADE_BASELINE_LOSS_RADEV2: ${{ needs.rade-loss-baseline.outputs.baseline }}
+      RADE_RADAE_COMMIT: ${{ needs.rade-loss-baseline.outputs.radae_commit }}
     steps:
     - uses: actions/checkout@v6
 
@@ -557,7 +598,7 @@ jobs:
           set -o pipefail
           passed=0
           for attempt in 1 2 3; do
-            if FREEDV_COMPUTER_TO_RADIO_DEVICE="BlackHole1 2ch" FREEDV_RADIO_TO_COMPUTER_DEVICE="BlackHole1 2ch" FREEDV_COMPUTER_TO_SPEAKER_DEVICE="VB-Cable" FREEDV_MICROPHONE_TO_COMPUTER_DEVICE="BlackHole2 2ch" FREEDV_BINARY="./FreeDV-dmg/FreeDV W2MWS.app/Contents/MacOS/FreeDV" PYTHONPATH=$(pwd)/build_osx/rade_src RADE_BASELINE_LOSS="${{ needs.rade-loss-baseline.outputs.baseline }}" RADE_RADAE_COMMIT="${{ needs.rade-loss-baseline.outputs.radae_commit }}" ./test/test_rade_loss.sh 2>&1 | tee temp-test.txt; then
+            if FREEDV_COMPUTER_TO_RADIO_DEVICE="BlackHole1 2ch" FREEDV_RADIO_TO_COMPUTER_DEVICE="BlackHole1 2ch" FREEDV_COMPUTER_TO_SPEAKER_DEVICE="VB-Cable" FREEDV_MICROPHONE_TO_COMPUTER_DEVICE="BlackHole2 2ch" FREEDV_BINARY="./FreeDV-dmg/FreeDV W2MWS.app/Contents/MacOS/FreeDV" PYTHONPATH=$(pwd)/build_osx/rade_src RADE_RADAE_COMMIT="${{ needs.rade-loss-baseline.outputs.radae_commit }}" ./test/test_rade_loss.sh 2>&1 | tee temp-test.txt; then
               if grep -qx "PASS" temp-test.txt; then
                 passed=1
                 break
@@ -587,6 +628,22 @@ jobs:
       uses: actions/upload-artifact@v7
       if: ${{ !cancelled() && matrix.os == 'macos-26' }}
       with:
-        name: rade-verification-report-macos
+        name: ${{ matrix.mode }}-rade-verification-report-macos
         path: ${{github.workspace}}/rade_verification_report.md
         if-no-files-found: warn
+    - name: Preserve failed verification evidence
+      if: ${{ failure() && !cancelled() }}
+      continue-on-error: true # Collection cannot replace the failed verdict.
+      uses: actions/upload-artifact@v7
+      with:
+        name: audio-failure-test-app-folder-${{ matrix.os }}-${{ matrix.mode }}-${{ github.run_attempt }}
+        path: |
+          audio-evidence/
+          build_linux/audio-evidence/
+          build_linux/Testing/Temporary/
+          build_osx/audio-evidence/
+          build_osx/Testing/Temporary/
+          *.log
+          temp-test.txt
+        if-no-files-found: warn
+        retention-days: 14

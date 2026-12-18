@@ -53,6 +53,8 @@ param (
     .Description
     Performs the actual test with FreeDV by generating the needed configuration file, starting FreeDV and then examining the output.
 #>
+$ErrorActionPreference = "Stop"
+
 function Test-FreeDV {
     param (
         $RadioToComputerDevice,
@@ -67,7 +69,14 @@ function Test-FreeDV {
     # Clone radae repo (contains the test audio and the loss.py comparison tool) if not already present.
     if (-not (Test-Path "$current_loc\rade_src")) {
         & git.exe clone -b main https://github.com/drowe67/radae.git "$current_loc\rade_src"
+        if ($LASTEXITCODE -ne 0) { throw "Cannot populate required reporting fixture" }
     }
+
+    if (-not (Test-Path -LiteralPath "$current_loc\rade_src\wav\all.wav") -or
+            (Get-Item -LiteralPath "$current_loc\rade_src\wav\all.wav").Length -eq 0) {
+        throw "Required reporting speech fixture is missing or empty"
+    }
+    Remove-Item -LiteralPath "$current_loc\test.wav", "$current_loc\test_stripped.wav" -ErrorAction SilentlyContinue
 
     # Generate new conf 
     $conf_tmpl = Get-Content "$current_loc\freedv-ctest-reporting.conf.tmpl"
@@ -118,6 +127,7 @@ function Test-FreeDV {
     $output = $process.StandardOutput.ReadToEnd();
     $process.WaitForExit()
 
+    $txExitCode = $process.ExitCode
     Write-Host "$err_output"
     Write-Host "$output"
 
@@ -127,7 +137,11 @@ function Test-FreeDV {
     } catch {
         # Ignore failure as Python could have killed sox
     }
-    $soxProcess.WaitForExit()
+    if (-not $soxProcess.WaitForExit(5000)) { throw "Recorder did not stop" }
+    if ($txExitCode -ne 0) { return $false }
+    if (-not (Test-Path "$current_loc\test.wav") -or (Get-Item "$current_loc\test.wav").Length -eq 0) {
+        throw "Required TX recording is missing or empty"
+    }
 
     # Workaround/performance improvement: strip silence at beginning and end of recording
     # As well as reducing the amount of audio that needs to be played back, it also helps
@@ -138,12 +152,14 @@ function Test-FreeDV {
     $stripProcess.StartInfo = $soxPsi
     [void]$stripProcess.Start()
     $stripProcess.WaitForExit()
+    if ($stripProcess.ExitCode -ne 0) { throw "SoX failed to trim the reporting recording" }
 
     $soxPsi.Arguments = @("test_stripped.wav test.wav silence 1 0.1 1% reverse")
     $stripProcess = New-Object System.Diagnostics.Process
     $stripProcess.StartInfo = $soxPsi
     [void]$stripProcess.Start()
     $stripProcess.WaitForExit()
+    if ($stripProcess.ExitCode -ne 0) { throw "SoX failed to trim the reporting recording" }
 
     # Restart FreeDV in RX mode
     $psi.Arguments = @("/f $quoted_tmp_filename /ut rx /utmode $ModeToTest /rxfile `"$current_loc\test.wav`"")
@@ -196,4 +212,3 @@ if ($fails -gt 0) {
     throw "Test failed"
     exit 1
 }
-

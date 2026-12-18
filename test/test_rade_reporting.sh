@@ -7,11 +7,16 @@ if [ "$OPERATING_SYSTEM" == "Darwin" ]; then
     FREEDV_BINARY=${FREEDV_BINARY:-src/FreeDV.app/Contents/MacOS/FreeDV}
 else
     SOX_DRIVER=alsa
-    FREEDV_BINARY=src/freedv
+    FREEDV_BINARY=${FREEDV_BINARY:-src/freedv}
 fi
 
 SCRIPTPATH="$( cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
+RADE_CHANNEL=${1:-clean}
 source "$SCRIPTPATH/virtual_audio_common.sh"
+set -o pipefail
+fail() { echo "FAIL: $*" >&2; exit 1; }
+echo "RADE reporting mode: $RADE_TEST_MODE ($RADE_CHANNEL)"
+case "$RADE_CHANNEL" in clean|awgn|mpp) ;; *) fail "Invalid reporting channel" ;; esac
 
 FREEDV_RADIO_TO_COMPUTER_DEVICE="${FREEDV_RADIO_TO_COMPUTER_DEVICE:-FreeDV_Radio_To_Computer}"
 FREEDV_COMPUTER_TO_SPEAKER_DEVICE="${FREEDV_COMPUTER_TO_SPEAKER_DEVICE:-FreeDV_Computer_To_Speaker}"
@@ -80,14 +85,36 @@ RECORD_PID=$!
 
 # Make sure prerequisites are available
 if [ ! -d $(pwd)/rade_src ]; then
-    git clone https://github.com/drowe67/radae $(pwd)/rade_src
+    git clone https://github.com/drowe67/radae $(pwd)/rade_src || fail "Missing required speech corpus"
 fi
 
+speech="$PWD/rade_src/wav/all.wav"
+TX_ARGS="-txtime 30 -txattempts 1"
+AWGN_NO=-14
+MPP_NO=-18
+FADING_DIR="$SCRIPTPATH/fading"
+if [ "$RADE_TEST_MODE" = RADEV1 ]; then
+    # Retain the stable V1 corpus, over count and channel levels separately.
+    speech="$PWD/rade_src/wav/mooneer.wav"
+    TX_ARGS="-txtime 1 -txattempts 2"
+    AWGN_NO=-18
+    MPP_NO=-25
+    if [ "$RADE_CHANNEL" = mpp ]; then
+        TX_ARGS="-txtime 1 -txattempts 7"
+        FADING_DIR="$PWD/reporting-fading"
+        mkdir -p "$FADING_DIR" || fail "Cannot prepare fading fixture"
+        fading="$SCRIPTPATH/fading/fast_fading_samples.float"
+        [ -s "$fading" ] || fail "Missing required fading fixture"
+        { head -c 16 "$fading"; for i in 1 2 3; do tail -c +17 "$fading"; done; } > "$FADING_DIR/fast_fading_samples.float" || fail "Cannot extend fading fixture"
+    fi
+fi
+[ -s "$speech" ] || fail "Missing required speech recording"
+rm -f testwithnoise.wav
+
 # Start FreeDV in test mode to record TX
-TX_ARGS="-txtime 30 -txattempts 1 "
 # Tee via process substitution (not a plain pipe) so the FreeDV log shows up in
 # CI output while $! stays FreeDV's PID -> FREEDV_EXIT_CODE below is FreeDV's, not tee's.
-$FREEDV_BINARY -f $(pwd)/$FREEDV_CONF_FILE -ut tx -utmode RADEV2 -txfile $(pwd)/rade_src/wav/all.wav $TX_ARGS > >(tee tmp.log) 2>&1 &
+"$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f "$PWD/$FREEDV_CONF_FILE" -ut tx -utmode "$RADE_TEST_MODE" -txfile "$speech" $TX_ARGS > >(tee tmp.log) 2>&1 &
 
 FDV_PID=$!
 
@@ -101,22 +128,26 @@ FDV_PID=$!
 #pw-top -b -n 5
 wait $FDV_PID
 FREEDV_EXIT_CODE=$?
+FDV_PID=
 #cat tmp.log
 
 # Stop recording, play back in RX mode
-kill $RECORD_PID
+kill "$RECORD_PID" 2>/dev/null || true
+wait "$RECORD_PID" 2>/dev/null || true
+RECORD_PID=
 
 # Workaround/performance improvement: strip silence at beginning and end of recording
 # As well as reducing the amount of audio that needs to be played back, it also helps
 # ensure we don't accidentally run into a potential RADEV2 bug (https://github.com/freedv/rade_c/issues/8)
 # Note: commands adapted from https://digitalcardboard.com/blog/2009/08/25/the-sox-of-silence/
-sox test.wav test_stripped.wav silence 1 0.1 1% reverse
-sox test_stripped.wav test.wav silence 1 0.1 1% reverse
+[ -s test.wav ] || fail "Missing TX recording"
+sox test.wav test_stripped.wav silence 1 0.1 1% reverse || fail "Cannot trim TX recording"
+sox test_stripped.wav test.wav silence 1 0.1 1% reverse || fail "Cannot trim TX recording"
 
 if [ $FREEDV_EXIT_CODE -eq 0 ]; then
-    FADING_DIR="$SCRIPTPATH/fading"
 
-    # Add noise to the recording to check reporting still decodes in a
+    # The following reference measurements describe V2; V1 keeps its separate
+    # levels/over counts above. Add noise to check reporting still decodes in a
     # degraded channel. ch fixes the noise density (--No), not the SNR: for
     # this recording (all.wav, -txtime 30 -txattempts 1, 11 overs) its SNR3k
     # is |No| - 11.3 dB, so --No -14 is ~2.7 dB and --No -18 ~6.7 dB; below
@@ -137,11 +168,11 @@ if [ $FREEDV_EXIT_CODE -eq 0 ]; then
     # level that fails only sometimes is the sign no margin is left.
     CH_EXIT_CODE=0
     if [ "$1" == "mpp" ]; then
-        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | $(pwd)/codec2/build_linux/src/ch - - --No -18 --mpp --fading_dir $FADING_DIR | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
-        CH_EXIT_CODE=${PIPESTATUS[1]}
+        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | $(pwd)/codec2/build_linux/src/ch - - --No "$MPP_NO" --mpp --fading_dir $FADING_DIR | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
+        CH_EXIT_CODE=$?
     elif [ "$1" == "awgn" ]; then
-        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | $(pwd)/codec2/build_linux/src/ch - - --No -14 | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
-        CH_EXIT_CODE=${PIPESTATUS[1]}
+        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | $(pwd)/codec2/build_linux/src/ch - - --No "$AWGN_NO" | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
+        CH_EXIT_CODE=$?
     fi
 
     if [ $CH_EXIT_CODE -ne 0 ]; then
@@ -150,14 +181,14 @@ if [ $FREEDV_EXIT_CODE -eq 0 ]; then
         # don't receive it.
         echo "FAIL: ch exited with $CH_EXIT_CODE, so not all of the recording went through the channel"
         FREEDV_EXIT_CODE=1
-    else
-        mv $(pwd)/testwithnoise.wav $(pwd)/test.wav
+    elif [ "$RADE_CHANNEL" != clean ]; then
+        mv "$(pwd)/testwithnoise.wav" "$(pwd)/test.wav" || fail "Missing channel recording"
     fi
 fi
 
 if [ $FREEDV_EXIT_CODE -eq 0 ]; then
     # Tee via process substitution: FreeDV log visible in CI, $! still FreeDV's PID.
-    $FREEDV_BINARY -f $(pwd)/$FREEDV_CONF_FILE -ut rx -utmode RADEV2 -rxfile $(pwd)/test.wav > >(tee tmp.log) 2>&1 &
+    "$FREEDV_BINARY" ${FREEDV_EXTRA_ARG:+"$FREEDV_EXTRA_ARG"} -f "$PWD/$FREEDV_CONF_FILE" -ut rx -utmode "$RADE_TEST_MODE" -rxfile $(pwd)/test.wav > >(tee tmp.log) 2>&1 &
     FDV_PID=$!
 
     #if [ "$OPERATING_SYSTEM" != "Linux" ]; then
@@ -168,5 +199,8 @@ if [ $FREEDV_EXIT_CODE -eq 0 ]; then
     #cat tmp.log
 fi
 
+if [ "$FREEDV_EXIT_CODE" -eq 0 ]; then
+    grep -q 'Reporting callsign ZZ0ZZZ @ SNR' tmp.log || FREEDV_EXIT_CODE=1
+fi
 # The EXIT trap in virtual_audio_common.sh owns process/cable cleanup.
 exit $FREEDV_EXIT_CODE

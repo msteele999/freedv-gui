@@ -15,7 +15,7 @@
   The script outputs the mode tested as well as the number of passed/failed tests to the console.
 
   .EXAMPLE
-  PS> .\TestFreeDVFullDuplex.ps1 -ModeToTest RADE -RadioToComputerDevice "Microphone (USB Audio CODEC)" -ComputerToRadioDevice "Speakers (USB Audio CODEC)" -ComputerToSpeakerDevice "Speakers (Realtek High Definition Audio(SST))" -MicrophoneToComputerDevice "Microphone Array (Realtek High Definition Audio(SST))"
+  PS> .\TestFreeDVFullDuplex.ps1 -ModeToTest RADEV1 -RadioToComputerDevice "Microphone (USB Audio CODEC)" -ComputerToRadioDevice "Speakers (USB Audio CODEC)" -ComputerToSpeakerDevice "Speakers (Realtek High Definition Audio(SST))" -MicrophoneToComputerDevice "Microphone Array (Realtek High Definition Audio(SST))"
 
 #>
 
@@ -44,7 +44,7 @@ param (
     # The sound device to emit TX audio to.
     $ComputerToRadioDevice,
     
-    [ValidateSet("RADEV2")]
+    [ValidateSet("RADEV1", "RADEV2")]
     [ValidateNotNullOrEmpty()]
     [string]
     # The FreeDV mode to use for testing.
@@ -59,6 +59,8 @@ param (
     .Description
     Performs the actual test with FreeDV by generating the needed configuration file, starting FreeDV and then examining the output.
 #>
+$ErrorActionPreference = "Stop"
+
 function Test-FreeDV {
     param (
         $ModeToTest,
@@ -136,4 +138,3 @@ if ($fails -gt 0) {
     throw "Test failed"
     exit 1
 }
-

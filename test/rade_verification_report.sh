@@ -34,6 +34,8 @@
 #   FREEDV_COMPUTER_TO_SPEAKER_DEVICE
 #   PYTHON_BINARY                          python with torch + matplotlib (default python3)
 #   RADE_C_TOOLS_DIR                       dir containing rade_tx_wav / rade_rx_wav
+#   RADE_TEST_MODE                         RADEV1 or RADEV2 (CI always sets this)
+#   RADE_BASELINE_MODE                     required identity of a supplied generic baseline
 #   RADE_BASELINE_LOSS                     use this baseline instead of computing one
 #                                          (the baseline the Level 1 run printed is
 #                                          reported, if there is one)
@@ -67,7 +69,20 @@ WORKDIR="$(pwd)"
 
 PYTHON_BINARY="${PYTHON_BINARY:-python3}"
 
-ARGS=(-o "$OUTPUT" --style sh --python "$PYTHON_BINARY")
+RADE_TEST_MODE=${RADE_TEST_MODE:-RADEV2}
+case "$RADE_TEST_MODE" in RADEV1|RADEV2) ;; *) echo "Invalid RADE mode" >&2; exit 1 ;; esac
+export RADE_TEST_MODE
+reference_name="RADE_BASELINE_LOSS_$RADE_TEST_MODE"
+if [ "${!reference_name+x}" = x ]; then
+    export RADE_BASELINE_LOSS=${!reference_name}
+    identity_name="RADE_BASELINE_MODE_$RADE_TEST_MODE"
+    export RADE_BASELINE_MODE=${!identity_name:-}
+fi
+if [ "${RADE_BASELINE_LOSS+x}" = x ] && [ "${RADE_BASELINE_MODE:-}" != "$RADE_TEST_MODE" ]; then
+    echo "Missing or mismatched reference waveform" >&2
+    exit 1
+fi
+ARGS=(-o "$OUTPUT" --style sh --python "$PYTHON_BINARY" --mode "$RADE_TEST_MODE")
 [ -n "${RADE_REPO_ROOT:-}" ]     && ARGS+=(--repo-root "$RADE_REPO_ROOT")
 [ -n "${RADE_BASELINE_LOSS:-}" ] && ARGS+=(--baseline-loss "$RADE_BASELINE_LOSS")
 [ -n "${RADE_C_TOOLS_DIR:-}" ]   && ARGS+=(--rade-c-tools-dir "$RADE_C_TOOLS_DIR")

@@ -523,87 +523,16 @@ jobs:
   rade-loss-baseline:
     needs: [scope]
     if: ${{ needs.scope.outputs.tier != 'none' }}
-    runs-on: ubuntu-22.04
-    outputs:
-      baseline: ${{ steps.baseline.outputs.baseline }}
-      threshold: ${{ steps.baseline.outputs.threshold }}
-      rade_c_commit: ${{ steps.baseline.outputs.rade_c_commit }}
-      radae_commit: ${{ steps.baseline.outputs.radae_commit }}
+    uses: ./.github/workflows/rade-loss-baseline.yml
+    with:
+      mode: RADEV1
 
-    steps:
-    - uses: actions/checkout@v6
-
-    - name: Install required packages
-      shell: bash
-      run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake autoconf automake libtool libltdl-dev pkg-config sox
-
-    - name: Build rade_c wav tools
-      shell: bash
-      working-directory: ${{github.workspace}}
-      run: |
-          set -euxo pipefail
-          git init -q rade_c
-          git -C rade_c fetch --depth 1 https://github.com/freedv/rade_c 28d4483acf7e4926a198b55d4efe1727d1b8dec5
-          git -C rade_c checkout -q --detach FETCH_HEAD
-          test "$(git -C rade_c rev-parse HEAD)" = 28d4483acf7e4926a198b55d4efe1727d1b8dec5
-          # Match the approved application's authoritative backend/RADE recipe.
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          gui = Path("cmake/BuildFreeDVBackend.cmake").read_text()
-          assert 'set(FREEDV_BACKEND_GIT_TAG "b574f82b62d8e09a4213b9e83ee65ccc76b2b273"' in gui
-          assert "set(RADE_C_GIT_TAG 28d4483acf7e4926a198b55d4efe1727d1b8dec5)" in gui
-          opus = Path("rade_c/cmake/BuildOpus.cmake").read_text()
-          assert "set(RADE_OPUS_VERSION 1.6.1)" in opus and "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1" in opus
-          PY
-          cmake -S rade_c -B rade_c/build -DCMAKE_BUILD_TYPE=Release \
-              -DOPUS_URL=https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz \
-              -DOPUS_URL_HASH=SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
-          cmake --build rade_c/build -j$(nproc)
-
-    - name: Compute RADE loss threshold
-      id: baseline
-      shell: bash
-      working-directory: ${{github.workspace}}
-      run: |
-          set -euxo pipefail
-          git init -q rade_src
-          git -C rade_src fetch --depth 1 https://github.com/drowe67/radae.git b9abf772ea1ba5c7763904d3492520ac45770420
-          git -C rade_src checkout -q --detach FETCH_HEAD
-          test "$(git -C rade_src rev-parse HEAD)" = b9abf772ea1ba5c7763904d3492520ac45770420
-          echo "88cad4597e0b3be99d70ffd216e4f0c0b83fe353017dad369893068260f1fc5a  rade_src/wav/all.wav" | sha256sum -c -
-          cmp rade_src/wav/all.wav rade_c/wav/all.wav
-          python3 -m venv rade-venv
-          . ./rade-venv/bin/activate
-          pip3 install torch --index-url https://download.pytorch.org/whl/cpu
-          pip3 install matplotlib
-
-          TOOLS="$PWD/rade_c/build/src"
-          # RADEV1: omit --v2. The corpus is byte-identical to pinned RADE all.wav.
-          sox rade_src/wav/all.wav -r 16000 -c 1 -b 16 -e signed-integer baseline_in.wav
-          LD_LIBRARY_PATH="$TOOLS" "$TOOLS/rade_tx_wav" -f baseline_txfeatures.f32 baseline_in.wav baseline_tx.wav
-          LD_LIBRARY_PATH="$TOOLS" "$TOOLS/rade_rx_wav" -f baseline_rxfeatures.f32 baseline_tx.wav baseline_decoded.wav
-
-          BASELINE_OUTPUT=$(PYTHONPATH="$PWD/rade_src" python3 rade_src/loss.py \
-              baseline_txfeatures.f32 baseline_rxfeatures.f32 --clip_start 100 --clip_end 300)
-          echo "$BASELINE_OUTPUT"
-          BASELINE_LOSS=$(printf '%s\n' "$BASELINE_OUTPUT" | sed -n 's/.*loss: *\([0-9][0-9.]*\).*/\1/p' | head -1)
-          # Verification procedure: allow the round trip to be within +10% of baseline.
-          THRESHOLD=$(awk -v b="$BASELINE_LOSS" 'BEGIN { if (b + 0 <= 0) exit 1; printf "%.4f\n", b * 1.10 }')
-          echo "Software-only baseline loss: $BASELINE_LOSS -> threshold (x1.10): $THRESHOLD"
-          echo "baseline=$BASELINE_LOSS" >> "$GITHUB_OUTPUT"
-          echo "threshold=$THRESHOLD" >> "$GITHUB_OUTPUT"
-          echo "rade_c_commit=$(git -C rade_c rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "radae_commit=$(git -C rade_src rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-  # V2 keeps its independent symmetric-loss reference. The stable job above
-  # retains the V1 reference and its existing rounded upper threshold.
   radev2-loss-baseline:
     needs: [scope]
     if: ${{ needs.scope.outputs.tier != 'none' }}
     uses: ./.github/workflows/rade-loss-baseline.yml
+    with:
+      mode: RADEV2
 
   collect-pgo-profile:
     strategy:
@@ -654,11 +583,14 @@ jobs:
       working-directory: ${{github.workspace}}\FreeDV-Install-Location\bin
       timeout-minutes: 25
       run: |
-          & "${{github.workspace}}\ci\Invoke-PgoProfileCollection.ps1" `
+          foreach ($mode in @("RADEV1", "RADEV2")) {
+            & "${{github.workspace}}\ci\Invoke-PgoProfileCollection.ps1" -ModeToTest $mode `
             -RadioToComputerDevice      "${{env.RADIO_TO_COMPUTER_DEVICE}}" `
             -ComputerToRadioDevice      "${{env.COMPUTER_TO_RADIO_DEVICE}}" `
             -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" `
             -ComputerToSpeakerDevice    "${{env.COMPUTER_TO_SPEAKER_DEVICE}}"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
     - name: Stash profile data
       uses: actions/upload-artifact@v7
@@ -818,6 +750,7 @@ jobs:
     with:
       matrix-json: >-
         ${{ needs.scope.outputs.tier == 'full' && '[{"runner": "windows-2022", "arch": "x86_64"}, {"runner": "windows-11-arm", "arch": "aarch64"}]' || '[{"runner": "windows-2022", "arch": "x86_64"}]' }}
+      baseline-mode: ${{ needs.rade-loss-baseline.outputs.mode }}
       mode-to-test: RADEV1
       loss-threshold: ${{ needs.rade-loss-baseline.outputs.threshold }}
       rade-c-commit: ${{ needs.rade-loss-baseline.outputs.rade_c_commit }}
@@ -837,6 +770,7 @@ jobs:
           {"sanitizer_name": "ASAN", "arch": "x86_64", "runner": "windows-2022"}
         ]
       sanitizer-mode: true
+      baseline-mode: ${{ needs.rade-loss-baseline.outputs.mode }}
       mode-to-test: RADEV1
       loss-threshold: ${{ needs.rade-loss-baseline.outputs.threshold }}
       rade-c-commit: ${{ needs.rade-loss-baseline.outputs.rade_c_commit }}
@@ -850,6 +784,7 @@ jobs:
     with:
       matrix-json: >-
         ${{ needs.scope.outputs.tier == 'full' && '[{"runner": "windows-2022", "arch": "x86_64"}, {"runner": "windows-11-arm", "arch": "aarch64"}]' || '[{"runner": "windows-2022", "arch": "x86_64"}]' }}
+      baseline-mode: ${{ needs.radev2-loss-baseline.outputs.mode }}
       mode-to-test: RADEV2
       loss-baseline: ${{ needs.radev2-loss-baseline.outputs.baseline }}
       rade-c-commit: ${{ needs.radev2-loss-baseline.outputs.rade_c_commit }}
@@ -869,6 +804,7 @@ jobs:
           {"sanitizer_name": "ASAN", "arch": "x86_64", "runner": "windows-2022"}
         ]
       sanitizer-mode: true
+      baseline-mode: ${{ needs.radev2-loss-baseline.outputs.mode }}
       mode-to-test: RADEV2
       loss-baseline: ${{ needs.radev2-loss-baseline.outputs.baseline }}
       rade-c-commit: ${{ needs.radev2-loss-baseline.outputs.rade_c_commit }}

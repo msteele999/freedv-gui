@@ -71,6 +71,12 @@ class ParseLevel1Log(unittest.TestCase):
         text += "second decode: loss: 0.112 start: 100\nFAIL\n"
         self.assertEqual(rvr.parse_level1_log(text)[2:], ("0.582", "FAIL"))
 
+    def test_v1_reference_is_not_receive_loss(self):
+        text = ("software-only baseline: loss: 0.113\n"
+                "RADE loss threshold: 0.1243 (local reference)\n"
+                "Exception: receive did not start\n")
+        self.assertEqual(rvr.parse_level1_log(text), (None, None, None, "ERROR"))
+
     def test_ps1_pass(self):
         text = PS1_PASS.replace("\r\n", "\n")
         self.assertEqual(rvr.parse_level1_log(text),
@@ -138,12 +144,40 @@ class Report(unittest.TestCase):
         self.assertNotIn("{{", report)
         return report
 
+    def test_explicit_waveforms_are_reported(self):
+        for mode in ("RADEV1", "RADEV2"):
+            report = self.run_report("--style", "sh", "--mode", mode,
+                                     log_text="RADE loss mode: %s\n" % mode + SH_PASS)
+            self.assertIn("| Waveform | %s |" % mode, report)
+            self.assertEqual("rade_tx_wav --v2" in report, mode == "RADEV2")
+
+    def test_unix_v1_retains_fixed_upper_policy(self):
+        report = self.run_report("--style", "sh", "--mode", "RADEV1",
+                                 log_text="RADE loss mode: RADEV1\nRADE loss threshold: 0.15 (existing Unix RADEV1 upper-only policy)\nloss: 0.01\nPASS\n")
+        self.assertIn("Unix RADEV1: loss <= 0.15", report)
+        self.assertIn("--loss_test 0.15", report)
+        self.assertNotIn("--clip_start 100", report.split("## Level 1", 1)[1].split("## Level 2", 1)[0])
+
+    def test_cross_mode_log_rejected(self):
+        path = os.path.join(self.dir, "level1.log")
+        with open(path, "w", encoding="utf-8") as stream:
+            stream.write("RADE loss mode: RADEV2\n" + SH_PASS)
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(rvr.main(["-C", self.dir, "--mode", "RADEV1", "--level1-log", path]), 1)
+
+    def test_windows_v1_threshold_is_not_a_symmetric_baseline(self):
+        report = self.run_report("--style", "ps1", "--mode", "RADEV1",
+                                 log_text="RADE loss mode: RADEV1\nRADE loss threshold: 0.1243 (supplied)\nloss: 0.01\nPASS\n")
+        self.assertIn("loss <= 0.1243 (upper-only; no lower bound)", report)
+        self.assertIn("loss at or below the RADEV1 upper threshold", report)
+        self.assertIn("-LossThreshold 0.1243 -ModeToTest RADEV1", report)
+
     def test_sh_pass(self):
         report = self.run_report("--style", "sh", "--tester", "AB1CDE", log_text=SH_PASS)
         self.assertIn("| Tester name / callsign | AB1CDE |", report)
         self.assertIn("| Platform (OS + version) | Test OS |", report)
         self.assertIn("| Baseline loss | 0.1123 |", report)
-        self.assertIn("| 10% tolerance window | baseline ± 0.0112  (0.1011 – 0.1235) |", report)
+        self.assertIn("| Acceptance policy | baseline ± 0.0112  (0.1011 – 0.1235) |", report)
         self.assertIn("_The baseline the Level 1 run below used (test_rade_loss.sh: "
                       "rade_tx_wav/rade_rx_wav on all.wav)._", report)
         self.assertIn("- [x] Pass (loss within ±10% of baseline)", report)

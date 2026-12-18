@@ -91,6 +91,9 @@ if (-not $PSBoundParameters.ContainsKey("ModeToTest") -and $PSBoundParameters.Co
 if ($ModeToTest -eq "RADEV2" -and $PSBoundParameters.ContainsKey("LossThreshold")) {
     throw "RADEV2 requires symmetric baseline bounds; LossThreshold is RADEV1-only"
 }
+if ($env:RADE_BASELINE_MODE -and $env:RADE_BASELINE_MODE -ne $ModeToTest) {
+    throw "Baseline waveform does not match selected mode"
+}
 Write-Host "RADE loss mode: $ModeToTest"
 
 <#
@@ -374,6 +377,11 @@ function Invoke-RadeLossAttempt {
     if ($lossProcess.ExitCode -ne 0) {
         Write-Host "FAIL"
         return $false
+    }
+    if ($ModeToTest -eq "RADEV1") {
+        # Stable V1 also required the metric's own positive verdict.
+        $lossPasses = @((($loss_output -split "`r?`n") | Where-Object { $_.Contains("PASS") }))
+        if ($lossPasses.Count -lt 1) { Write-Host "FAIL"; return $false }
     }
     $m = [regex]::Matches($loss_output, 'loss:\s*(\S+)')
     if ($m.Count -eq 0) {

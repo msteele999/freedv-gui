@@ -58,6 +58,9 @@ param (
     # printed is reported instead.
     $BaselineLoss = 0,
 
+    [ValidateSet("RADEV1", "RADEV2")] [string] $ModeToTest = "RADEV2",
+    [double] $LossThreshold = 0,
+
     [string]
     # Directory containing rade_tx_wav.exe / rade_rx_wav.exe (from a rade_c build).
     $RadeCToolsDir = "",
@@ -121,8 +124,10 @@ $pyArgs = @(
     "-C", $current,
     "-o", $OutputFile,
     "--style", "ps1",
+    "--mode", $ModeToTest,
     "--python", $PythonBinary,
     "--platform", $platform)
+if ($LossThreshold -gt 0) { $pyArgs += @("--loss-threshold", $LossThreshold.ToString([cultureinfo]::InvariantCulture)) }
 if ($RepoRoot)      { $pyArgs += @("--repo-root", $RepoRoot) }
 if ($BaselineLoss -gt 0) {
     $pyArgs += @("--baseline-loss", $BaselineLoss.ToString([cultureinfo]::InvariantCulture))
@@ -146,7 +151,9 @@ if ($SkipLevel1) {
         MicrophoneToComputerDevice = $MicrophoneToComputerDevice
         ComputerToRadioDevice      = $ComputerToRadioDevice
         PythonBinary               = $PythonBinary
+        ModeToTest                 = $ModeToTest
     }
+    if ($LossThreshold -gt 0) { $lossArgs["LossThreshold"] = $LossThreshold }
     if ($BaselineLoss -gt 0) { $lossArgs["BaselineLoss"] = $BaselineLoss }
     if ($RadeCToolsDir)      { $lossArgs["RadeCToolsDir"] = $RadeCToolsDir }
 

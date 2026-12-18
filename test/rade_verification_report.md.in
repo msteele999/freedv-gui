@@ -6,6 +6,7 @@
 |---|---|
 | Application name | {{APP_NAME}} |
 | Application version / git hash | {{APP_VERSION}} |
+| Waveform | {{MODE}} |
 | Platform (OS + version) | {{PLATFORM}} |
 | Tester name / callsign | {{TESTER}} |
 | Date | {{DATE}} |
@@ -31,7 +32,7 @@ Re-run with the current repository version before filling in this section.
 | Field | Value |
 |---|---|
 | Baseline loss | {{BASELINE}} |
-| 10% tolerance window | {{TOLERANCE}} |
+| Acceptance policy | {{TOLERANCE}} |
 
 Command used:
 ```

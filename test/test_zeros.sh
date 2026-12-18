@@ -15,6 +15,7 @@ else
 fi
 
 SCRIPTPATH="$( cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
+RADE_TEST_MODE=$FREEDV_MODE
 source "$SCRIPTPATH/virtual_audio_common.sh"
 
 FREEDV_RADIO_TO_COMPUTER_DEVICE="${FREEDV_RADIO_TO_COMPUTER_DEVICE:-FreeDV_Radio_To_Computer}"
@@ -42,7 +43,8 @@ if [ "$FREEDV_TEST" == "txrx" ]; then
     fi
     # all.wav twice over, on purpose: it's ~50 s of speech, and the full duplex
     # run needs audio for its whole length (the sine wave this replaced was 120 s).
-    sox $(pwd)/rade_src/wav/all.wav $(pwd)/rade_src/wav/all.wav -r 48000 $(pwd)/tx_in.wav
+    [ -s "$PWD/rade_src/wav/all.wav" ] || { echo "FAIL: missing speech fixture"; exit 1; }
+    sox "$PWD/rade_src/wav/all.wav" "$PWD/rade_src/wav/all.wav" -r 48000 "$PWD/tx_in.wav" || exit 1
 
     # Play input audio
     if [ "$OPERATING_SYSTEM" == "Linux" ]; then
@@ -117,6 +119,7 @@ if [ "$FREEDV_TEST" == "rx" ]; then
     kill $PLAY_PID || echo "Already done playing"
     NUM_RESYNCS=`grep "Sync changed" tmp.log | wc -l | xargs`
     echo "Got $NUM_RESYNCS sync changes"
+    [ "$NUM_RESYNCS" -eq 1 ] || FREEDV_EXIT_STATUS=1
 else
     kill $RECORD_PID
     sox --buffer 32768 test.wav -t raw -r 8k -c 1 -b 16 -e signed-integer test.raw silence 1 0.1 0.1% reverse silence 1 0.1 0.1% reverse

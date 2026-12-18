@@ -6,9 +6,9 @@ Run it through test/rade_verification_report.sh (Linux, macOS) or
 test/RadeVerificationReport.ps1 (Windows). Those run the platform's Level 1
 loss test (test/test_rade_loss.sh or test/TestFreeDVRadeLoss.ps1) when they
 aren't given a log of one, then hand that log to this script, which fills in
-the report from test/rade_verification_report.md.in. Everything after running
-the loss test happens here, so the platforms can't disagree on, for example,
-what counts as a pass.
+the report from test/rade_verification_report.md.in. It records the selected
+waveform and the existing platform-specific acceptance policy; the required
+loss test remains authoritative for the CI verdict.
 
 The following sections are filled in:
   * Application Under Test   (software / git / platform information)
@@ -111,6 +111,12 @@ def parse_level1_log(text):
         baseline = m.group(1)
         baseline_from = m.group(2) or "unknown"
         loss_text = text[m.end():]
+    else:
+        # V1 logs an upper threshold after any locally computed reference.
+        # A failed receive must not report that reference loss as received loss.
+        marker = re.search(r"^RADE loss threshold:.*$", text, re.M)
+        if marker:
+            loss_text = text[marker.end():]
 
     loss_text = loss_text.split("----- Diagnostic secondary decode", 1)[0]
     losses = LOSS_RE.findall(loss_text)
@@ -200,7 +206,7 @@ def find_wav_tools(tools_dir, workdir, repo_root):
     return None
 
 
-def compute_baseline(workdir, tools_dir, python):
+def compute_baseline(workdir, tools_dir, python, mode="RADEV2"):
     """The software-only baseline loss, as a string, or None (with the reason
     on stderr) if it can't be computed here."""
     all_wav = os.path.join(workdir, "rade_loss_src", "wav", "all.wav")
@@ -219,13 +225,13 @@ def compute_baseline(workdir, tools_dir, python):
         env[var] = tools_dir + (os.pathsep + env[var] if env.get(var) else "")
 
     # rade_tx_wav requires 16 kHz mono 16-bit PCM (all.wav already is).
-    # --v2: FreeDV opens RADE with RADE_MODE_V2 unconditionally on this branch
-    # (src/freedv_interface.cpp), so the baseline must use V2 to be comparable.
+    # Select the same waveform as the application under verification.
+    flags = ["--v2"] if mode == "RADEV2" else []
     steps = [
         ["sox", all_wav, "-r", "16000", "-c", "1", "-b", "16", "-e", "signed-integer", path("baseline_in.wav")],
-        [os.path.join(tools_dir, "rade_tx_wav" + EXE), "--v2", "-f", path("baseline_txfeatures.f32"),
+        [os.path.join(tools_dir, "rade_tx_wav" + EXE)] + flags + ["-f", path("baseline_txfeatures.f32"),
          path("baseline_in.wav"), path("baseline_tx.wav")],
-        [os.path.join(tools_dir, "rade_rx_wav" + EXE), "--v2", "-f", path("baseline_rxfeatures.f32"),
+        [os.path.join(tools_dir, "rade_rx_wav" + EXE)] + flags + ["-f", path("baseline_rxfeatures.f32"),
          path("baseline_tx.wav"), path("baseline_decoded.wav")],
         [python, os.path.join(workdir, "rade_loss_src", "loss.py"), path("baseline_txfeatures.f32"),
          path("baseline_rxfeatures.f32"), "--clip_start", "100", "--clip_end", "300"],
@@ -265,10 +271,14 @@ def rade_c_commit(workdir, tools_dir):
 # ---------------------------------------------------------------------------
 # Level 1 reproduction notes, in the shell the loss test runs in.
 # ---------------------------------------------------------------------------
-def level1_repro(style, baseline, parsed):
+def level1_repro(style, baseline, parsed, mode=None, threshold=None):
     prefix = "# Result parsed from an existing run of the command below.\n" if parsed else ""
     if style == "ps1":
         thr = " -BaselineLoss %s" % baseline if baseline else ""
+        if threshold:
+            thr = " -LossThreshold %s" % threshold
+        if mode:
+            thr += " -ModeToTest %s" % mode
         return prefix + """\
 # From the FreeDV install / build directory (see
 # .github/workflows/windows-audio-test.yml for the virtual audio setup):
@@ -282,6 +292,8 @@ def level1_repro(style, baseline, parsed):
 python rade_loss_src/loss.py txfeatures.f32 rxfeatures.f32 `
     --clip_start 100 --clip_end 300""" % thr
     thr = "RADE_BASELINE_LOSS=%s " % baseline if baseline else ""
+    if mode:
+        thr = "RADE_TEST_MODE=%s RADE_BASELINE_MODE=%s " % (mode, mode) + thr
     return prefix + """\
 # From the FreeDV build directory (see .github/workflows/cmake-linux.yml /
 # .github/workflows/cmake-macos.yml for the per-platform virtual audio setup):
@@ -334,6 +346,8 @@ def parse_args(argv):
     p.add_argument("--level1-ran-here", action="store_true",
                    help="the wrapper ran the loss test just now (otherwise the log is from an earlier run)")
     p.add_argument("--skip-level1", action="store_true", help="fill software info + baseline only")
+    p.add_argument("--mode", choices=("RADEV1", "RADEV2"), help="waveform; required by CI wrappers")
+    p.add_argument("--loss-threshold", help="Windows RADEV1 upper threshold from its run")
     p.add_argument("--baseline-loss", help="baseline loss to report, instead of computing one")
     p.add_argument("--rade-c-tools-dir", help="directory containing rade_tx_wav / rade_rx_wav")
     p.add_argument("--python", default=sys.executable, help="python with torch, to run loss.py")
@@ -347,6 +361,13 @@ def parse_args(argv):
 def main(argv=None):
     args = parse_args(argv)
     style = STYLES[args.style]
+    mode = args.mode or "RADEV2"
+    threshold = args.loss_threshold
+    if threshold and (args.style != "ps1" or mode != "RADEV1"):
+        warn("Upper-only thresholds apply only to Windows RADEV1")
+        return 1
+    if args.style == "sh" and mode == "RADEV1":
+        threshold = "0.15"  # Existing Unix policy, not a generated baseline.
     workdir = os.path.abspath(args.workdir)
     repo_root = os.path.abspath(args.repo_root)
     output = os.path.normpath(os.path.join(workdir, args.output))
@@ -365,7 +386,19 @@ def main(argv=None):
         if os.path.isfile(args.level1_log):
             if not args.level1_ran_here:
                 log("Reading Level 1 result from existing log: %s" % args.level1_log)
-            level1 = parse_level1_log(read_log(args.level1_log))
+            text = read_log(args.level1_log)
+            modes = set(re.findall(r"^RADE loss mode:\s*(RADEV[12])\s*$", text, re.M))
+            if args.mode and modes != {mode}:
+                warn("Missing or cross-mode Level 1 identity")
+                return 1
+            if mode == "RADEV1":
+                match = re.search(r"^RADE loss threshold:\s*(" + NUMBER + r")", text, re.M)
+                if match:
+                    if threshold and float(threshold) != float(match.group(1)):
+                        warn("Supplied threshold differs from the recorded run")
+                        return 1
+                    threshold = match.group(1)
+            level1 = parse_level1_log(text)
         else:
             warn("WARNING: Level 1 log %s does not exist" % args.level1_log)
             level1 = (None, None, None, "ERROR")
@@ -386,7 +419,7 @@ def main(argv=None):
     # rade_c tools and the radae repo (all.wav + loss.py) are only needed to
     # compute the baseline here. The repo is cloned the way the loss tests do.
     tools_dir = None
-    if not baseline:
+    if not baseline and not threshold:
         tools_dir = find_wav_tools(args.rade_c_tools_dir, workdir, repo_root)
         if not os.path.isdir(os.path.join(workdir, "rade_loss_src")):
             log("Cloning radae repo into %s ..." % os.path.join(workdir, "rade_loss_src"))
@@ -418,6 +451,7 @@ def main(argv=None):
     # -------------------------------------------------------------------
     fields = {
         "APP_NAME": "FreeDV",
+        "MODE": mode,
         "APP_VERSION": app_version(repo_root),
         "PLATFORM": args.platform or platform_text(),
         "TESTER": args.tester,
@@ -435,9 +469,9 @@ def main(argv=None):
     # -------------------------------------------------------------------
     # Baseline Loss (Step 1).
     # -------------------------------------------------------------------
-    if not baseline:
+    if not baseline and not threshold:
         log("Computing baseline loss with rade_tx_wav / rade_rx_wav ...")
-        baseline = compute_baseline(workdir, tools_dir, args.python)
+        baseline = compute_baseline(workdir, tools_dir, args.python, mode)
         if baseline:
             log("  Baseline loss: %s" % baseline)
             log("  (rade_c tools: %s)" % tools_dir)
@@ -448,8 +482,17 @@ def main(argv=None):
                              "by hand." % style["baseline_option"])
             log("  Baseline loss: (unavailable)")
 
+    if args.style == "ps1" and mode == "RADEV1" and baseline and not threshold:
+        threshold = str(round(float(baseline) * 1.10, 4))
     fields["BASELINE"], fields["TOLERANCE"] = tolerance_text(baseline)
-    fields["BASELINE_CMD"] = BASELINE_CMD
+    fields["BASELINE_CMD"] = BASELINE_CMD if mode == "RADEV2" else BASELINE_CMD.replace(" --v2", "")
+    if threshold:
+        value = float(threshold)
+        if not math.isfinite(value) or value <= 0:
+            warn("Threshold must be finite and positive")
+            return 1
+        fields["BASELINE"] = baseline or "_not recorded; upper-only policy_"
+        fields["TOLERANCE"] = "%s RADEV1: loss <= %s (upper-only; no lower bound)" % ("Windows" if args.style == "ps1" else "Unix", threshold)
     fields["BASELINE_NOTE"] = "\n_%s_\n" % baseline_note if baseline_note else ""
 
     # -------------------------------------------------------------------
@@ -468,8 +511,17 @@ def main(argv=None):
         fields["LEVEL1_LOSS"] = "%s  (%s)" % (loss, result) if loss else "%s (see log)" % result
         fields["LEVEL1_CHECK"] = {"PASS": PASS_CHECK, "FAIL": OPEN_CHECK + "  <!-- FAIL -->"}.get(result, OPEN_CHECK)
         fields["LEVEL1_SUMMARY"] = "PASS" if result == "PASS" else "FAIL"
-        fields["LEVEL1_REPRO"] = level1_repro(args.style, baseline, not args.level1_ran_here)
+        fields["LEVEL1_REPRO"] = level1_repro(args.style, baseline, not args.level1_ran_here, args.mode, threshold)
 
+    if mode == "RADEV1" and threshold:
+        fields["LEVEL1_CHECK"] = fields["LEVEL1_CHECK"].replace("loss within ±10% of baseline", "loss at or below the RADEV1 upper threshold")
+        fields["LEVEL1_REPRO"] = fields["LEVEL1_REPRO"].replace(
+            "# only an upper bound, so it isn't used.",
+            "# only an upper bound, matching this RADEV1 policy.")
+        fields["LEVEL1_REPRO"] += " --loss_test " + threshold
+        if args.style == "sh":
+            fields["LEVEL1_REPRO"] = fields["LEVEL1_REPRO"].replace("--clip_start 100 --clip_end 300", "")
+            fields["BASELINE_NOTE"] += "\n_Unix RADEV1 retains its default metric window and fixed 0.15 upper limit; no baseline-relative tolerance is applied._\n"
     with open(output, "w", encoding="utf-8", newline="\n") as f:
         f.write(render(fields))
     log("Wrote %s" % output)
