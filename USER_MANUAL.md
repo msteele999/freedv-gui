@@ -5,23 +5,19 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
-## Controlled branch integration (unreleased)
+## W2MWS.26 unified client (unreleased)
 
-This working tree integrates RADEV1 and RADEV2 support into the primary `w2mws`
-branch. RADEV1 remains the default for new configurations, and existing valid
-mode selections and shared configuration storage are retained. Mode-specific
-Reporter settings remain independent; both defaults are `qso.freedv.org`.
-No automatic profile copying or experimental-installation removal is introduced.
+This manual describes preparation of `3.0.0-dev-W2MWS.26`, the first unified
+stable W2MWS client with both RADEV1 and RADEV2. It is not a published release
+or evidence of completed installer, runtime or interoperability validation.
+RADEV1 is the default for fresh configurations and missing or invalid selections;
+valid saved RADEV1 or RADEV2 selections are preserved. Choose the waveform in
+the Control panel while stopped. Both stations must choose the same waveform.
 
-W2MWS.26 is the eventual unified release target; it is not released or being
-prepared for immediate publication in this integration phase. Published stable
-`.25` supports RADEV1; published experimental RADEV2 `.15` supports both modes.
-Their release notes below remain historical. Final identity, upgrade guidance,
-CI consolidation and documentation generation require separate review.
-
-The HTML and PDF manuals temporarily retain the experimental `.15` versions and
-must be regenerated from the final approved Markdown source. No new runtime
-validation or performance claim is made by this branch integration.
+Both modes default to `qso.freedv.org`, retaining independent Reporter settings.
+The separate experimental release stream is retired for future releases; its
+published notes below remain historical. See [Multiple Configurations](#multiple-configurations)
+before upgrading or running more than one installation.
 
 ## Discontinuation of Decoded Speech (Speech-to-Text)
 
@@ -30,7 +26,7 @@ processor and memory requirements, compatibility concerns with older processors,
 and limited community adoption. The transcription window, settings, models and
 processing engine are no longer included.
 
-Controlled Windows RADEV1 decoding benchmarks measured approximately 96% lower
+Historical, configuration-specific controlled Windows RADEV1 decoding benchmarks measured approximately 96% lower
 application CPU utilization after removal of the transcription engine. The former
 implementation incurred significant overhead even with its window closed. This
 is a previously measured application CPU result, not a new performance claim
@@ -120,7 +116,7 @@ For more information about the reporting feature, see the "FreeDV Reporting" sec
 For this setup, you just need the basic sound hardware in your computer, 
 for example a microphone/speaker on your computer.
 
-1. Open the *Setings - Edit Settings* Dialog
+1. Open the *Settings - Edit Settings* Dialog
 1. At the bottom select *RX Audio* Tab
 1. In *Input To Computer From Radio* select your default sound input device (usually at the top)
 1. In the *Output From Computer To Speaker/Headphones* window select your default sound output device (usually at the top)
@@ -145,7 +141,7 @@ test wave files in the next section.
 #### Transmit/Receive (Two Sound Cards)
 
 For TX/RX operation you need to configure two sound cards, by setting
-up Tools - Audio Config *Transmit* and *Receive* Tabs.
+up Settings - Edit Settings *TX Audio* and *RX Audio* tabs.
 
 When receiving, FreeDV off-air signals **from** your radio are decoded
 by your computer and sent **to** your speaker/headphones, where you
@@ -164,17 +160,17 @@ Transmit Tab | Output From Computer To Radio | The FreeDV signal from your compu
 
 #### Changing Audio Devices
 
-If you change audio devices (e.g. add or remove sound cards, USB hardware), it's a good idea to check the Tools/Audio Config dialog before pressing **Start**, to verify the audio devices are as expected. This is particularly important if any audio devices e.g. Headsets, USB Sound Cards, or Virtual Cables have been disconnected since the last time FreeDV was used.
+If you change audio devices (e.g. add or remove sound cards, USB hardware), it's a good idea to check the Settings > Edit Settings > RX Audio or TX Audio dialog before pressing **Start**, to verify the audio devices are as expected. This is particularly important if any audio devices e.g. Headsets, USB Sound Cards, or Virtual Cables have been disconnected since the last time FreeDV was used.
 
-Hitting **Refresh** in the lower left hand corner of the Tools/Audio Config will normally update the audio devices list. Keeping a screen shot of a known working configuration will be useful for new users. Unexpected audio configuration changes may also occur following a Windows updates.
+Hitting **Refresh** in the lower left hand corner of the Settings > Edit Settings > RX Audio or TX Audio will normally update the audio devices list. Keeping a screen shot of a known working configuration will be useful for new users. Unexpected audio configuration changes may also occur following a Windows updates.
 
-Another solution is to re-start FreeDV and check Tools/Audio Config again after changing any audio hardware.
+Another solution is to re-start FreeDV and check Settings > Edit Settings > RX Audio or TX Audio again after changing any audio hardware.
 
 #### Devices Moved by the Sound Server (Linux)
 
 On Linux, the sound server (PipeWire or PulseAudio) can move FreeDV's audio to another device while FreeDV is running. It does this when a device is unplugged or stops working, including when a USB device can't start because there isn't enough USB bandwidth available. You can also move FreeDV's audio yourself with an audio mixer such as pavucontrol. FreeDV follows these moves and saves the new devices in its settings, so it'll use them the next time it starts. When this happens, FreeDV shows which of its audio streams were moved and to which devices.
 
-If you didn't request the move, select the correct devices again in Tools/Audio Config. If moves keep happening with USB audio devices, see [Several USB Audio Devices on One Hub](#several-usb-audio-devices-on-one-hub) below.
+If you didn't request the move, select the correct devices again in Settings > Edit Settings > RX Audio or TX Audio. If moves keep happening with USB audio devices, see [Several USB Audio Devices on One Hub](#several-usb-audio-devices-on-one-hub) below.
 
 #### Several USB Audio Devices on One Hub
 
@@ -187,7 +183,7 @@ Plugging your radio directly into the computer, with the other audio devices on 
 
 ### CAT/PTT Configuration
 
-The Tools->CAT and PTT Config dialog supports three different ways to control PTT on
+The Settings->Edit Settings->Rig Control dialog supports three different ways to control PTT on
 your radio:
 
 + VOX: sends a tone to the left channel of the Transmit/To Radio sound card
@@ -257,18 +253,18 @@ unplugged/plugged.
 
 ## Test Wave Files
 
-In the installation are audio files containing off-air FreeDV modem signals. 
-There is one file per FreeDV mode and are in the following locations depending 
-on platform:
+The bundled `wav/all_radev1.wav` contains a RADEV1 test signal. Use RADEV1
+for this recording; it is not a RADEV2 test file. Installed WAV files are in
+the following locations depending on platform:
 
 | Platform | Typical Location                                             |
 |----------|--------------------------------------------------------------|
-| Windows  | C:\\Program Files\\FreeDV [version]\\share\\freedv-gui\\wav  |
+| Windows  | C:\\Program Files\\FreeDV W2MWS\\share\\freedv-gui\\wav  |
 | Linux    | /usr/share/freedv-gui/wav or /usr/local/share/freedv-gui/wav |
 | macOS    | See https://github.com/freedv/freedv-gui/tree/master/wav    |
 
-To play these files, first select a FreeDV mode and press Start.  Then 
-choose a file using "Tools - Start/Stop Play File From Radio".  You should 
+To play a test file, first select its matching waveform while stopped and press Start. Then
+choose a file using "Tools > Start Play File - From Radio...".  You should
 then hear decoded FreeDV speech.
 
 These files will give you a feel for what FreeDV signals sound like,
@@ -289,8 +285,7 @@ When FreeDV is running, you can observe the sound card signals in the
 main window tabs (From Radio, From Mic, To Mod, To Speaker).
 
 1. On receive, FreeDV is not very sensitive to the **From Radio**
-level, adjust so that the Level meter is around 75% scale and not clipping.  FreeDV uses phase
-shift keying (PSK) so is not sensitive to amplitude.
+level; adjust so that the Level meter is around 75% scale and not clipping.
 
 1. The transmit level from your computer to your radio is important.
 On transmit, adjust your level so that the ALC is **just** being
@@ -320,7 +315,9 @@ a poor SNR at the receiver.  This is a very common problem.
    frequency entry) and load any saved attenuation value for the new band.
    When a band is left the current values for that band are saved immediately.
    
- 1. FreeDV 700D and 700E can drive your transmitter at an average power of 40% of its peak power rating.  For example 40W RMS for a 100W PEP radio. Make sure your transmitter can handle continuous power output at these levels, and reduce the power if necessary.
+ 1. Make sure your transmitter can handle the continuous power output used for
+ digital voice, and reduce the power if necessary. Legacy 700D/700E power
+ examples are not specifications for RADEV1 or RADEV2.
 
 1. Adjust the microphone audio using your operating system's volume settings so the peaks are not clipping, 
 and the average is about 75% of max scale on the Level meter. If additional adjustments are needed, the "Mic Level"
@@ -328,7 +325,7 @@ slider on the right hand side of the main window will allow you to adjust audio 
 will show audio after Mic Level adjustments, but before AGC (if enabled). If additional adjustments are performed,
 the peaks in this plot should not exceed approximately +/- 0.5.  
 
-1. AGC is enabled by default and is recommended that it remain on. If desired, it can be disabled by going to Tools->Filters.
+1. AGC is enabled by default and is recommended that it remain on. If desired, it can be disabled by going to Tools->Filter Audio.
 The "To Mod" plot shows the audio that will ultimately be transmitted out over the air, after AGC (if enabled) processing.
 
 ## Audio Processing
@@ -348,9 +345,24 @@ demodulator.
 
 ## USB or LSB?
 
-FreeDV has standardized on upper sideband for RADE, regardless of the location in the band. As an aid to this, FreeDV will show the current mode on the bottom of the window upon pressing the Start button if Hamlib is enabled and your radio supports retrieving frequency and mode information over CAT. If your radio is using an unexpected mode, it will display that mode on the bottom of the window next to the Clear button in red letters. When a session is not active, Hamlib isn't enabled, or if your radio doesn't support retrieving frequency and mode over CAT, it will remain grayed out with "unk" displaying instead of the mode (for "unknown").
+Default digital operation uses USB or DIG-U, independent of band, unless a
+reported station sideband is being followed. The stopped-only **Radio Sideband**
+selector also offers an explicit **LSB** preference. Match the other station's
+sideband and choose the dial frequency yourself. See
+[Radio sideband and safe QSY](#radio-sideband-and-safe-qsy) for CAT details.
 
-Note that if in Analog mode, FreeDV will use the appropriate sideband for the band.  To ensure that the same portion of spectrum is used by both digital and analog modes FreeDV will adjust the radio frequency by +3kHz on the legacy LSB bands. i.e. 40, 80 and 160 meters. (For example, 7177 kHz becomes 7180 kHz when the Analog button is pushed.)
+With CAT enabled, FreeDV displays radio mode readback; an unexpected mode is
+shown in red. The Radio Sideband status distinguishes confirmed modes from
+**Unknown** and **CAT Off**. Command submission is not confirmation of the
+radio's actual mode.
+
+The existing **Switch to Analog/Digital** control can change sideband under
+Default behavior. With CAT frequency-and-mode control enabled, switching from
+digital USB to analog LSB adds 3 kHz to keep the same passband; the reverse
+switch subtracts it. This is conditional on actually changing sideband and is
+not applied by the explicit LSB override. It is existing operator-triggered
+analog/digital behavior, not a release upgrade, saved-frequency migration or
+RADEV1/RADEV2 waveform-selection adjustment.
 
 ## Transceiver Filters
 
@@ -412,51 +424,99 @@ saved. By default, this is inside the current user's Documents folder.
 
 # Multiple Configurations
 
-By default, FreeDV uses the following locations to store configuration:
+## Upgrading and running multiple installations
 
-* Linux: $XDG_CONFIG_HOME/freedv/freedv.conf (see below)
-* macOS: ~/Library/Preferences/FreeDV\ Preferences
-* Windows: Registry (HKEY\_CURRENT\_USER\\SOFTWARE\\freedv)
+The unified Windows installer retains the stable **FreeDV W2MWS** installation,
+registry and shortcut identities. It is intended to update that product; it does
+not automatically uninstall the separately installed experimental Windows
+application. These are source-derived expectations, pending validation of the
+new installer and actual upgrade paths.
 
-On Linux, XDG_CONFIG_HOME defaults to ~/.config if not explicitly overridden. Note that 
-if you are not running the AppImage, the behavior is different if your distro does not 
-include wxWidgets 3.3 or newer. In those cases, the default configuration file location
-is ~/.freedv, which is the same as in prior versions of FreeDV.
+Stable and experimental W2MWS already share configuration storage. An existing
+valid RADEV2 selection is retained, while fresh, missing or invalid selections
+default to RADEV1. Upgrading does not copy settings into a new private namespace.
+Multiple macOS application copies likewise do not create independent settings.
+Close other copies before changing settings or upgrading: simultaneous copies
+can overwrite shared settings, with the last save winning.
 
-If you'd like to store the configuration in another location (or store multiple configurations),
-FreeDV accepts the -f (or --config) command line arguments to provide an alternate location. An
-absolute path is recommended here; however, if only a relative path is provided, it will be relative
-to the following locations:
+Back up the actual configuration storage, every explicit profile you use, and
+the shared last-used-profile state before upgrading, with all copies closed.
+**Settings > Export Configuration...** exports settings known to the application;
+it is useful, but is not a guarantee that every stored key or the separate
+last-used-profile state is captured. Retain a full backup of the storage below.
 
-* Linux: ~/
-* macOS: ~/Library/Preferences/
-* Windows: C:\\Users\\[username]\\AppData\\Roaming
+## Default storage and shared profile-selection state
 
-You can also save and restore different configuration files by using the Tools->Export Configuration
-and Use Configuration menu items. These menu options allow for switching of configurations without
-restarting FreeDV. Note that restoring a configuration file does not modify the default configuration.
-However, the last restored configuration file will be loaded the next time FreeDV starts, unless you
-choose Tools->Load Default Configuration or restore a different configuration file.
+Windows stores the default configuration under the current user's registry key:
 
-## Executing FreeDV With a Different Configuration (Windows)
+`HKEY_CURRENT_USER\Software\CODEC2-Project\FreeDV`
 
-On Windows, you can create shortcuts to FreeDV with different file names for the "-f" command line
-option as described above. To create a shortcut, right-click on the Desktop or in File Explorer and 
-choose New->Shortcut. Click on Browse and navigate to one of the following paths:
+The shared last-used-profile selection is in the sibling key:
 
-* C:\\Program Files\\FreeDV [version]\\bin\\freedv.exe
-* C:\\Program Files (x86)\\FreeDV [version]\\bin\\freedv.exe (if the 32 bit version is installed on a 64 bit machine)
+`HKEY_CURRENT_USER\Software\CODEC2-Project\FreeDV-State`
 
-Click Next and give the shortcut a unique description (e.g. "FreeDV IC-7300"). Then push Finish to create the shortcut.
+On macOS the corresponding files are:
 
-Once the shortcut has been created, right-click it and choose Properties. Find the Shortcut tab in the resulting dialog
-box and add "-f" followed by the desired filename to the end of the text in the Target field. Do not add any other
-quote marks.
+* `~/Library/Preferences/FreeDV Preferences`
+* `~/Library/Preferences/FreeDV-State Preferences`
 
-For example, to use a file called IC7300.conf stored in the Hamradio directory on the C drive the Target field should 
-appear as follows:
+On Linux with the bundled wxWidgets, the main configuration is
+`$XDG_CONFIG_HOME/freedv/freedv.conf`, normally
+`~/.config/freedv/freedv.conf`. The existing startup migration copies the legacy
+`~/.freedv` when the new file is not readable and the legacy file is readable.
+Older system-wxWidgets builds can still use `~/.freedv`.
 
-"C:\\Program Files\\FreeDV [version]\\bin\\freedv.exe" -f C:\\Hamradio\\IC7300.conf
+The Linux last-used-profile state normally resides in
+`$XDG_CONFIG_HOME/FreeDV-State.conf` (normally `~/.config/FreeDV-State.conf`),
+without the `freedv` subdirectory. Legacy/default-layout paths can instead use
+`~/.FreeDV-State`; retain that file too if present. File layout depends on the
+wxWidgets build and startup configuration. `XDG_CONFIG_HOME` defaults to
+`~/.config`. These paths describe application configuration, not audio recordings.
+
+## Explicit profiles
+
+Use **Settings > Use Configuration...** while stopped to select a settings
+file. It does not replace the default configuration. The selection is remembered
+in shared state and used next time; **Settings > Load Default Configuration**
+clears that selection. These commands are in Settings, not Tools. On macOS,
+wxWidgets places **Edit Settings...** in the application menu.
+
+For an explicit startup override, the command-line option is `-f` or `--config`
+followed by a filename. Use an absolute path and quote paths containing spaces.
+The option selects that run's profile; the menu's remembered profile is separate.
+Separate profile files do not isolate the shared last-used-profile state.
+
+For example, in Windows PowerShell (adjust the installation path if necessary):
+
+```powershell
+& 'C:\Program Files\FreeDV W2MWS\bin\freedv.exe' `
+  -f 'C:\Hamradio\IC7300.conf'
+```
+
+For a Windows shortcut, quote the executable and profile paths separately in
+its Target field:
+
+```text
+"C:\Program Files\FreeDV W2MWS\bin\freedv.exe"
+```
+
+Append ` -f "C:\Hamradio\IC7300.conf"` to that same Target line.
+
+On Linux:
+
+```bash
+freedv -f "$HOME/Hamradio/IC7300.conf"
+```
+
+On macOS, invoke the executable inside the installed application bundle:
+
+```bash
+"/Applications/FreeDV W2MWS.app/Contents/MacOS/FreeDV" \
+  -f "$HOME/Hamradio/IC7300.conf"
+```
+
+Choose different profile files for different radios and avoid concurrent writes
+to a shared profile. Back up those files as well as the platform's shared state.
 
 # FreeDV Reporting
 
@@ -493,10 +553,34 @@ sideband (in the radio's data mode, e.g. LSB-D, unless "Use USB instead of DIGU"
 FreeDV stays on that frequency, even if that isn't the sideband usually used on that band (e.g. LSB on 20 meters). A QSY
 request you send tells the other station which sideband you're on.
 
-By default, pushing Start sets the radio to the frequency FreeDV last used, and pushing Stop returns the radio to the
-frequency and mode it had before Start. To leave the radio's frequency alone instead (FreeDV shows the radio's current
+With frequency control and save/restore enabled, pushing Start requests the saved reporting frequency,
+and Stop restores the original frequency. Mode restoration also requires frequency-and-mode control;
+frequency-only control does not restore or change the mode. To leave the radio's frequency alone instead (FreeDV shows the radio's current
 frequency on Start, and the radio stays where it is on Stop), uncheck "Save and restore the frequency on start and stop"
 in Settings->Edit Settings->Rig Control. This applies to both Hamlib and OmniRig.
+
+## Radio sideband and safe QSY
+
+Choose **Default** or **LSB** under **Radio Sideband** while stopped. Selection
+alone saves the preference; it does not tune the radio or change the reporting
+frequency. Both stations must use matching sidebands. The operator chooses the
+LSB dial frequency; selecting it does not add dial compensation. This release
+does not introduce an automatic migration of saved frequencies.
+
+Reporter station selection and QSY follow the reported sideband when available,
+subject to enabled CAT frequency/mode controls. Frequency-only control leaves
+mode selection to the operator. Delayed CAT readback from before a requested frequency change is filtered to
+avoid reverting the displayed frequency. Obsolete controller/session callbacks
+are rejected. CAT mode status
+uses confirmed readback, not an assumption that a command succeeded. A failed
+readback invalidates that confirmation; check the displayed state before TX.
+Existing TX, Tune and voice-keyer safeguards remain in force.
+
+For receive-side lower-sideband requests, Hamlib attempts DIG-L (LSB data mode)
+and can fall back to LSB if that mode is unsupported. Fallback is confirmed by
+readback and does not prove support for transmitting in an unconfirmed mode.
+An intermittent Hamlib protocol error is not claimed to be fixed by improved
+error messages or notification recovery.
 
 *Note: in some setups (such as when using ALE), it is not preferred to have the reporting frequency automatically be 
 in sync with the radio. For example, in the case of ALE, the radio's frequency changes multiple times per second while
@@ -589,7 +673,8 @@ from the application CPU-utilization benchmarks described in the README.
 
 ## FreeDV RADEV1 and RADEV2
 
-The W2MWS experimental client retains both modes. Select RADEV1 or RADEV2
+The unified W2MWS client retains both modes. Fresh configurations and missing
+or invalid saved selections default to RADEV1; valid saved selections are retained. Select RADEV1 or RADEV2
 while the modem is stopped; the selection persists across application sessions.
 Mode changes are locked while the modem is starting, running or stopping.
 Both modes default to the production FreeDV Reporter server, `qso.freedv.org`,
@@ -620,7 +705,7 @@ are unaffected. The [README discontinuation notice](README.md#discontinuation-of
 describes the controlled Windows RADEV1 CPU benchmark, legacy releases and
 end of transcription support.
 
-This experimental W2MWS client supports both RADEV1 and RADEV2. The table
+This unified W2MWS client supports both RADEV1 and RADEV2. The table
 describes radio-channel performance, not application CPU utilization.
 
 RADE is a new mode with state-of-the-art performance, it is a contraction of Radio AutoencoDEr so-named because the modulation encoding uses a Machine-Learning method where the modulation and demodulation are achieved by training on a large number of speech samples over a modelled radio channel with typical propagation disturbances in phase and amplitude as found in HF radio. The speech is synthesised using the FARGAN neural vocoder (Frame-wise Auto-Regressive GAN) where GAN is a Generative Adversarial Network).
@@ -631,9 +716,9 @@ When using RADEV1 or RADEV2, the squelch settings in the main window are ignored
 
 # Tools Menu
 
-## Tools - Filter
+## Tools - Filter Audio
 
-This section describes features on Tools-Filter.  
+This section describes features on Tools-Filter Audio.
 
 Control | Description
  -------------------------- | ------------------------------------------------------------------------ |
@@ -674,7 +759,7 @@ If you have an interesting test case, for example:
 1. Problems with sync on strong signals.
 1. A comparison with SSB.
 
-Please send the developers an off air recording of the signal.  FreeDV can record files from your radio using Tools-Record File from Radio.  A recording of 30 to 60 seconds is most useful.
+Please send the developers an off air recording of the signal.  FreeDV can record files from your radio using the Record button (choose From Radio).  A recording of 30 to 60 seconds is most useful.
 
 With a recording we can reproduce your exact problem.  If we can reproduce it we can fix it. Recordings are much more useful than anecdotes or subjective reports like "FreeDV doesn't work", "SSB is better", or "On 23 December it didn't work well on grid location XYZ".  With subjective reports problems are impossible to reproduce, cannot be fixed, and you are unlikely to get the attention of the developers.
 
@@ -688,11 +773,15 @@ windows alongside the Control window. Return to receive and stop any voice-keyer
 operation before switching. Display visibility controls remain available, and
 the selected workspace and window geometry are saved across sessions.
 
+Choose **System**, **Light** or **Dark** using the Appearance selector. System
+follows the operating system appearance. Workspace, geometry and appearance
+settings are retained across sessions.
+
 The FreeDV Reporter and Callsign Watchlist remain available in both workspaces.
 In Reporter, choose **Watchlist > Open Callsign Watchlist** to manage callsigns and
 view their Reporter presence and observation history. **Add to Watchlist** and
 **Remove from Watchlist** are also available from Reporter's callsign context
-menu. See the [Callsign Watchlist guide](https://github.com/msteele999/freedv-gui/blob/experimental/radev2/docs/CALLSIGN_WATCHLIST.md)
+menu. See the [Callsign Watchlist guide](https://github.com/msteele999/freedv-gui/blob/w2mws/docs/CALLSIGN_WATCHLIST.md)
 for details.
 
 ## Notebook Panes
@@ -792,8 +881,9 @@ On Linux, using the ALSA loopback module:
   $ sudo modprobe snd-aloop
   $ ./freedv
 
-  In Tools - Audio Config - Receive Tab  - From Radio select -> Loopback: Loopback PCM (hw:1,0)
-                          - Transmit Tab - To Radio select   -> Loopback: Loopback PCM (hw:1,1)
+  In Settings > Edit Settings:
+    RX Audio > From Radio: Loopback PCM (hw:1,0)
+    TX Audio > To Radio:   Loopback PCM (hw:1,1)
 ```
 
 ## Experimental Features
@@ -925,7 +1015,7 @@ Many people struggle with initial CAT control and PTT setup:
 
 1. Read the "CAT/PTT Configuration" section above.
 
-1. Try the "Test PTT" button inside Tools->CAT and PTT Config.
+1. Try the "Test PTT" button inside Settings->Edit Settings->Rig Control.
 
 1. Check your rig serial settings.  Did you change them from defaults
 for another program?
@@ -958,11 +1048,14 @@ for instructions on doing so in Windows 10. For Windows 8:
 
 ## I installed a new version and FreeDV stopped working
 
-You may need to clean out the previous configuration.  Try Tools - Restore Defaults.  Set up your sound cards again with Tools - Audio Config.
+Back up your configuration and shared profile-selection state first. If an explicit
+profile is the problem, **Settings > Load Default Configuration** returns to the
+existing default settings; it does not erase those settings or reset every key.
+Review audio and CAT devices in **Settings > Edit Settings** before starting.
 
 ## FreeDV crashes when I press Start
 
-Have you removed/changed USB audio devices? If you remove/change USB audio devices without pressing Tools - Audio Config, FreeDV may crash.  See Changing Audio Devices above.
+Have you removed/changed USB audio devices? If you remove/change USB audio devices without pressing Settings - Edit Settings, FreeDV may crash.  See Changing Audio Devices above.
 
 ## FreeDV can't be opened on macOS because the developer cannot be verified
 
@@ -999,16 +1092,19 @@ if desired.
 Use the existing Pandoc/LaTeX process from the repository root, with the final
 reviewed release source checked out. The PDF title records the source commit
 and generation date; generate HTML and PDF from the same Markdown snapshot.
-These commands match the rendering options in
+The short commit hash avoids presenting a nearest historical tag as the current
+manual identity. During preparation the title is explicitly unreleased. These
+commands retain the Pandoc/LaTeX rendering options in
 `.github/workflows/update_freedv_manual.yml`:
 
 ```sh
-git_hash=$(git describe --always HEAD)
+git_hash=$(git rev-parse --short HEAD)
 manual_date=$(date "+%b %d %Y")
+manual_title="FreeDV User Manual W2MWS.26 (Unreleased)"
 pandoc USER_MANUAL.md -o USER_MANUAL.pdf -fmarkdown-implicit_figures \
   --from=markdown -V geometry:margin=1in --toc --highlight-style=espresso \
   --number-sections \
-  -V title:"FreeDV User Manual\linebreak ${manual_date} ${git_hash}" \
+  -V title:"${manual_title}\linebreak ${manual_date} ${git_hash}" \
   -H disable_float.tex
 pandoc -o USER_MANUAL.html -fmarkdown-implicit_figures --from=markdown \
   --number-sections USER_MANUAL.md
@@ -1030,6 +1126,50 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 # Release Notes
 
+## W2MWS Stable .26 (Unreleased)
+
+Target tag: `v3.0-dev-W2MWS.26`. Application version: `3.0.0-dev-W2MWS.26`.
+This is release preparation, not a published or runtime-validated release.
+
+### User-facing changes
+
+* Consolidate stable and experimental development into one stable W2MWS product
+  supporting both RADEV1 and RADEV2. RADEV1 remains the fresh/missing/invalid
+  configuration default; existing valid selections persist. Change waveform
+  while stopped; the two waveforms are not interoperable over the air.
+* Retain the stable application, Windows installer and configuration identities.
+  The separate experimental Windows installation is not automatically removed.
+  Existing shared settings and explicit profiles are retained; close other copies
+  and back up configuration plus profile-selection state before upgrading.
+* Retain independent Reporter settings, both defaulting to `qso.freedv.org`.
+  Only the exact former RADEV2 default is migrated; custom and blank values stay.
+* Preserve sideband-aware CAT/QSY, TX safeguards, workspaces, themes, Watchlist,
+  recording, playback, voice keyer and native RADE text/callsign functionality.
+  Decoded Speech transcription remains permanently discontinued.
+* Retire the dedicated experimental release stream for future releases. Historical
+  tags and notes below retain their original product and waveform context.
+
+### Developer and release infrastructure
+
+* Consolidate dual-mode Windows/Linux CI and verification, retaining numerical
+  acceptance policies. These paths must pass for the fixed release candidate;
+  their existence is not a claim that this candidate has passed.
+* Use a single unified release assembler and reusable native macOS validator v4,
+  with local universal macOS builds by default and manual hosted builds optional.
+  Candidate source identity remains distinct from assembler execution identity.
+* Require validated artifacts, checksums, provenance and an existing unpublished
+  draft. Publication remains a separate manual action. See the repository's
+  developer release instructions for the full contract.
+
+No new performance measurement, interoperability result or outstanding
+runtime-defect resolution is asserted here. In particular, this preparation does
+not establish fixes for reported shutdown, audio/USB, CAT protocol or missing
+macOS SNR-label issues. Installer upgrades and both-mode runtime checks remain
+required before release.
+
+The following entries are historical. Statements about stable-only RADEV1 or a
+separate experimental client describe those releases, not the unified client.
+
 ## W2MWS Stable .25
 
 Release tag: `v3.0-dev-W2MWS.25`. Application version: `3.0.0-dev-W2MWS.25`.
@@ -1048,7 +1188,8 @@ W2MWS stable commit `3196e355`.
   dependency's RADEV2 capability does not enable RADEV2 in this application.
 * Align the fixed dependency set: freedv-backend
   `b574f82b62d8e09a4213b9e83ee65ccc76b2b273`, RADE
-  `28d4483acf7e4926a198b55d4efe1727d1b8dec5`, RNNoise
+  `28d4483acf7e4926a198b55d4efe1727d1b8dec5`,\
+  RNNoise
   `fc853c0d8520e7d27d3c4347cd599eb4cc0f4387`, and Opus 1.6.1.
   The Opus release archive SHA256 is:
 

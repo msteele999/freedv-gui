@@ -1,10 +1,12 @@
-# Experimental RADEV1/RADEV2 integration
+# Unified W2MWS RADEV1/RADEV2 integration
 
-The original integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`. These
-notes now describe the W2MWS dual-mode implementation after integration of
-upstream `ms-rade-v2`; the release identity is defined in
-`cmake/BuildIdentity.cmake`. This documentation reconciliation does not
-establish build or runtime validation of the staged merge.
+The original experimental integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`.
+These notes describe the implementation now consolidated into `w2mws` for the
+unreleased W2MWS.26 preparation. Both waveforms use the stable product identity;
+the dedicated experimental release stream is retired. The single release counter
+is in the root `CMakeLists.txt`, with display identity derived in
+`cmake/BuildIdentity.cmake`. This document is source guidance, not evidence of
+completed build, runtime or interoperability validation.
 
 Upstream PR #1664 replaced RADEV1 with RADEV2. W2MWS deliberately retains
 both modes. They are not interoperable over the air: both stations must
@@ -49,7 +51,7 @@ and persist across application sessions. Mode changes remain locked while
 starting, running, and stopping. The modes retain independent FreeDV Reporter
 hostname settings, both defaulting to `qso.freedv.org`. Loading a saved RADEV2
 hostname equal to the former default, `reporter-radev2.k6aq.net`, migrates and
-persists it; other custom values and the RADEV1 setting remain unchanged.
+persists it; other custom values (including blank) and the RADEV1 setting remain unchanged.
 Mode changes replace the Reporter session even for equal endpoints; reporting
 uses the active session's mode identity.
 
@@ -104,7 +106,8 @@ The [user manual](../USER_MANUAL.md#freedv-modes) retains the existing RADEV1
 figures and upstream RADEV2 figures (-5 dB minimum SNR and low latency). These
 mode characteristics are separate from application CPU-utilization benchmarks.
 
-Decoded Speech transcription is permanently discontinued. Controlled Windows
+Decoded Speech transcription is permanently discontinued. Historical,
+configuration-specific controlled Windows
 RADEV1 voice-decoding benchmarks showed approximately 96% lower application
 CPU utilization after its removal, including overhead previously incurred
 with the transcription window closed. Legacy stable .21 and experimental .11
@@ -116,7 +119,7 @@ RADE text/callsign functionality are unaffected. See the
 ## Local validation to perform
 
 Reconfigure CMake before compiling: new pipeline sources and updated
-dependency selections must be generated. Prefer a fresh experimental build
+dependency selections must be generated. Prefer a fresh unified W2MWS build
 directory. Existing fetched-source overrides or disconnected dependency
 builds must also use the pinned codec revision; do not reuse an older
 `librade.dll` beside the new executable. The LLVM-MinGW toolchain is
@@ -124,7 +127,9 @@ preserved; the updated Opus archive is selected
 through the fixed backend/RADE revisions, and both modes use the existing
 pipeline library.
 
-No build, tests, or CMake reconfiguration were run for this merge reconciliation.
+No build, tests, or CMake reconfiguration were run for this documentation phase.
+For production artifacts follow [Unified release preparation](RELEASING.md),
+including the fixed candidate and complete dual-mode verification requirements.
 After compiling locally:
 
 1. Run `ConfigMigrationTest`, `FreeDVInterfaceTest`, `RadeV2TextTest`, and the
@@ -137,7 +142,7 @@ After compiling locally:
    workspaces, manual/automatic startup, session switching, labels, and locking.
 3. Against an independent RADEV1 peer, compare speech, synchronization, SNR,
    EOO callsign reports, Reporter/watchlist updates, and WSJT-X logging with
-   W2MWS.14. Verify callsigns still arrive at end of over.
+   published stable W2MWS.25. Verify callsigns still arrive at end of over.
 4. Against the pinned RADEV2 reference peer, test voice in both directions,
    short and compound callsigns during a sufficiently long over (20-40 s),
    reporting disabled, EOO, loss/reacquisition of sync, and repeated PTT.
@@ -147,12 +152,12 @@ After compiling locally:
    during TX. Confirm PTT releases and no EOO samples or audio are stranded.
 6. Switch V1/V2 between sessions repeatedly in Notebook and Independent
    workspaces. Check snapping, saved geometry/appearance, auxiliary windows,
-   and unchanged experimental title/About version identity.
+   and stable W2MWS title/About version identity, independent of waveform.
 
 Compatibility and performance remain subject to these local checks. Startup
 uses a separate throwaway warmup instance for the selected mode, with RAII
 cleanup, to page in weights without altering the live modem state. Check
 cold-start TX/RX latency and audio underruns under load as well as steady-state
 operation. There is no automatic on-air mode detection: both stations must
-choose the same mode. The experimental text format tracks the pinned reference,
+choose the same mode. The RADEV2 text format tracks the pinned reference,
 not an assumption that future `radev2-dev` revisions will remain compatible.

@@ -1,0 +1,116 @@
+# Unified W2MWS release preparation
+
+W2MWS.26 is **unreleased preparation** for one stable product supporting RADEV1
+and RADEV2. The dedicated experimental release stream is retired for future
+releases. Historical tags, download classifications, validators and evidence
+remain historical; do not rename them or reuse their manifests for a new build.
+This document describes requirements, not authorization to run or publish them.
+
+## Identity and fixed candidate
+
+The single authoritative `W2MWS_RELEASE_NUMBER` is in the root `CMakeLists.txt`.
+For 26, derived identities are tag `v3.0-dev-W2MWS.26`, application
+`3.0.0-dev-W2MWS.26` and macOS numeric bundle build version `3.0.26`.
+The macOS short version remains `3.0.0`; Windows numeric installer/executable
+metadata retains the existing upstream-based `3.0.0.0` convention. Product,
+installer, shortcuts and configuration identities stay stable across waveforms.
+Linux packages and AppImages retain the existing W2MWS prefix, version/date/hash
+and architecture conventions; final release names are normalized by the assembler.
+
+After all approved source and generated documentation changes are committed,
+freeze **one full candidate commit**. Successful full Windows and Linux producer
+runs, the clean native Mac build checkout, its embedded source identity, and the
+existing local and remote release tag must all identify that exact candidate.
+There are no verification-file, documentation, workflow or statistics exclusions
+from this source contract. Do not move a tag to fit a different build.
+
+The assembler execution revision is separately recorded and can be later than
+the candidate. Automated statistics updates after candidate freeze do not change
+the candidate identity or make old artifacts products of the new statistics commit.
+
+## Verification and macOS handoff
+
+Automatic Windows/Linux CI remains enabled for application changes. Require the
+complete successful platform runs, including both RADEV1 and RADEV2 reference,
+audio, loss/reporting and applicable unit, GUI, sanitizer and packaging paths.
+Do not substitute one passing waveform, a partial rerun or an installer build
+for the required complete verification. Numerical acceptance policies are unchanged.
+
+Local native ARM64 universal macOS production is the default, using the reviewed
+Release profile: x86_64 and arm64 slices, macOS 11.0 deployment target, Apple
+Clang, ad hoc signatures, no PGO, LTO, ccache or sanitizers. The reusable
+**Native-validator-v4** package contains the complete build, invocation and
+human runtime-report instructions. Use that reviewed package rather than an
+archived one-release provenance tool. Its approved validator SHA256 is:
+
+```text
+daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01
+```
+
+Independently check those bytes against the approved checksum before execution.
+The validator records schema `freedv-local-macos-validation`, version 4, profile
+`w2mws-local-macos-release-v4`. Retain original logs, populated dependency trees,
+archives, generated build records, signatures and actual native testing evidence
+for both waveforms. A universal binary or ARM64 host does not establish Intel
+or Big Sur runtime success. Human testing and validator execution are distinct.
+
+Require fresh complete native validation: candidate/tag and source cleanliness,
+actual dependency/patch provenance, toolchain, each universal Mach-O slice,
+minimum OS metadata, dependency closure, RPATH/symlink safety, signatures,
+read-only DMG inspection, complete generated-versus-packaged inventories and
+hashes. Compute and retain a trusted SHA256 of the resulting passed manifest
+on the Mac, independently of its later release-asset download.
+
+Manually dispatched hosted macOS builds remain an optional alternative through
+`cmake-macos.yml` or `cmake-macos-intel-fallback.yml`, with their existing checks.
+Do not claim CI provenance for local artifacts or runtime testing for hosted builds.
+
+## Existing draft and single assembler
+
+Use only `.github/workflows/w2mws-release.yml`. There is no new experimental
+release assembler or release counter. First prepare the existing unpublished
+draft for the existing candidate tag. Stage the local DMG and its passed native
+manifest there without overwriting assets. Preserve the independently recorded
+manifest checksum and all source evidence.
+
+Dispatch the assembler only after approval, supplying:
+
+* `tag`: the existing `v3.0-dev-W2MWS.<number>` tag.
+* `candidate_commit`: the full fixed source commit, not the assembler revision.
+* `windows_run_id` and `linux_run_id`: the complete successful candidate runs.
+* `macos_source`: `local` by default.
+* `macos_manifest_asset`: the exact staged manifest asset name.
+* `macos_manifest_sha256`: the independently trusted manifest checksum.
+* `macos_run_id`: only for the optional `macos_source=ci` path.
+
+The assembler verifies CI origin, attempts, job coverage, reference artifacts,
+digests, source identity, the native manifest contract and installer integrity.
+It retains published-release protection, paginated draft lookup and asset
+collision protection. Do not delete unrelated assets or overwrite changed assets
+to force a retry. An eligible retry retains the original `PROVENANCE.json` and
+adds an immutable `REVALIDATION-<run>-<attempt>.json` receipt after revalidation.
+Unexpected differences require review.
+
+The five production installer names for .26 are:
+
+* `FreeDV-W2MWS.26-windows-x86_64.exe`
+* `FreeDV-W2MWS.26-windows-arm64.exe`
+* `FreeDV-W2MWS.26-linux-x86_64.AppImage`
+* `FreeDV-W2MWS.26-linux-arm64.AppImage`
+* `FreeDV-W2MWS.26-macos.dmg`
+
+The draft also retains `SHA256SUMS.txt`, `PROVENANCE.json`, the native manifest
+and any immutable retry evidence. Assembly leaves an unpublished draft.
+Review the final payload, checksums, provenance and release notes; publication
+is a separate manual action. Do not infer completed release validation from
+this documentation or from the presence of these workflows.
+
+## Documentation snapshot
+
+Reconcile `README.md` and `USER_MANUAL.md`, preserving historical changelogs.
+Generate both `USER_MANUAL.html` and `USER_MANUAL.pdf` from that same approved
+Markdown snapshot using the Pandoc/LaTeX commands in the manual's developer
+section and `update_freedv_manual.yml`. Inspect navigation, images and PDF layout.
+Render locally without invoking that workflow's commit/push steps. Documentation
+preparation against an uncommitted tree records HEAD as a source reference;
+final candidate identity is frozen only after the reviewed files are committed.

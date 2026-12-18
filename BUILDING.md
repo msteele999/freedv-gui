@@ -2,11 +2,20 @@
 
 This document describes how to build the FreeDV GUI program for various operating systems.  FreeDV GUI is developed on Ubuntu Linux, and then cross compiled for Windows using Fedora Linux (Fedora has great cross compiling support) and Docker.
 
+## W2MWS production releases
+
+For unified W2MWS.26 and later, follow [Unified release preparation](docs/RELEASING.md).
+The platform instructions and PGO examples below are development build guidance,
+not a substitute for the reviewed release profile or fixed-candidate contract.
+The unified client builds both RADEV1 and RADEV2 under one stable product identity;
+it does not require a separate experimental checkout to enable RADEV2.
+
 ## Further Reading
 
   * http://freedv.org - introduction, documentation, downloads
   * [FreeDV GUI User Manual](USER_MANUAL.md)
-  * Information on third party code included in FreeDV [here](./src/3rdparty/README.md)
+  * [Bundled backend dependency recipe](cmake/BuildFreeDVBackend.cmake) and
+    [GUI license](COPYING); dependency license notices remain with their sources.
   * [Code signing information for FreeDV](./CODE_SIGNING.md)
 
 ## Installing prerequisites on Ubuntu Linux
