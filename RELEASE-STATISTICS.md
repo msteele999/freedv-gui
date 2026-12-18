@@ -2,19 +2,19 @@
 
 [msteele999/freedv-gui](https://github.com/msteele999/freedv-gui/releases) · downloads, engagement and repository traffic
 
-**Most recent successful collection: 2026-12-18T12:58:10Z UTC.**
+**Most recent successful collection: 2026-12-18T13:43:27Z UTC.**
 
 | Release downloads (cumulative) | Published releases | Stars |
 | ---: | ---: | ---: |
-| **3,223** | **36** | **2** |
+| **3,259** | **38** | **2** |
 
 | Subscribers / watchers | Forks | Unique visitors (14 days) |
 | ---: | ---: | ---: |
 | **0** | **0** | **426** |
 
-Stable W2MWS: **1,110** · Experimental RADEV2: **2,113** · Other: **0** downloads.
+Stable W2MWS: **1,128** · Experimental RADEV2: **2,131** · Other: **0** downloads.
 
-Releases: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC. Engagement: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC. Traffic: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC.
+Releases: Fresh · last successful collection 2026\-12\-18T13:43:27Z UTC. Engagement: Fresh · last successful collection 2026\-12\-18T13:43:27Z UTC. Traffic: Fresh · last successful collection 2026\-12\-18T13:43:27Z UTC.
 
 ## Downloads by release
 
@@ -25,6 +25,8 @@ Releases: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC. Engage
 
 | Release | Name | Family | Published (UTC) | Downloads |
 | --- | --- | --- | --- | ---: |
+| [v3\.0\-dev\-W2MWS\-radev2\.15](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.15) | FreeDV W2MWS RADEV2 Experimental v\.15 | Experimental | 2026\-12\-18 | 18 |
+| [v3\.0\-dev\-W2MWS\.25](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.25) | FreeDV W2MWS Enhanced Client Release 25 | Stable | 2026\-12\-18 | 18 |
 | [v3\.0\-dev\-W2MWS\-radev2\.14](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.14) | FreeDV W2MWS RADEV2 Experimental v\.14 | Experimental | 2026\-12\-15 | 138 |
 | [v3\.0\-dev\-W2MWS\.24](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.24) | FreeDV W2MWS Enhanced Client Release 24 | Stable | 2026\-12\-15 | 73 |
 | [v3\.0\-dev\-W2MWS\-radev2\.13](https://github.com/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.13) | FreeDV W2MWS RADEV2 Experimental v3\.0\-dev\-W2MWS\-radev2\.13 | Experimental | 2026\-12\-09 | 357 |
@@ -73,19 +75,19 @@ Releases: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC. Engage
 
 | Platform | Downloads | Share |
 | --- | ---: | ---: |
-| Windows x64 | 2,243 | 69.6% |
-| Windows ARM64 | 190 | 5.9% |
-| Linux x64 | 455 | 14.1% |
-| Linux ARM64 | 116 | 3.6% |
-| macOS | 172 | 5.3% |
-| Other / Unknown | 47 | 1.5% |
+| Windows x64 | 2,247 | 68.9% |
+| Windows ARM64 | 194 | 6.0% |
+| Linux x64 | 459 | 14.1% |
+| Linux ARM64 | 120 | 3.7% |
+| macOS | 180 | 5.5% |
+| Other / Unknown | 59 | 1.8% |
 
 | Asset format | Downloads |
 | --- | ---: |
-| Installers / distributions | 2,930 |
+| Installers / distributions | 2,954 |
 | ZIP archives | 280 |
 | Other archives | 0 |
-| Other files | 13 |
+| Other files | 25 |
 
 </details>
 
@@ -93,7 +95,7 @@ Releases: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC. Engage
 
 **Rolling 14-day window; these are repository visits and clones, not release downloads.**
 
-Traffic snapshot: Fresh · last successful collection 2026\-12\-18T12:58:10Z UTC.
+Traffic snapshot: Fresh · last successful collection 2026\-12\-18T13:43:27Z UTC.
 
 | Views | Unique visitors | Clones | Unique cloners |
 | ---: | ---: | ---: | ---: |
