@@ -23,6 +23,7 @@
 #include <atomic>
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -51,6 +52,8 @@
 // before performing it, as the action may not return for some time (e.g. a
 // button that opens a modal dialog); commands sent in the meantime are
 // executed by that dialog's event loop.
+class ReporterSelectionTrace;
+
 class TestAgent : public TcpConnectionHandler
 {
 public:
@@ -73,6 +76,7 @@ private:
     // Only touched by the UI thread.
     static TestAgent* Instance_;
 
+    std::unique_ptr<ReporterSelectionTrace> reporterSelectionTrace_;
     std::atomic<bool> closing_;
     std::string lineBuffer_; // only touched by the connection's thread
 

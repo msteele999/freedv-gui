@@ -12,6 +12,8 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
+import tempfile
 import time
 
 
@@ -42,6 +44,8 @@ class Rigctld:
     def __init__(self):
         self._process = None
         self.port = None
+        self._log_file = None
+        self._diagnostics = []
 
     @property
     def address(self):
@@ -56,16 +60,35 @@ class Rigctld:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
-        self.start(program)
+        try:
+            self.start(program)
+        except Exception:
+            # __exit__ isn't called if __enter__ fails. Preserve that failure
+            # while also collecting a failed child's status and output.
+            try:
+                self.stop()
+            except Exception as error:
+                self._diagnostics.append("cleanup failed: %s" % error)
+            self._print_diagnostics()
+            raise
         return self
 
     def start(self, program=None):
         """Starts rigctld (again, after stop())."""
+        # A regular temporary file cannot fill a pipe and stall the child.
+        # Read it only after the process exits, so seeking cannot disturb its
+        # shared output-file offset. Keep only a bounded tail for diagnostics.
+        try:
+            self._log_file = tempfile.TemporaryFile()
+        except OSError as error:
+            self._diagnostics.append("output capture unavailable: %s" % error)
+            self._log_file = None
         self._process = subprocess.Popen(
             # (Some versions don't answer whether the radio's transmitting
             # unless told how it's keyed.)
             [program or find_rigctld(), "-m", "1", "-P", "RIG", "-T", "127.0.0.1", "-t", str(self.port)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stdout=self._log_file if self._log_file is not None else subprocess.DEVNULL,
+            stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 15
         while True:
             try:
@@ -82,12 +105,48 @@ class Rigctld:
     def stop(self):
         """Stops rigctld, as if the radio had been turned off or unplugged."""
         if self._process is not None:
-            self._process.kill()
-            self._process.wait()
+            before = self._process.poll()
+            if before is None:
+                self._process.kill()
+            self._diagnostics.append("port=%s exit_before_cleanup=%r" % (self.port, before))
+            # Diagnostic cleanup must not add an unbounded wait.
+            self._process.wait(timeout=5)
+            status = self._process.returncode
+            self._diagnostics.append(
+                "port=%s exit_after_cleanup=%r" % (self.port, status))
             self._process = None
+        if self._log_file is not None:
+            try:
+                self._log_file.seek(0, os.SEEK_END)
+                size = self._log_file.tell()
+                self._log_file.seek(max(0, size - 32768))
+                self._diagnostics.append("rigctld output (last 32768 bytes of %d):\n%s" % (
+                    size, self._log_file.read(32768).decode(errors="replace")))
+            except OSError as error:
+                self._diagnostics.append("output capture could not be read: %s" % error)
+            finally:
+                try:
+                    self._log_file.close()
+                except OSError as error:
+                    self._diagnostics.append("output capture could not be closed: %s" % error)
+                self._log_file = None
+        self._diagnostics = self._diagnostics[-8:]
+
+    def _print_diagnostics(self):
+        print("----- rigctld failure diagnostics -----\n%s\n-------------------------" %
+              "\n".join(self._diagnostics), file=sys.stderr, flush=True)
 
     def __exit__(self, exc_type, exc_value, traceback):
-        self.stop()
+        try:
+            self.stop()
+        except Exception as error:
+            if exc_type is None:
+                self._print_diagnostics()
+                raise
+            # Never replace an assertion/protocol failure with diagnostic cleanup.
+            self._diagnostics.append("cleanup failed: %s" % error)
+        if exc_type is not None:
+            self._print_diagnostics()
         return False
 
     def command(self, text):

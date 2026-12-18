@@ -31,6 +31,8 @@ import threading
 import time
 
 SERVER_REPOSITORY = "https://bitbucket.org/tmiw/freedv-reporter.git"
+# Test-only protocol fixture: supports both RADE modes, sideband and QSY.
+SERVER_COMMIT = "f10e13099a2d5bf451d579c77c8dfe0519cfe3f9"
 PROTOCOL_VERSION = 2
 
 
@@ -52,10 +54,28 @@ def server_source_dir():
     source_dir = os.environ.get("FREEDV_REPORTER_SERVER_DIR")
     if not source_dir:
         source_dir = os.path.abspath("freedv_reporter_src")
-        if not os.path.isdir(source_dir):
-            subprocess.check_call(["git", "clone", "--depth", "1", SERVER_REPOSITORY, source_dir])
+        if not os.path.lexists(source_dir):
+            subprocess.check_call(["git", "clone", "--no-checkout", SERVER_REPOSITORY, source_dir])
+            subprocess.check_call(["git", "-C", source_dir, "checkout", "--detach", SERVER_COMMIT])
+    # Verify overrides and cached checkouts on every use. Never reset user files
+    # or accept a mutable branch head merely because the server file exists.
+    try:
+        if not os.path.exists(os.path.join(source_dir, ".git")):
+            raise ReporterError("%s is not a Git checkout" % source_dir)
+        head = subprocess.check_output(
+            ["git", "-C", source_dir, "rev-parse", "--verify", "HEAD"], text=True).strip()
+        changes = subprocess.check_output(
+            ["git", "-C", source_dir, "status", "--porcelain", "--untracked-files=no"], text=True)
+    except subprocess.CalledProcessError as error:
+        raise ReporterError("Cannot verify Reporter fixture at %s: %s" % (source_dir, error)) from error
+    if head != SERVER_COMMIT or changes:
+        raise ReporterError(
+            "Reporter fixture at %s must have clean tracked files at %s (HEAD %s). "
+            "Review and move an obsolete cache aside; it will not be reset.\n%s" %
+            (source_dir, SERVER_COMMIT, head, changes))
     if not os.path.isfile(os.path.join(source_dir, "freedv-reporter.py")):
         raise ReporterError("%s does not contain the FreeDV Reporter server" % source_dir)
+    print("Reporter test fixture: %s (%s)" % (head, source_dir), flush=True)
     return source_dir
 
 

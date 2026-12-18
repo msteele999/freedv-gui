@@ -23,16 +23,38 @@ FREEDV_COMPUTER_TO_SPEAKER_DEVICE="${FREEDV_COMPUTER_TO_SPEAKER_DEVICE:-FreeDV_C
 FREEDV_MICROPHONE_TO_COMPUTER_DEVICE="${FREEDV_MICROPHONE_TO_COMPUTER_DEVICE:-FreeDV_Microphone_To_Computer}"
 FREEDV_COMPUTER_TO_RADIO_DEVICE="${FREEDV_COMPUTER_TO_RADIO_DEVICE:-FreeDV_Computer_To_Radio}"
 
-if [ ! -d "$(pwd)/codec2" ]; then
-    echo "Building 'ch' tool from Codec2..."
-    git clone https://github.com/drowe67/codec2.git
-    cd codec2
-    mkdir build_linux
-    cd build_linux
-    cmake ..
-    make ch
-    cd ../..
+# Test-only channel simulator, not a production FreeDV dependency. This
+# revision creates ch only with HF_DATA=ON (UNITTEST remains OFF).
+CODEC2_TEST_COMMIT=e39d3f90b64ab2273fc292034e23a773ad026355
+CODEC2_TEST_SOURCE="$PWD/codec2"
+CODEC2_TEST_BUILD="$CODEC2_TEST_SOURCE/build_linux"
+CH_BINARY="$CODEC2_TEST_BUILD/src/ch"
+if [ ! -e "$CODEC2_TEST_SOURCE" ] && [ ! -L "$CODEC2_TEST_SOURCE" ]; then
+    git clone --no-checkout https://github.com/drowe67/codec2.git "$CODEC2_TEST_SOURCE" ||
+        fail "Cannot clone test-only Codec2 into $CODEC2_TEST_SOURCE"
+    git -C "$CODEC2_TEST_SOURCE" checkout --detach "$CODEC2_TEST_COMMIT" ||
+        fail "Cannot select approved test-only Codec2 revision $CODEC2_TEST_COMMIT"
 fi
+# Never reset or silently repurpose an existing checkout, including partial clones.
+[ -e "$CODEC2_TEST_SOURCE/.git" ] ||
+    fail "Not a Codec2 Git checkout: $CODEC2_TEST_SOURCE; move the incomplete helper aside after inspection"
+codec2_head=$(git -C "$CODEC2_TEST_SOURCE" rev-parse --verify HEAD) ||
+    fail "Cannot read test-only Codec2 revision in $CODEC2_TEST_SOURCE"
+[ "$codec2_head" = "$CODEC2_TEST_COMMIT" ] ||
+    fail "Test-only Codec2 is $codec2_head, expected $CODEC2_TEST_COMMIT; review the cache and move it aside rather than resetting it"
+codec2_changes=$(git -C "$CODEC2_TEST_SOURCE" status --porcelain --untracked-files=no) ||
+    fail "Cannot inspect test-only Codec2 source integrity"
+[ -z "$codec2_changes" ] ||
+    fail "Test-only Codec2 has tracked changes in $CODEC2_TEST_SOURCE: $codec2_changes"
+echo "Test-only Codec2: $codec2_head ($CODEC2_TEST_SOURCE)"
+# Reconfigure/rebuild incrementally even when the directory exists: its mere
+# presence doesn't establish a completed build or the required HF_DATA setting.
+cmake -S "$CODEC2_TEST_SOURCE" -B "$CODEC2_TEST_BUILD" -DHF_DATA=ON -DUNITTEST=OFF ||
+    fail "Cannot configure ch in $CODEC2_TEST_BUILD; inspect CMake's error and move an incompatible build cache aside"
+cmake --build "$CODEC2_TEST_BUILD" --target ch ||
+    fail "Cannot build the required channel simulator in $CODEC2_TEST_BUILD"
+[ -f "$CH_BINARY" ] && [ -x "$CH_BINARY" ] ||
+    fail "Required channel simulator is missing or not executable: $CH_BINARY"
 
 # Automated script to help find audio dropouts.
 # NOTE: this must be run from "build_*". Also assumes PulseAudio/pipewire or macOS Core Audio,
@@ -168,10 +190,10 @@ if [ $FREEDV_EXIT_CODE -eq 0 ]; then
     # level that fails only sometimes is the sign no margin is left.
     CH_EXIT_CODE=0
     if [ "$1" == "mpp" ]; then
-        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | $(pwd)/codec2/build_linux/src/ch - - --No "$MPP_NO" --mpp --fading_dir $FADING_DIR | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
+        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | "$CH_BINARY" - - --No "$MPP_NO" --mpp --fading_dir $FADING_DIR | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
         CH_EXIT_CODE=$?
     elif [ "$1" == "awgn" ]; then
-        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | $(pwd)/codec2/build_linux/src/ch - - --No "$AWGN_NO" | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
+        sox $(pwd)/test.wav -t raw -r 8000 -c 1 -e signed-integer -b 16 - | "$CH_BINARY" - - --No "$AWGN_NO" | sox -t raw -r 8000 -c 1 -e signed-integer -b 16 - -t wav $(pwd)/testwithnoise.wav
         CH_EXIT_CODE=$?
     fi
 

@@ -1053,19 +1053,34 @@ def test_row_actions(sideband=0):
         settings.update(audio_settings())
         settings.update({"/Reporting/ManualFrequencyReporting": False, "/Hamlib/UseForPTT": True,
                          "/Hamlib/RigNameStr": "Hamlib Dummy", "/Modem/RadioSideband": sideband})
-        with freedvtest.start(settings=settings) as app:
+        with freedvtest.start(settings=settings, env={"FREEDV_TEST_REPORTER_SELECTION_TRACE": "1"}) as app:
             open_reporter(app)
             wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
             wait_for_cell(app, "K1ABC", MESSAGE, "Calling CQ on 40m")
             vk5dgr.receive("K1ABC", "RADEV2", 5)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "K1ABC")
 
+            def trace(stage):
+                # Mark the native event stream with the selection at each
+                # boundary. Diagnostics must not replace the original failure.
+                try:
+                    app.command("reporter_selection_trace", stage=stage)
+                except Exception as error:
+                    print("REPORTER_SELECTION_DIAG marker failed (%s): %s" % (stage, error), flush=True)
+
+            trace("row_actions sideband=%d ready" % sideband)
             lookups = ["Lookup via QRZ", "Lookup via HamQTH", "Lookup via HamCall"]
             callsign_actions = ["Add to Watchlist", "Remove from Watchlist"] + lookups
 
             def menu(callsign, column, choose=None):
+                stage = "menu %s column=%d choose=%s" % (callsign, column, choose)
+                trace("before activate " + stage)
                 app.activate("reporter")
-                return [item["label"] for item in app.row_context_menu(LIST, (CALLSIGN, callsign), column, choose)]
+                trace("after activate / before context " + stage)
+                try:
+                    return [item["label"] for item in app.row_context_menu(LIST, (CALLSIGN, callsign), column, choose)]
+                finally:
+                    trace("after context " + stage)
 
             # Right-clicking a callsign offers places to look it up...
             check_equal(menu("K1ABC", CALLSIGN), callsign_actions, "Menu for K1ABC's callsign")
@@ -1102,16 +1117,24 @@ def test_row_actions(sideband=0):
             # its message has been cleared.  The list itself never reacts
             # to the pointer on its own: nothing is selected or asked for.
             for callsign in ["K1ABC", "K1ABC", "VK5DGR"]:
+                trace("before activate / hover " + callsign)
                 app.activate("reporter")
+                trace("after activate / before hover " + callsign)
                 app.hover_row(LIST, (CALLSIGN, callsign), MESSAGE)
+                trace("after hover " + callsign)
                 time.sleep(0.5)
+                trace("settled hover " + callsign)
             vk5dgr.set_message("")
             app.wait_until(lambda: any(row[MESSAGE] == "" for row in app.rows(LIST)
                                        if row[CALLSIGN] == "VK5DGR"),
                            description="VK5DGR's message to be cleared")
+            trace("before activate / cleared-message hover")
             app.activate("reporter")
+            trace("after activate / before cleared-message hover")
             app.hover_row(LIST, (CALLSIGN, "VK5DGR"), MESSAGE)
+            trace("after cleared-message hover")
             time.sleep(0.5)
+            trace("settled cleared-message hover / before selection assertion")
             check_equal([row[CALLSIGN] for row in app.rows(LIST) if row["selected"]], [],
                         "Selected stations after hovering messages")
             check_equal(app.message_boxes(), [], "Messages displayed by hovering")
@@ -1125,10 +1148,15 @@ def test_row_actions(sideband=0):
             # be over a row, as when the window is brought to the front or a
             # tip window closes, without anything being clicked.
             for column in [CALLSIGN, MESSAGE]:
+                trace("before activate / focus column=%d" % column)
                 app.activate("reporter")
+                trace("after activate / before focus hover")
                 app.hover_row(LIST, (CALLSIGN, "K1ABC"), column)
+                trace("after hover / before focus")
                 app.focus(LIST)
+                trace("after focus")
                 time.sleep(0.5)
+                trace("settled focus / before selection assertion")
                 check_equal([row[CALLSIGN] for row in app.rows(LIST) if row["selected"]], [],
                             "Selected stations after the list gained the focus over column %d" % column)
 
@@ -1926,14 +1954,14 @@ def test_updates_while_sorted():
             check_equal(row_for(app, "K1ABC")[STATUS], "TX", "K1ABC's status after saying TX again")
             k1abc.transmit("RADEV1", False)
             wait_for_cell(app, "K1ABC", STATUS, "RX")
-            k1abc.transmit("8PSK", False)  # a new mode while still receiving
-            wait_for_cell(app, "K1ABC", TX_MODE, "8PSK")
+            k1abc.transmit("RADEV2", False)  # a new mode while still receiving
+            wait_for_cell(app, "K1ABC", TX_MODE, "RADEV2")
 
             # The mode last used: the same mode again changes nothing.
             sort_by(TX_MODE)
-            k1abc.transmit("8PSK", False)  # 8PSK was already its last mode
+            k1abc.transmit("RADEV2", False)  # RADEV2 was already its last mode
             time.sleep(1)
-            check_equal(row_for(app, "K1ABC")[TX_MODE], "8PSK", "K1ABC's mode after using it again")
+            check_equal(row_for(app, "K1ABC")[TX_MODE], "RADEV2", "K1ABC's mode after using it again")
             k1abc.transmit("700D", True)
             wait_for_cell(app, "K1ABC", TX_MODE, "700D")
             k1abc.transmit("700D", False)
@@ -1964,7 +1992,7 @@ def test_updates_while_sorted():
             check_equal(row_for(app, "K1ABC")[RX_CALLSIGN], "ZL1ZZ", "K1ABC's RX callsign after hearing it again")
             vk5dgr.receive("K1ABC", "RADEV1", 5)
             wait_for_cell(app, "VK5DGR", RX_CALLSIGN, "K1ABC")
-            k1abc.receive("ZL1ZZ", "8PSK", 20)  # same callsign and SNR, new mode
+            k1abc.receive("ZL1ZZ", "RADEV2", 20)  # same callsign and SNR, new mode
             time.sleep(1)
             check_equal(row_for(app, "K1ABC")[RX_CALLSIGN], "ZL1ZZ",
                         "K1ABC's RX callsign after a mode-only reception")

@@ -116,12 +116,22 @@ bool theCharacterSetIsExactlyWhatItSays()
                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/";
 }
 
+// wxWidgets 3.0 keeps IsValid protected. Exercise the actual configured
+// validator through a test-only copy, without changing the production API.
+class TestTextValidator : public wxTextValidator
+{
+public:
+    explicit TestTextValidator(const wxTextValidator& validator)
+        : wxTextValidator(validator) {}
+    using wxTextValidator::IsValid;
+};
+
 bool theValidatorTakesWhatACallsignHas()
 {
     // What the box checks the characters typed or pasted into it against:
     // IsValid() answers with an error message when one isn't on its include
     // list. "/" is on the list because RADEV2 carries it.
-    auto validator = CallsignEntry::Validator();
+    TestTextValidator validator(CallsignEntry::Validator());
 
     if (!validator.IsValid("VE3/K1ABC").IsEmpty())
     {

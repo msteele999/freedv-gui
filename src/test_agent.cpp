@@ -21,6 +21,8 @@
 #include <algorithm>
 #include <map>
 #include <cstdlib>
+#include <chrono>
+#include <cstdio>
 
 #include <wx/bookctrl.h>
 #include <wx/clrpicker.h>
@@ -28,6 +30,7 @@
 #include <wx/dataview.h>
 #include <wx/clipbrd.h>
 #include <wx/evtloop.h>
+#include <wx/eventfilter.h>
 #include <wx/iconbndl.h>
 #include <wx/image.h>
 #include <wx/listctrl.h>
@@ -96,12 +99,95 @@ static bool GetItemData_(wxItemContainer* container, unsigned int index, wxStrin
     return true;
 }
 
+// Compiled only with UNITTEST (see src/CMakeLists.txt), enabled only by the
+// two Reporter row-action scenarios. Observe events without consuming them,
+// queuing work, or changing focus, selection, tooltip or layout behavior.
+class ReporterSelectionTrace : public wxEventFilter
+{
+public:
+    ReporterSelectionTrace() { wxEvtHandler::AddFilter(this); }
+    ~ReporterSelectionTrace() override { wxEvtHandler::RemoveFilter(this); }
+
+    void mark(wxString stage, bool native = false)
+    {
+        unsigned& remaining = native ? nativeRemaining_ : markerRemaining_;
+        if (remaining == 0) return;
+        --remaining;
+        stage.Replace("\n", "\\n");
+        stage.Replace("\r", "\\r");
+        stage = stage.Left(256);
+        wxString selected;
+        auto* list = wxDynamicCast(wxWindow::FindWindowByName("reporter.listSpots"), wxDataViewCtrl);
+        if (list && list->GetModel())
+        {
+            wxDataViewItemArray items;
+            list->GetSelections(items);
+            for (size_t index = 0; index < items.GetCount(); ++index)
+            {
+                wxVariant value;
+                list->GetModel()->GetValue(value, items[index], 0); // callsign column
+                if (!selected.IsEmpty()) selected += ",";
+                selected += value.GetString();
+            }
+        }
+        auto* focus = wxWindow::FindFocus();
+        const wxString focusName = focus ? focus->GetName() : wxString("none");
+        const auto mouse = wxGetMouseState();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - started_).count();
+        std::fprintf(stderr,
+            "REPORTER_SELECTION_DIAG seq=%u ms=%llu stage=%s selected=[%s] focus=%s left=%d right=%d\n",
+            ++sequence_, static_cast<unsigned long long>(elapsed), ToUtf8_(stage).c_str(),
+            ToUtf8_(selected).c_str(), ToUtf8_(focusName).c_str(),
+            static_cast<int>(mouse.LeftIsDown()), static_cast<int>(mouse.RightIsDown()));
+        if (remaining == 0)
+            std::fprintf(stderr, "REPORTER_SELECTION_DIAG %s limit reached\n", native ? "native event" : "marker");
+    }
+
+    int FilterEvent(wxEvent& event) override
+    {
+        const auto type = event.GetEventType();
+        const char* name =
+            type == wxEVT_DATAVIEW_SELECTION_CHANGED ? "pre-selection-event" :
+            type == wxEVT_DATAVIEW_ITEM_CONTEXT_MENU ? "pre-row-context-menu" :
+            type == wxEVT_CONTEXT_MENU ? "pre-context-menu" :
+            type == wxEVT_SET_FOCUS ? "pre-focus-gained" :
+            type == wxEVT_KILL_FOCUS ? "pre-focus-lost" :
+            type == wxEVT_ACTIVATE ? "pre-activate" :
+            type == wxEVT_MOTION ? "pre-motion" :
+            type == wxEVT_LEFT_DOWN ? "pre-left-down" :
+            type == wxEVT_LEFT_UP ? "pre-left-up" :
+            type == wxEVT_RIGHT_DOWN ? "pre-right-down" :
+            type == wxEVT_RIGHT_UP ? "pre-right-up" : nullptr;
+        if (!name || nativeRemaining_ == 0) return Event_Skip;
+        auto* window = wxDynamicCast(event.GetEventObject(), wxWindow);
+        for (auto* parent = window; parent; parent = parent->GetParent())
+        {
+            if (parent->GetName() == "reporter")
+            {
+                mark(wxString::FromUTF8(name) + ":" + window->GetName(), true);
+                break;
+            }
+        }
+        return Event_Skip;
+    }
+
+private:
+    const std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
+    unsigned sequence_ = 0;
+    unsigned nativeRemaining_ = 512;
+    unsigned markerRemaining_ = 256;
+};
+
 TestAgent::TestAgent(int port)
     : closing_(false)
     , popupChoiceArmed_(false)
     , quitAttemptsLeft_(0)
 {
     Instance_ = this;
+    wxString selectionTrace;
+    if (wxGetEnv("FREEDV_TEST_REPORTER_SELECTION_TRACE", &selectionTrace) && selectionTrace == "1")
+        reporterSelectionTrace_.reset(new ReporterSelectionTrace);
 
     g_wxMessageBoxTestHook = [this](const wxString& message, const wxString& caption, int style) {
         return onMessageBox_(message, caption, style);
@@ -123,6 +209,7 @@ TestAgent::TestAgent(int port)
 
 TestAgent::~TestAgent()
 {
+    reporterSelectionTrace_.reset();
     g_wxMessageBoxTestHook = nullptr;
     g_popupMenuTestHook = nullptr;
     g_pathDialogTestHook = nullptr;
@@ -351,6 +438,17 @@ void TestAgent::handleLine_(std::string const& line)
     if (cmd == "ping")
     {
         replyOk_(id, yyjson_mut_doc_new(nullptr));
+    }
+    else if (cmd == "reporter_selection_trace")
+    {
+        const char* stage = yyjson_get_str(yyjson_obj_get(request, "stage"));
+        if (!reporterSelectionTrace_ || !stage)
+            replyError_(id, "Reporter selection tracing is not enabled or stage is missing");
+        else
+        {
+            reporterSelectionTrace_->mark(wxString::FromUTF8(stage));
+            replyOk_(id, yyjson_mut_doc_new(nullptr));
+        }
     }
     else if (cmd == "list_windows")
     {

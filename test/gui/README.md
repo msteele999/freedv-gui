@@ -245,3 +245,47 @@ branches, on manual runs, and on pull requests labelled `full-ci`.
   `VirtualAudioDevices`), and check levels and tones rather than exact samples.
 - Raise `audio.Unavailable` for what can't be done on a platform, and use
   `audio.shared()` around checks that need separate devices.
+
+## Pinned CI fixtures and failure diagnostics
+
+These are test-only source checkouts, not production dependencies:
+
+* `freedvtest/reporter.py` pins the Reporter server to
+  `f10e13099a2d5bf451d579c77c8dfe0519cfe3f9`. It supports both RADE waveforms,
+  protocol v2, sideband and QSY. The sorted-update scenario switches between
+  RADEV1 and RADEV2; 8PSK is not a valid server mode. The server source requires
+  Python 3.12 or newer, as does the current server previously cloned by default.
+* The audio reporting script `../test_rade_reporting.sh` pins Codec2 to
+  `e39d3f90b64ab2273fc292034e23a773ad026355` solely for its `ch` channel
+  simulator. It configures `HF_DATA=ON`, `UNITTEST=OFF`, checks configuration
+  and build success, and requires an executable `ch` before recording.
+
+Fresh checkouts select the exact detached commit. Every invocation verifies
+HEAD and rejects tracked/index changes in existing caches, including Reporter
+source overrides. Neither helper fetches, resets or checks out another revision
+in an existing cache. If verification fails, inspect and move the obsolete or
+incomplete helper aside explicitly before rerunning. Generated untracked build
+outputs and ignored Python bytecode are not source-revision evidence. The
+Codec2 build is reconfigured and incrementally rebuilt even when its directory
+already exists; an incompatible CMake cache fails with its original diagnostics.
+Changing either test-only pin requires review of the fixture protocol/tool API.
+
+Both `row_actions` and `row_actions_lsb` enable
+`FREEDV_TEST_REPORTER_SELECTION_TRACE=1` for their application instance. The
+UNITTEST-only agent logs `REPORTER_SELECTION_DIAG` records to stderr, with a
+sequence number, elapsed milliseconds, selected callsigns, focus and mouse-button
+state. Test markers bracket context menus, activation, hover, focus and the
+unchanged selection assertions. Native records identify relevant events before
+dispatch; they do not imply the production handlers have already run. The filter
+always skips events and never changes selection, focus, tooltips or layout.
+Output is limited to 512 native records and 256 markers per application instance,
+with a notice if either limit is reached. These records locate the first
+unexpected selection; they are diagnostics, not a GTK correction.
+
+The rigctld harness directs stdout/stderr to a temporary regular file, avoiding
+pipe backpressure. On a failed scenario or startup it prints bounded output tails
+and exit status before/after cleanup, distinguishing a child that already exited
+from one killed by the harness. Output is read only after exit; capture failures
+do not replace the scenario's original failure. Cleanup waits are bounded, and
+the existing command retries and assertions are unchanged. Successful scenarios
+remain quiet. Inspect these diagnostics before attributing a refusal to FreeDV.

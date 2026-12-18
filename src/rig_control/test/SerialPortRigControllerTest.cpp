@@ -477,6 +477,9 @@ bool outputDestroyingAConnectedControllerReportsNothing()
     // Set once the test is done with the controller; opening the port is
     // allowed to report its PTT state, what must stay quiet is the teardown.
     std::atomic<bool> handedOver{false};
+    std::promise<void> startupObserved;
+    auto startup = startupObserved.get_future();
+    bool startupSignalled = false; // Only touched by the controller thread.
 
     {
         PttOutput f;
@@ -490,8 +493,20 @@ bool outputDestroyingAConnectedControllerReportsNothing()
             if (handedOver.load(std::memory_order_relaxed)) numReportsAfterHandover++;
         };
 
+        // This final listener runs after the fixture's recorder AND the
+        // observer above have returned. Waking on the recorder alone races
+        // with the observer still handling the same startup PTT notification.
+        f.controller.onPttChange += [&](IRigPttController*, bool) {
+            if (!startupSignalled)
+            {
+                startupSignalled = true;
+                startupObserved.set_value();
+            }
+        };
+
         if (!f.connect()) return false;
         if (!f.events.waitFor([&]() { return !f.events.pttChanges.empty(); })) return false;
+        if (startup.wait_for(TIMEOUT) != std::future_status::ready) return false;
 
         handedOver.store(true, std::memory_order_relaxed);
         // ~PttOutput runs at the end of this block, destroying the controller
