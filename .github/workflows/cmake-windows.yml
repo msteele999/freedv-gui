@@ -78,6 +78,10 @@ jobs:
   #   added, or a push to a pull request changed only documentation.
   scope:
     runs-on: ubuntu-slim
+    # (To see what a push changed, and whether the commit before it was built.)
+    permissions:
+      contents: read
+      actions: read
     outputs:
       tier: ${{ steps.scope.outputs.tier }}
     steps:
@@ -89,6 +93,8 @@ jobs:
         BEFORE: ${{ github.event.before }}
         AFTER: ${{ github.event.after }}
         REPO: ${{ github.repository }}
+        WORKFLOW: ${{ github.workflow }}
+        WORKFLOW_FILE: .github/workflows/cmake-windows.yml
         GH_TOKEN: ${{ github.token }}
       run: |
           # paths-ignore can't skip a pull request push that only changes
@@ -102,7 +108,7 @@ jobs:
           # branches; do not permanently exclude the platform workflows.
           ignored='(\.md|(^|/)README)$'
           if [ "$REPO" = msteele999/freedv-gui ]; then
-              ignored="$ignored|^\.github/workflows/(w2mws-release|release-radev2|cmake-macos-intel-fallback)\.yml$"
+              ignored="$ignored|^\.github/workflows/(w2mws-release|release-radev2|cmake-macos-intel-fallback|update-release-statistics)\.yml$|^RELEASE-STATISTICS\.md$|^docs/release-stats/|^scripts/release_stats\.py$"
               if [ "$EVENT" = push ]; then ACTION=synchronize; fi
           fi
           if [ "$ACTION" = synchronize ] && [ "$TIER" != none ]; then
@@ -110,10 +116,46 @@ jobs:
                   && [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ]; then
                   echo "Changed by this push:"
                   printf '%s\n' "$files" | sed 's/^/  /'
-                  # Documentation plus workflow-only changes in the W2MWS fork.
                   if ! printf '%s\n' "$files" | grep -qvE "$ignored"; then
-                      echo "Only ignored documentation/workflow files changed, so there's nothing new to build or test."
-                      TIER=none
+                      if [ "$REPO" != msteele999/freedv-gui ]; then
+                          # Preserve upstream's preceding-success rule outside this fork.
+                          if passed=$(gh api "repos/$REPO/actions/runs?head_sha=$BEFORE&per_page=100" \
+                                  --jq '[.workflow_runs[] | select(.name == env.WORKFLOW) | .conclusion] | index("success") != null') \
+                              && [ "$passed" = true ]; then
+                              TIER=none
+                          fi
+                      elif ! printf '%s\n' "$files" | grep -qvE '^(\.github/workflows/(w2mws-release|release-radev2|cmake-macos-intel-fallback|update-release-statistics)\.yml|RELEASE-STATISTICS\.md|docs/release-stats/.*|scripts/release_stats\.py)$'; then
+                          # Preserve narrow release/statistics exclusions without application builds.
+                          TIER=none
+                      else
+                          # A scope-only success is not application validation. Require every
+                          # latest-attempt job in each application group appropriate to this tier.
+                          required="build-unit-tests unit-tests gui-tests test test-radev2"
+                          if [ "$TIER" = full ]; then required="$required build-pgo-inst build-sanitizer collect-pgo-profile build-pgo-use-profile test-sanitizer test-radev2-sanitizer"; fi
+                          if runs=$(gh api --paginate --slurp "repos/$REPO/actions/runs?head_sha=$BEFORE&per_page=100" \
+                                  --jq '[.[].workflow_runs[] | select(.path == env.WORKFLOW_FILE and .status == "completed" and .conclusion == "success")] | .[].id'); then
+                              for run in $runs; do
+                                  if jobs=$(gh api --paginate --slurp "repos/$REPO/actions/runs/$run/jobs?filter=latest&per_page=100") \
+                                      && printf '%s' "$jobs" | jq -e --arg required "$required" '
+                                          [.[].jobs[]] as $jobs |
+                                          ($required | split(" ")) | all(.[];
+                                              . as $group |
+                                              [$jobs[] | select(.name == $group or
+                                                  (.name | startswith($group + " (")) or
+                                                  (.name | startswith($group + " /")))] as $matches |
+                                              ($matches | length) > 0 and
+                                              all($matches[]; .status == "completed" and .conclusion == "success"))' >/dev/null; then
+                                      echo "Required application validation passed at $BEFORE (run $run)."
+                                      TIER=none
+                                      break
+                                  fi
+                              done
+                          fi
+                          if [ "$TIER" != none ]; then
+                              echo "Preceding application validation could not be established; running CI."
+                          fi
+                      fi
+                      if [ "$TIER" = none ]; then echo "Only scoped documentation/release files changed; skipping."; fi
                   fi
               else
                   echo "Couldn't tell what this push changed, so running as usual."

@@ -221,7 +221,9 @@ times out while connecting to a radio that works with other programs,
 change the Serial Handshake drop down box to "None".  "Default" leaves
 whatever Hamlib has for the radio in place.  Importing settings from WSJT-X
 (or WS, JTDX or JS8Call) in the Setup Wizard brings its handshake setting
-across too.
+across too.  With "None" or "XONXOFF", FreeDV also turns the serial port's
+RTS line off, as some radios transmit while it's on; check "Force RTS"
+if your interface needs it (for example, to power it).
 
 When **Test** is pressed, the "Serial Params" field is populated and
 displayed.  This will help track down any mismatches between Hamlib
@@ -537,6 +539,12 @@ along with the reporting feature as a whole:
 
 * [PSK Reporter](https://pskreporter.info/) (using the "FREEDV" mode)
 * [FreeDV Reporter](https://qso.freedv.org/) -- also accessible via the Tools->FreeDV Reporter menu option.
+
+"Force RX Only reporting" advertises this station as receive-only on FreeDV
+Reporter and suppresses its TX reports there. It does not disable XMIT, the
+voice keyer or keyboard PTT when the audio configuration supports transmission.
+A receive-only audio configuration still cannot transmit. This applies to both
+RADE modes, including when the Reporter connection is re-established.
 
 The frequency that FreeDV reports is set by changing the "Report Frequency" drop down box in the main window. This 
 is either in kilohertz (kHz) or megahertz (MHz) (configurable by going to Settings->Edit Settings->Rig Control and checking
@@ -1130,6 +1138,8 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 Target tag: `v3.0-dev-W2MWS.26`. Application version: `3.0.0-dev-W2MWS.26`.
 This is release preparation, not a published or runtime-validated release.
+Upstream source integration now includes `v3.0-dev` through `9980439b`,
+following the previous `22155a3c` integration.
 
 ### User-facing changes
 
@@ -1148,6 +1158,13 @@ This is release preparation, not a published or runtime-validated release.
   Decoded Speech transcription remains permanently discontinued.
 * Retire the dedicated experimental release stream for future releases. Historical
   tags and notes below retain their original product and waveform context.
+
+* Separate forced RX-only Reporter advertising from physical TX capability,
+  correct blank-message sorting, and retain frequency-box units across focused
+  edits and Settings Apply/Cancel. (Upstream PR #1704, #1706, #1707)
+* With Hamlib handshake explicitly None or XONXOFF, request RTS off unless
+  forced on or used for same-port RTS PTT. This is not a confirmed correction
+  for the reported Ten-Tec Eagle shutdown or USB audio errors. (PR #1705)
 
 ### Developer and release infrastructure
 
@@ -1404,6 +1421,10 @@ about upstream mode changes do not remove either W2MWS mode.
     * Settings: let a frequency too small to show, saved by an earlier version, be removed from the list. (PR #1660)
     * Settings and Setup Wizard: with reporting on, require a callsign FreeDV Reporter accepts, and show one it won't in red. The Setup Wizard says when a callsign imported from another program isn't one, instead of importing it. (PR #1670, #1672)
     * Various memory safety improvements. (PR #1687)
+    * Hamlib: with Serial Handshake set to None or XONXOFF, turn RTS off so that radios which take it as PTT don't transmit. (PR #1705)
+    * FreeDV Reporter: "Force RX Only reporting" no longer stops FreeDV from transmitting (including with the PTT key); it only keeps transmissions off FreeDV Reporter. (PR #1704)
+    * FreeDV Reporter: fix a crash when the list is sorted by Msg and two or more stations have no message. (PR #1706)
+    * Fix race condition involving frequency unit changes. (PR #1707)
 3. Build system:
     * Update wxWidgets to 3.4.0. (PR #1560, #1556, #1691)
     * CI: only build with PGO, run the tests and report coverage on merges; other pushes get unsigned packages to try out. (PR #1563, #1585)
