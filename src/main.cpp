@@ -49,6 +49,11 @@
 #include "git_version.h"
 #include "build_date.h"
 #include "main.h"
+#include <cstdlib>
+#if FREEDV_W2MWS_BUILD
+#include "gui/dialogs/release_notes.h"
+#include "gui/dialogs/ReleaseNotesState.h"
+#endif
 #include "os/os_interface.h"
 #include "freedv_interface.h"
 #if defined(ENABLE_TEST_AGENT)
@@ -813,6 +818,11 @@ bool MainApp::OnCmdLineParsed(wxCmdLineParser& parser)
         return false;
     }
 
+    // Processing options must not introduce a startup acknowledgment dialog.
+    commandLineProcessing_ = parser.Found("ut") || parser.Found("utmode") ||
+        parser.Found("rxfile") || parser.Found("rxoutfile") || parser.Found("txfile") ||
+        parser.Found("txoutfile") || parser.Found("rxfeaturefile") || parser.Found("txfeaturefile");
+
     const bool darkModeOverride = parser.Found("dark-mode");
     FreeDVTheme::SetSessionDarkModeOverride(darkModeOverride);
 
@@ -1215,6 +1225,18 @@ bool MainApp::OnInit()
     m_rTopWindow = wxRect(0, 0, 0, 0);
 
      // Create the main application window
+
+    normalInteractiveStartup_ = !commandLineProcessing_ && testName.empty() &&
+        std::getenv("CI") == nullptr && std::getenv("FREEDV_TEST_CONFIG_DIR") == nullptr;
+#if defined(ENABLE_TEST_AGENT)
+    normalInteractiveStartup_ = normalInteractiveStartup_ && guiTestPort == 0;
+#if FREEDV_W2MWS_BUILD
+    // Explicit opt-in only for the isolated first-start GUI regression scenario.
+    const char* releaseNotesTest = std::getenv("FREEDV_TEST_RELEASE_NOTES_STARTUP");
+    if (guiTestPort > 0 && releaseNotesTest && std::string(releaseNotesTest) == "1")
+        normalInteractiveStartup_ = true;
+#endif
+#endif
 
     frame = new MainFrame(NULL);
     SetTopWindow(frame);
@@ -1926,7 +1948,12 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, GetFreeDVApp
         // Initial setup â€” show the setup wizard.
         CallAfter([&]() {
             SetupWizard wizard(this);
-            wizard.ShowModal();
+            const int result = wizard.ShowModal();
+#if FREEDV_W2MWS_BUILD
+            if (result == wxID_OK) CallAfter([this]() { ShowReleaseNotes(true); });
+#else
+            (void)result;
+#endif
         });
     }
     else if (wxGetApp().appConfiguration.autoStartOnLaunch)
@@ -1936,6 +1963,9 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, GetFreeDVApp
         // silently first avoids popping up error dialogs (or the Easy Setup
         // dialog) at launch for users who haven't fully configured audio yet.
         CallAfter([&]() {
+#if FREEDV_W2MWS_BUILD
+            ShowReleaseNotes(true);
+#endif
             // Preserve the silent audio check for either operational mode.
             if (RadeModes::CanStart(wxGetApp().appConfiguration.getSelectedRadeMode()) &&
                 !validateSoundCardSetup(true)) return;
@@ -1950,6 +1980,18 @@ MainFrame::MainFrame(wxWindow *parent) : TopFrame(parent, wxID_ANY, GetFreeDVApp
     displayWorkspace_.SetVisibilityChangedHandler([this]() {
         updateDisplayVisibilityControls_();
     });
+
+#if FREEDV_W2MWS_BUILD
+    if (!wxGetApp().appConfiguration.firstTimeUse && !wxGetApp().appConfiguration.autoStartOnLaunch)
+        CallAfter([this]() { ShowReleaseNotes(true); });
+    const int helpIndex = GetMenuBar()->FindMenu(_("&Help"));
+    if (helpIndex != wxNOT_FOUND)
+    {
+        auto* item = GetMenuBar()->GetMenu(helpIndex)->Append(wxID_ANY, _("&Release Notes..."),
+            _("View the current W2MWS release notes"));
+        Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowReleaseNotes(); }, item->GetId());
+    }
+#endif
 
     wxGetApp().appConfiguration.firstTimeUse = false;
 
@@ -5036,18 +5078,28 @@ bool MainFrame::validateSoundCardSetup(bool silent)
 
     // Translate device names to IDs
     auto engine = AudioEngineFactory::GetAudioEngine();
-    engine->setOnEngineError([this, silent](IAudioEngine&, std::string error, void*) {
-        if (silent) return;
-        CallAfter([this, error = std::move(error)]() {
-            wxMessageBox(wxString::Format(
-                _("Error encountered while initializing the audio engine: %s."),
-                error), _("Error"), wxOK, this);
-        });
+    // Engine callbacks run on backend threads. Defer presentation until the
+    // configured devices have been checked, so one failure produces one dialog.
+    std::mutex errorsMutex;
+    std::vector<std::string> engineErrors;
+    struct ClearValidationErrorHandler
+    {
+        IAudioEngine& engine;
+        ~ClearValidationErrorHandler() { engine.setOnEngineError(nullptr, nullptr); }
+    } clearValidationErrorHandler{*engine};
+    engine->setOnEngineError([&](IAudioEngine&, std::string error, void*) {
+        log_error("%s", error.c_str());
+        std::lock_guard<std::mutex> lock(errorsMutex);
+        if (std::find(engineErrors.begin(), engineErrors.end(), error) == engineErrors.end())
+            engineErrors.push_back(std::move(error));
     }, nullptr);
+    auto errorDetails = [&]() {
+        std::lock_guard<std::mutex> lock(errorsMutex);
+        wxString details;
+        for (const auto& error : engineErrors) details += "\n" + wxString::FromUTF8(error.c_str());
+        return details;
+    };
     engine->start();
-
-    auto defaultInputDevice = engine->getDefaultAudioDevice(IAudioEngine::AUDIO_ENGINE_IN);
-    auto defaultOutputDevice = engine->getDefaultAudioDevice(IAudioEngine::AUDIO_ENGINE_OUT);
 
     bool hasSoundCard1InDevice = wxGetApp().appConfiguration.audioConfiguration.soundCard1In.deviceName != "none";
     bool hasSoundCard1OutDevice = wxGetApp().appConfiguration.audioConfiguration.soundCard1Out.deviceName != "none";
@@ -5103,12 +5155,7 @@ bool MainFrame::validateSoundCardSetup(bool silent)
     }
     else if (!canRun)
     {
-        if (!silent)
-        {
-            wxMessageBox(wxString::Format(
-                _("Your %s device cannot be found and may have been removed from your system. Please reattach this device, close this message box and retry. If this fails, go to Tools->Settings to check your settings."),
-                failedDeviceName), _("Sound Device Not Found"), wxOK, this);
-        }
+        // Required-device failure is presented after backend callbacks are drained.
     }
     else
     {
@@ -5191,9 +5238,36 @@ bool MainFrame::validateSoundCardSetup(bool silent)
 
     engine->stop();
     engine->setOnEngineError(nullptr, nullptr);
+    // Global failures remain visible even if cached/other devices were usable.
+    // Clearing the handler waits for in-flight reports before locals go away.
+    const auto details = errorDetails();
+    if (!silent && !failedDeviceName.empty())
+        wxMessageBox(wxString::Format(
+            _("Your configured audio device %s is unavailable or could not be opened. Check its connection and Settings, then retry.%s"),
+            failedDeviceName, details), _("Audio Device Unavailable"), wxOK | wxICON_ERROR, this);
+    else if (!silent && !details.empty())
+        wxMessageBox(wxString::Format(_("Error encountered while initializing the audio engine: %s."),
+                                     details.Mid(1)), _("Error"), wxOK | wxICON_ERROR, this);
 
     return canRun;
 }
+
+#if FREEDV_W2MWS_BUILD
+void MainFrame::ShowReleaseNotes(bool automatic)
+{
+    if (terminating_) return;
+    auto& acknowledged = wxGetApp().appConfiguration.lastAcknowledgedRelease;
+    constexpr long current = FREEDV_W2MWS_RELEASE_NUMBER;
+    if (automatic && !ReleaseNotes::ShouldShow(current, acknowledged.get(),
+            wxGetApp().isNormalInteractiveStartup(), true)) return;
+    ReleaseNotesDialog dialog(this, [&]() {
+        if (!ReleaseNotes::Acknowledge(*pConfig, acknowledged.get(), current)) return false;
+        acknowledged.setWithoutProcessing(std::max(acknowledged.get(), current));
+        return true;
+    });
+    dialog.ShowModal();
+}
+#endif
 
 void MainFrame::ShowCallsignWatchlist()
 {

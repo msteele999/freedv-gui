@@ -205,6 +205,8 @@ class MainApp : public wxApp
         virtual int         OnExit();
 
 
+        bool isNormalInteractiveStartup() const { return normalInteractiveStartup_; }
+
         bool                    CanAccessSerialPort(std::string const& portName);
         
         LastSelectedRow lastSelectedLoggingRow;
@@ -312,6 +314,8 @@ class MainApp : public wxApp
         // Lets a GUI test script drive FreeDV (see test_agent.h).
         std::shared_ptr<TestAgent> testAgent_;
 
+        bool normalInteractiveStartup_ = false;
+        bool commandLineProcessing_ = false;
         void UnitTest_();
 };
 
@@ -354,6 +358,9 @@ class MainFrame : public TopFrame
 
         bool HasActiveDisplay() const { return displayWorkspace_.HasActiveDisplay(); }
         void ShowCallsignWatchlist();
+#if FREEDV_W2MWS_BUILD
+        void ShowReleaseNotes(bool automatic = false);
+#endif
 
         FilterDlg*              m_filterDialog;
 

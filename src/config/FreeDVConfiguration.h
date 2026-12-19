@@ -50,6 +50,9 @@ public:
     CallsignWatchlist callsignWatchlist;
     
     ConfigurationDataElement<bool> firstTimeUse;
+#if FREEDV_W2MWS_BUILD
+    ConfigurationDataElement<long> lastAcknowledgedRelease;
+#endif
     
     ConfigurationDataElement<long> mainWindowLeft;
     ConfigurationDataElement<long> mainWindowTop;

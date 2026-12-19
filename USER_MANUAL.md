@@ -19,6 +19,20 @@ The separate experimental release stream is retired for future releases; its
 published notes below remain historical. See [Multiple Configurations](#multiple-configurations)
 before upgrading or running more than one installation.
 
+## Release Notes
+
+W2MWS shows the current release notes on the first normal interactive startup
+of a new release, after completing the Setup Wizard when it is needed. Read
+and scroll the notes, then click **OK** to acknowledge the release immediately.
+Closing with X or Escape leaves it unacknowledged for the next startup.
+
+Use **Help -> Release Notes** to read the notes again at any time. Viewing them
+does not reset an existing acknowledgment; OK can acknowledge an unseen
+release. The active configuration retains the acknowledgment across restarts,
+same-counter rebuilds and reinstalls. Separate explicit configurations retain
+their own acknowledgment. Notes are embedded and work offline. Automatic notes
+are suppressed for command-line processing and automated tests.
+
 ## Discontinuation of Decoded Speech (Speech-to-Text)
 
 Decoded Speech transcription has been permanently discontinued because of its
@@ -1165,6 +1179,15 @@ following the previous `22155a3c` integration.
 * With Hamlib handshake explicitly None or XONXOFF, request RTS off unless
   forced on or used for same-port RTS PTT. This is not a confirmed correction
   for the reported Ten-Tec Eagle shutdown or USB audio errors. (PR #1705)
+
+* Remove obsolete default microphone/speaker probes from configured-device
+  validation. Setup Wizard default suggestions and explicit selections remain.
+* Log and skip Windows endpoint-local discovery failures, while retaining clear
+  errors for required devices and global audio failures. Report a validation
+  failure once with available backend details. These changes do not establish
+  a fix for Ron's particular WASAPI error or shutdown.
+* Add offline, themed Release Notes with per-release acknowledgment and manual
+  Help-menu access, beginning with W2MWS.26.
 
 ### Developer and release infrastructure
 

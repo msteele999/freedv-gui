@@ -1091,7 +1091,7 @@ endforeach(scenario)
 
 # device_removed and sound_server_restarted run a sound server of their own
 # (PipeWire), and are skipped if they can't.
-foreach(scenario missing_device low_sample_rate no_devices partly_configured receive_only device_moved receive_only_device_moved
+foreach(scenario explicit_devices_with_unrelated_defaults missing_device low_sample_rate no_devices partly_configured receive_only device_moved receive_only_device_moved
          device_removed sound_server_restarted sound_server_gone_while_starting
          sound_card_gone_while_starting sound_server_gone_while_opening_streams)
     add_test(NAME gui_audio_errors_${scenario}
@@ -1167,3 +1167,12 @@ if(NOT WIN32)
 endif(NOT WIN32)
 
 endif(UNITTEST)
+
+if(UNITTEST AND W2MWS_PACKAGE)
+    foreach(scenario lifecycle suppression_and_themes wizard_sequence)
+        add_test(NAME gui_release_notes_${scenario}
+                 COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/gui/test_release_notes.py ${scenario})
+        set_tests_properties(gui_release_notes_${scenario} PROPERTIES LABELS gui SKIP_RETURN_CODE 77)
+        freedv_set_test_pass_criteria(gui_release_notes_${scenario})
+    endforeach()
+endif()

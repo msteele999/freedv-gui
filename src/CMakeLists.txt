@@ -1,3 +1,7 @@
+# W2MWS-only UI and persistence, generated from the same identity inputs as packaging.
+add_compile_definitions(FREEDV_W2MWS_BUILD=$<BOOL:${W2MWS_PACKAGE}>
+                       FREEDV_W2MWS_RELEASE_NUMBER=${W2MWS_RELEASE_NUMBER})
+
 set(WARNINGS_AS_ERRORS_FLAGS -Wall -Wextra -Werror -Wno-null-pointer-subtraction)
 
 set(FREEDV_SOURCES

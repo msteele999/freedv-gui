@@ -148,9 +148,9 @@ def test_missing_device():
                 for attempt in range(2):
                     try_to_start(app)
                     boxes = app.message_boxes(clear=True)
-                    check_equal([box["caption"] for box in boxes], ["Sound Device Not Found"],
+                    check_equal([box["caption"] for box in boxes], ["Audio Device Unavailable"],
                                 "Messages displayed with %s missing" % card)
-                    check(boxes[0]["message"].startswith("Your %s device cannot be found" % missing),
+                    check(boxes[0]["message"].startswith("Your configured audio device %s is unavailable or could not be opened" % missing),
                           "Message displayed with %s missing is %r" % (card, boxes[0]["message"]))
                     check_not_started(app, "with %s missing" % card)
                 check(not app.window_exists("settings"), "The Settings window opened with %s missing" % card)
@@ -174,7 +174,7 @@ def test_missing_device():
                 speaker.__exit__(None, None, None)
                 try_to_start(app)
                 boxes = app.message_boxes(clear=True)
-                check(len(boxes) == 1 and boxes[0]["message"].startswith("Your %s device cannot be found" % SPEAKER),
+                check(len(boxes) == 1 and boxes[0]["message"].startswith("Your configured audio device %s is unavailable or could not be opened" % SPEAKER),
                       "Messages displayed with the speaker unplugged are %r" % boxes)
                 check_not_started(app, "with the speaker unplugged")
 
@@ -286,9 +286,9 @@ def test_partly_configured():
                 (dict(soundCard2In="none"), "started"),
                 (dict(soundCard2Out="none"), "started"),
                 # What is chosen is still checked, whatever else isn't.
-                (dict(soundCard1In="none", soundCard1Out=missing), "Sound Device Not Found"),
-                (dict(soundCard2In="none", soundCard2Out=missing), "Sound Device Not Found"),
-                (dict(soundCard2Out="none", soundCard2In=missing + ".monitor"), "Sound Device Not Found"),
+                (dict(soundCard1In="none", soundCard1Out=missing), "Audio Device Unavailable"),
+                (dict(soundCard2In="none", soundCard2Out=missing), "Audio Device Unavailable"),
+                (dict(soundCard2Out="none", soundCard2In=missing + ".monitor"), "Audio Device Unavailable"),
                 # A microphone or speaker below 16 kHz starts with a warning.
                 (dict(soundCard2In="none", soundCard2Out_rate=8000), "warned"),
                 (dict(soundCard2Out="none", soundCard2In_rate=8000), "warned"),
@@ -712,7 +712,25 @@ def quit_and_check_log_ignoring(app, *expected):
     check_equal(errors, [], "Errors logged by FreeDV, other than the expected ones")
 
 
+def test_explicit_devices_with_unrelated_defaults():
+    if not PrivateAudioServer.available():
+        print("SKIPPED: private virtual sound server is unavailable")
+        sys.exit(SKIPPED)
+    with PrivateAudioServer(), audio_devices():
+        for receive_only in (False, True):
+            changes = dict(soundCard1Out=SPEAKER, soundCard2In="none", soundCard2Out="none") if receive_only else {}
+            expected = dict(CARDS, **changes)
+            with freedvtest.start(settings=card_settings(**changes)) as app:
+                app.wait_for_window("main")
+                start_modem(app)
+                check_equal(configured_devices(app), expected, "Explicit devices replaced by defaults")
+                check_equal(app.message_boxes(), [], "Unrelated defaults caused validation errors")
+                stop_modem(app)
+                quit_and_check_log(app)
+
+
 SCENARIOS = {
+    "explicit_devices_with_unrelated_defaults": test_explicit_devices_with_unrelated_defaults,
     "missing_device": test_missing_device,
     "low_sample_rate": test_low_sample_rate,
     "no_devices": test_no_devices,

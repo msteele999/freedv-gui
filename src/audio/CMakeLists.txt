@@ -70,6 +70,8 @@ endif()
 if(UNITTEST AND WIN32 AND NATIVE_AUDIO_AVAILABLE)
     # The wait between WASAPI audio thread cycles (header-only).
     DefineFreeDVUnitTest(audio WASAPIRealtimeWaitTest winmm)
+    DefineFreeDVUnitTest(audio WASAPIEnumerationTest fdv_audio ${FREEDV_LINK_LIBS})
+    FreeDVUnitTestUsesWxWidgets(WASAPIEnumerationTest)
 endif()
 
 # ComPtr (Win32COMPointer.h, used by the WASAPI code) doesn't depend on

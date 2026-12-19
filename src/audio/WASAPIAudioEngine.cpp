@@ -190,6 +190,15 @@ std::vector<AudioDeviceSpecification> WASAPIAudioEngine::getAudioDeviceList(Audi
 
         UINT deviceCount = 0;
         HRESULT hr = coll->GetCount(&deviceCount);
+        if (FAILED(hr))
+        {
+            std::stringstream ss;
+            ss << "WASAPI enumeration: GetCount (direction = " << (direction == AUDIO_ENGINE_IN ? "capture" : "render") << ", hr = " << hr << ")";
+            log_error("%s", ss.str().c_str());
+            reportEngineError(ss.str());
+            prom->set_value(result);
+            return;
+        }
 
         for (UINT index = 0; index < deviceCount; index++)
         {
@@ -198,14 +207,14 @@ std::vector<AudioDeviceSpecification> WASAPIAudioEngine::getAudioDeviceList(Audi
             if (FAILED(hr))
             {
                 std::stringstream ss;
-                ss << "Could not get device " << index << " (hr = " << hr << ")";
-                log_error("%s", ss.str().c_str());
-                reportEngineError(ss.str());
-                prom->set_value(result);
-                return;
+                ss << "WASAPI enumeration: Item (direction = " << (direction == AUDIO_ENGINE_IN ? "capture" : "render") << ", index = " << index
+                   << ", name = unavailable, hr = " << hr << ")";
+                log_warn("%s", ss.str().c_str());
+                // This entry is unusable; later entries can still be required devices.
+                continue;
             }
 
-            auto devSpec = getDeviceSpecification_(device);
+            auto devSpec = getDeviceSpecification_(device, direction, static_cast<int>(index), false);
             if (devSpec.isValid())
             {
                 devSpec.deviceId = index;
@@ -258,7 +267,7 @@ AudioDeviceSpecification WASAPIAudioEngine::getDefaultAudioDevice(AudioDirection
             return;
         }
 
-        auto defaultSpec = getDeviceSpecification_(defaultDevice);
+        auto defaultSpec = getDeviceSpecification_(defaultDevice, direction, -1);
         for (auto& spec : specList)
         {
             if (defaultSpec.name == spec.name)
@@ -376,8 +385,21 @@ std::vector<int> WASAPIAudioEngine::getSupportedSampleRates(wxString deviceName,
     return fut.get();
 }
 
-AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDevice> device)
+AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDevice> device,
+    AudioDirection direction, int index, bool reportFailure)
 {
+    wxString endpointName = "unavailable";
+    auto report = [&](const std::string& error) {
+        std::stringstream contextual;
+        contextual << "WASAPI endpoint inspection (direction = " << (direction == AUDIO_ENGINE_IN ? "capture" : "render") << ", index = " << index
+                   << ", name = " << static_cast<const char*>(endpointName.ToUTF8()) << "): " << error;
+        if (reportFailure)
+        {
+            log_error("%s", contextual.str().c_str());
+            reportEngineError(contextual.str());
+        }
+        else log_warn("%s", contextual.str().c_str());
+    };
     // Get device name
     ComPtr<IPropertyStore> propStore = nullptr;
     HRESULT hr = device->OpenPropertyStore(STGM_READ, propStore.GetAddressOf());
@@ -385,8 +407,7 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     {
         std::stringstream ss;
         ss << "Could not open device property store (hr = " << hr << ")";
-        log_error("%s", ss.str().c_str());
-        reportEngineError(ss.str());
+        report(ss.str());
         return AudioDeviceSpecification::GetInvalidDevice();
     }
 
@@ -397,21 +418,21 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     {
         std::stringstream ss;
         ss << "Could not get device friendly name (hr = " << hr << ")";
-        log_error("%s", ss.str().c_str());
-        reportEngineError(ss.str());
+        report(ss.str());
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
 
     if (friendlyName.vt == VT_EMPTY)
     {
-        log_warn("Device does not have a friendly name!");
+        report("Device does not have a friendly name! (hr = " + std::to_string(hr) + ")");
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
 
     AudioDeviceSpecification spec;
     spec.name = wxString::FromUTF8(getUTF8String_(friendlyName.pwszVal));
+    endpointName = spec.name;
     spec.apiName = "Windows WASAPI";
     
     // Get card and port info
@@ -420,15 +441,14 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     {
         std::stringstream ss;
         ss << "Could not get card name (hr = " << hr << ")";
-        log_error("%s", ss.str().c_str());
-        reportEngineError(ss.str());
+        report(ss.str());
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
 
     if (friendlyName.vt == VT_EMPTY)
     {
-        log_warn("Device does not have a card name!");
+        report("Device does not have a card name! (hr = " + std::to_string(hr) + ")");
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
@@ -440,15 +460,14 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     {
         std::stringstream ss;
         ss << "Could not get port name (hr = " << hr << ")";
-        log_error("%s", ss.str().c_str());
-        reportEngineError(ss.str());
+        report(ss.str());
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
 
     if (friendlyName.vt == VT_EMPTY)
     {
-        log_warn("Device does not have a port name!");
+        report("Device does not have a port name! (hr = " + std::to_string(hr) + ")");
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
@@ -478,8 +497,7 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     {
         std::stringstream ss;
         ss << "Could not activate IAudioClient for device " << spec.name << " (hr = " << hr << ")";
-        log_error("%s", ss.str().c_str());
-        reportEngineError(ss.str());
+        report(ss.str());
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }
@@ -490,8 +508,7 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     {
         std::stringstream ss;
         ss << "Could not get stream format for device " << spec.name << " (hr = " << hr << ")";
-        log_error("%s", ss.str().c_str());
-        reportEngineError(ss.str());
+        report(ss.str());
         PropVariantClear(&friendlyName);
         return AudioDeviceSpecification::GetInvalidDevice();
     }

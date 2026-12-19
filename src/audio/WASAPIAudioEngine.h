@@ -56,7 +56,10 @@ private:
     std::vector<AudioDeviceSpecification> cachedInputDeviceList_;
     std::vector<AudioDeviceSpecification> cachedOutputDeviceList_;
 
-    AudioDeviceSpecification getDeviceSpecification_(ComPtr<IMMDevice> device);
+    AudioDeviceSpecification getDeviceSpecification_(ComPtr<IMMDevice> device,
+        AudioDirection direction, int index, bool reportFailure = true);
+
+    friend struct WASAPIAudioEngineTestAccess;
     std::string getUTF8String_(LPWSTR str);
 };
 

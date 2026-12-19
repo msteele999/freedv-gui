@@ -114,3 +114,31 @@ section and `update_freedv_manual.yml`. Inspect navigation, images and PDF layou
 Render locally without invoking that workflow's commit/push steps. Documentation
 preparation against an uncommitted tree records HEAD as a source reference;
 final candidate identity is frozen only after the reviewed files are committed.
+
+## Current release notes (every W2MWS release)
+
+Before fixing the release candidate, update `docs/RELEASE_NOTES.md` for the
+root `W2MWS_RELEASE_NUMBER`. Its first line must be
+`# What's New in FreeDV W2MWS.<counter>`; configuration rejects a mismatch.
+Keep past release history in the user manual. Describe only supported changes;
+do not add an unverified publication date or runtime-fix/performance claim.
+
+The existing `freedv_embed_files` helper embeds this UTF-8 Markdown into the
+W2MWS application. Its configure dependency causes regeneration after edits,
+and the generated header is a compilation dependency. No installed document,
+network service or extra Markdown renderer is required.
+
+Before release, verify the final embedded text through Help -> Release Notes
+from an offline installation. With an isolated configuration, verify first
+interactive startup, X/Escape without acknowledgment, immediate persistence on
+OK, same-counter restart/rebuild/reinstallation, and a newer counter. Verify
+Light/Dark/System themes, keyboard navigation and HiDPI. Confirm the Setup
+Wizard precedes automatic notes and normal GUI/command-line automation is not
+blocked. The test-only `FREEDV_TEST_RELEASE_NOTES_STARTUP=1` opt-in is reserved
+for the isolated release-notes GUI scenarios; it has no effect in release builds.
+
+The acknowledgment is `/Application/LastAcknowledgedRelease` in the active
+configuration. Manual viewing never lowers that counter. Include the finalized
+notes, manual and regression changes in the candidate **before** building any
+release artifacts, then follow the existing candidate identity, CI and native
+macOS validator v4 requirements unchanged.

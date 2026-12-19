@@ -29,6 +29,9 @@
 FreeDVConfiguration::FreeDVConfiguration()
     /* First time configuration options */
     : firstTimeUse("/FirstTimeUse", true)
+#if FREEDV_W2MWS_BUILD
+    , lastAcknowledgedRelease("/Application/LastAcknowledgedRelease", 0)
+#endif
         
     /* Position and size of main window */
     , mainWindowLeft("/MainFrame/left", 20)
@@ -204,6 +207,9 @@ void FreeDVConfiguration::load(wxConfigBase* config)
     callsignWatchlist.load(config);
     
     load_(config, firstTimeUse);
+#if FREEDV_W2MWS_BUILD
+    load_(config, lastAcknowledgedRelease);
+#endif
     
     load_(config, mainWindowLeft);
     load_(config, mainWindowTop);
@@ -372,6 +378,9 @@ void FreeDVConfiguration::save(wxConfigBase* config)
     callsignWatchlist.save(config);
     
     save_(config, firstTimeUse);
+#if FREEDV_W2MWS_BUILD
+    save_(config, lastAcknowledgedRelease);
+#endif
     
     save_(config, mainWindowLeft);
     save_(config, mainWindowTop);
