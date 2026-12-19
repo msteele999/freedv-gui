@@ -1,4 +1,6 @@
 // Windows COM fakes: no endpoint, driver, server or physical audio hardware.
+#include <wx/init.h>
+
 #include "../WASAPIAudioEngine.h"
 #include "../IAudioDevice.h"
 #include "../../test/UnitTestCommon.h"
@@ -7,7 +9,6 @@
 #include <future>
 #include <cstring>
 #include <mutex>
-#include <wx/init.h>
 #include "logging/ulog.h"
 
 namespace {

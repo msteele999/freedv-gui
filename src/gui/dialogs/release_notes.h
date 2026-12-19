@@ -8,6 +8,6 @@
 class ReleaseNotesDialog : public wxDialog
 {
 public:
-    ReleaseNotesDialog(wxWindow* parent, std::function<bool()> acknowledge);
+    ReleaseNotesDialog(wxWindow* parent, const std::function<bool()>& acknowledge);
 };
 #endif

@@ -9,7 +9,7 @@
 #include <wx/msgdlg.h>
 #include <wx/settings.h>
 
-ReleaseNotesDialog::ReleaseNotesDialog(wxWindow* parent, std::function<bool()> acknowledge)
+ReleaseNotesDialog::ReleaseNotesDialog(wxWindow* parent, const std::function<bool()>& acknowledge)
     : wxDialog(parent, wxID_ANY, wxString::Format(_("What's New in FreeDV W2MWS.%ld"),
                    static_cast<long>(FREEDV_W2MWS_RELEASE_NUMBER)), wxDefaultPosition, wxDefaultSize,
                wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)

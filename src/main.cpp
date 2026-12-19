@@ -1226,14 +1226,17 @@ bool MainApp::OnInit()
 
      // Create the main application window
 
+    wxString startupEnvironmentValue;
     normalInteractiveStartup_ = !commandLineProcessing_ && testName.empty() &&
-        std::getenv("CI") == nullptr && std::getenv("FREEDV_TEST_CONFIG_DIR") == nullptr;
+        !wxGetEnv("CI", &startupEnvironmentValue) &&
+        !wxGetEnv("FREEDV_TEST_CONFIG_DIR", &startupEnvironmentValue);
 #if defined(ENABLE_TEST_AGENT)
     normalInteractiveStartup_ = normalInteractiveStartup_ && guiTestPort == 0;
 #if FREEDV_W2MWS_BUILD
     // Explicit opt-in only for the isolated first-start GUI regression scenario.
-    const char* releaseNotesTest = std::getenv("FREEDV_TEST_RELEASE_NOTES_STARTUP");
-    if (guiTestPort > 0 && releaseNotesTest && std::string(releaseNotesTest) == "1")
+    wxString releaseNotesTest;
+    if (guiTestPort > 0 && wxGetEnv("FREEDV_TEST_RELEASE_NOTES_STARTUP", &releaseNotesTest) &&
+        releaseNotesTest == "1")
         normalInteractiveStartup_ = true;
 #endif
 #endif

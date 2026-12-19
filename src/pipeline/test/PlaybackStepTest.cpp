@@ -297,7 +297,9 @@ bool loopsWhenCompletionRewindsFile()
     f.currentFile = &file;
 
     auto output = f.collect(contents.size() * 3 + 500);
-    f.currentFile = nullptr;
+    // Keep the file published until Fixture destruction joins the reader.
+    // Clearing it here can race between its handle and sample-rate queries,
+    // returning a valid handle followed by a zero sample rate.
 
     if (output.size() != contents.size() * 3 + 500)
     {
