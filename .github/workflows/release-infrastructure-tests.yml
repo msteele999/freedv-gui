@@ -1,0 +1,39 @@
+name: Release infrastructure tests
+
+on:
+  push:
+    paths:
+    - '.github/workflows/cmake-windows.yml'
+    - '.github/workflows/cmake-linux.yml'
+    - '.github/workflows/w2mws-release.yml'
+    - '.github/workflows/release-infrastructure-tests.yml'
+    - 'test/release/test_w2mws_release.py'
+    - 'test/release/test_ci_scope.py'
+  pull_request:
+    paths:
+    - '.github/workflows/cmake-windows.yml'
+    - '.github/workflows/cmake-linux.yml'
+    - '.github/workflows/w2mws-release.yml'
+    - '.github/workflows/release-infrastructure-tests.yml'
+    - 'test/release/test_w2mws_release.py'
+    - 'test/release/test_ci_scope.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-infrastructure-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Verify lightweight test prerequisites
+      run: |
+        command -v bash
+        command -v jq
+        command -v python3
+    - name: Run release-infrastructure regression tests
+      run: python3 -B -m unittest discover -s test/release -p 'test_*.py' -v
