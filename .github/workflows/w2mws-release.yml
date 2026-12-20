@@ -836,17 +836,20 @@ jobs:
                           passed(prefix, (san, arch), ("Test RADE", "Test RADE Loss", "Test RADE Reporting", "Check for sanitizer errors"))
                   for variant, arch in (("plain", "x86_64"), ("plain", "aarch64"), ("UBSAN", "x86_64"),
                                         ("UBSAN", "aarch64"), ("ASAN", "x86_64")):
-                      passed("unit-tests", (variant, arch))
-                  passed("gui-tests")
+                      passed("unit-tests", (variant, arch), (f"Run unit tests ({variant})",))
+                  passed("gui-tests", (), ("Run GUI tests",))
               elif platform == "linux":
                   for os_name in ("ubuntu-22.04", "ubuntu-24.04", "ubuntu-26.04", "ubuntu-22.04-arm", "ubuntu-24.04-arm", "ubuntu-26.04-arm"):
-                      passed("test-application", (os_name, "WITH_ASAN=0", "USE_NATIVE_AUDIO=1"), ("Execute unit tests",))
+                      # GUI tests are enabled only on Ubuntu 26.04 x86_64 with native audio.
+                      steps = ("Execute unit tests",) + (("Execute GUI tests",) if os_name == "ubuntu-26.04" else ())
+                      passed("test-application", (os_name, "WITH_ASAN=0", "USE_NATIVE_AUDIO=1"), steps)
                       passed("test-application", (os_name, "WITH_ASAN=0", "USE_NATIVE_AUDIO=0"))
                       for mode in ("RADEV1", "RADEV2"):
                           passed("test-appimage-ubuntu", (os_name, mode), ("Sanity check RADE",))
                   for os_name in ("ubuntu-26.04", "ubuntu-26.04-arm"):
                       for san in ("WITH_ASAN=1", "WITH_UBSAN=1", "WITH_TSAN=1", "WITH_RTSAN=1"):
-                          passed("test-application", (os_name, san, "USE_NATIVE_AUDIO=1"), ("Execute unit tests", "Execute GUI tests"))
+                          steps = ("Execute unit tests",) + (("Execute GUI tests",) if os_name == "ubuntu-26.04" else ())
+                          passed("test-application", (os_name, san, "USE_NATIVE_AUDIO=1"), steps)
                   for fedora in ("42", "43"):
                       for mode in ("RADEV1", "RADEV2"):
                           passed("test-appimage-fedora", (fedora, mode), ("Sanity check RADE",))
