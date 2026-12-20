@@ -430,7 +430,9 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
         return AudioDeviceSpecification::GetInvalidDevice();
     }
 
-    AudioDeviceSpecification spec;
+    AudioDeviceSpecification spec{};
+    // Enumeration checks isValid() before adding the endpoint to its cache.
+    spec.deviceId = index;
     spec.name = wxString::FromUTF8(getUTF8String_(friendlyName.pwszVal));
     endpointName = spec.name;
     spec.apiName = "Windows WASAPI";
@@ -540,7 +542,7 @@ AudioDeviceSpecification WASAPIAudioEngine::getDeviceSpecification_(ComPtr<IMMDe
     CoTaskMemFree(streamFormat);
     PropVariantClear(&friendlyName);
 
-    return spec; // note: deviceId needs to be filled in by caller
+    return spec; // Default-device inspection uses index -1 until matched to the collection.
 }
 
 std::string WASAPIAudioEngine::getUTF8String_(LPWSTR str)

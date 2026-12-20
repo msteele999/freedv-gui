@@ -8,19 +8,62 @@
 #include <propsys.h>
 #include <future>
 #include <cstring>
-#include <mutex>
+#include <cstdio>
+#include <io.h>
 #include "logging/ulog.h"
+#include "logging/ulog_async.h"
 
 namespace {
-std::mutex logMutex;
-std::string capturedLogs;
-void captureLog(ulog_Event* event, void*)
+// Extra-output callbacks are disabled in the pinned logger. Capture its real
+// stderr sink and drain the async consumer before examining or restoring it.
+class LogCapture
 {
-    char text[4096] = {};
-    ulog_event_to_cstr(event, text, sizeof(text));
-    std::lock_guard<std::mutex> lock(logMutex);
-    capturedLogs += text;
-}
+public:
+    LogCapture() : file_(std::tmpfile())
+    {
+        ulog_async_flush();
+        std::fflush(stderr);
+        if (file_)
+        {
+            saved_ = _dup(_fileno(stderr));
+            if (saved_ >= 0 && _dup2(_fileno(file_), _fileno(stderr)) != 0)
+            {
+                _close(saved_);
+                saved_ = -1;
+            }
+        }
+    }
+    ~LogCapture()
+    {
+        restore_();
+        if (file_) std::fclose(file_);
+    }
+    LogCapture(const LogCapture&) = delete;
+    LogCapture& operator=(const LogCapture&) = delete;
+    bool isValid() const { return saved_ >= 0; }
+    bool read(std::string& text)
+    {
+        if (!restore_() || std::fseek(file_, 0, SEEK_SET) != 0) return false;
+        char buffer[4096];
+        size_t count = 0;
+        while ((count = std::fread(buffer, 1, sizeof(buffer), file_)) != 0)
+            text.append(buffer, count);
+        return std::ferror(file_) == 0;
+    }
+private:
+    bool restore_()
+    {
+        if (saved_ < 0) return false;
+        ulog_async_flush();
+        const bool flushed = std::fflush(stderr) == 0;
+        if (_dup2(saved_, _fileno(stderr)) != 0) return false;
+        _close(saved_);
+        saved_ = -1;
+        return flushed;
+    }
+    FILE* file_;
+    int saved_ = -1;
+};
 template<class Interface> struct FakeCom : Interface
 {
     ULONG references = 1;
@@ -99,15 +142,17 @@ struct Endpoint : FakeCom<IMMDevice>
 };
 struct Collection : FakeCom<IMMDeviceCollection>
 {
-    bool failCount = false;
+    bool failCount = false, failFirst = true;
     std::vector<ComPtr<IMMDevice>> devices;
     HRESULT STDMETHODCALLTYPE GetCount(UINT* count) override
-    { if (failCount) return E_FAIL; *count = static_cast<UINT>(devices.size() + 1); return S_OK; }
+    { if (failCount) return E_FAIL; *count = static_cast<UINT>(devices.size() + (failFirst ? 1 : 0)); return S_OK; }
     HRESULT STDMETHODCALLTYPE Item(UINT index, IMMDevice** value) override
     {
-        // First entry fails, so successful discovery requires continuing.
-        if (index == 0 || index > devices.size()) return E_FAIL;
-        *value = devices[index - 1].Get(); (*value)->AddRef(); return S_OK;
+        // Normally the first entry fails, so discovery must continue.
+        if (failFirst && index == 0) return E_FAIL;
+        const auto offset = index - (failFirst ? 1U : 0U);
+        if (offset >= devices.size()) return E_FAIL;
+        *value = devices[offset].Get(); (*value)->AddRef(); return S_OK;
     }
 };
 }
@@ -119,6 +164,15 @@ struct WASAPIAudioEngineTestAccess
         auto ready = done.get_future();
         engine.enqueue_([&]() { engine.inputDeviceList_ = devices; done.set_value(); });
         ready.get();
+    }
+    static AudioDeviceSpecification specification(WASAPIAudioEngine& engine, ComPtr<IMMDevice> device, int index)
+    {
+        std::promise<AudioDeviceSpecification> done;
+        auto ready = done.get_future();
+        engine.enqueue_([&]() {
+            done.set_value(engine.getDeviceSpecification_(device, IAudioEngine::AUDIO_ENGINE_IN, index, false));
+        });
+        return ready.get();
     }
 };
 namespace {
@@ -141,9 +195,12 @@ bool unrelatedFailuresDoNotPreventExplicitDeviceOrDisplayErrors()
     auto good = own<IMMDevice>(new Endpoint);
     list->devices.push_back(good);
     WASAPIAudioEngineTestAccess::collection(engine, collection);
+    LogCapture capture;
+    if (!capture.isValid()) return false;
     auto devices = engine.getAudioDeviceList(IAudioEngine::AUDIO_ENGINE_IN);
+    std::string capturedLogs;
+    if (!capture.read(capturedLogs)) return false;
     {
-        std::lock_guard<std::mutex> lock(logMutex);
         for (const auto* required : {"WASAPI enumeration: Item", "direction = capture", "index = 0",
                                      "name = unavailable", "hr = ", "name = Good", "Could not activate IAudioClient",
                                      "Could not get stream format"})
@@ -164,6 +221,26 @@ bool unrelatedFailuresDoNotPreventExplicitDeviceOrDisplayErrors()
     static_cast<Endpoint*>(good.Get())->failActivation = true;
     return !engine.getAudioDevice("Good", IAudioEngine::AUDIO_ENGINE_IN, 48000, 1) && errors.size() == 1;
 }
+bool endpointAtIndexZeroRemainsSelectable()
+{
+    WASAPIAudioEngine engine;
+    auto collection = own<IMMDeviceCollection>(new Collection);
+    auto* list = static_cast<Collection*>(collection.Get());
+    list->failFirst = false;
+    auto endpoint = own<IMMDevice>(new Endpoint);
+    list->devices.push_back(endpoint);
+    // Check the returned identity before enumeration can overwrite it.
+    for (int index : {0, 4})
+    {
+        const auto spec = WASAPIAudioEngineTestAccess::specification(engine, endpoint, index);
+        if (!spec.isValid() || spec.deviceId != index || spec.name != "Good") return false;
+    }
+    WASAPIAudioEngineTestAccess::collection(engine, collection);
+    const auto devices = engine.getAudioDeviceList(IAudioEngine::AUDIO_ENGINE_IN);
+    return devices.size() == 1 && devices[0].isValid() && devices[0].deviceId == 0 &&
+        devices[0].name == "Good" &&
+        engine.getAudioDevice("Good", IAudioEngine::AUDIO_ENGINE_IN, 48000, 1) != nullptr;
+}
 bool collectionFailureRemainsAnEngineError()
 {
     int errors = 0;
@@ -179,8 +256,8 @@ int main()
 {
     wxInitializer initializer;
     if (!initializer.IsOk()) return 1;
-    ulog_add_callback(captureLog, nullptr, LOG_TRACE);
     executeTestCase("unrelatedFailuresDoNotPreventExplicitDeviceOrDisplayErrors", unrelatedFailuresDoNotPreventExplicitDeviceOrDisplayErrors);
+    executeTestCase("endpointAtIndexZeroRemainsSelectable", endpointAtIndexZeroRemainsSelectable);
     executeTestCase("collectionFailureRemainsAnEngineError", collectionFailureRemainsAnEngineError);
     return testResult();
 }
