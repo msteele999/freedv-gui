@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import stat
