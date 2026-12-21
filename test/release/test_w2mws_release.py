@@ -8,6 +8,7 @@ import ast
 import base64
 import copy
 import json
+import importlib.util
 import os
 from pathlib import Path
 import types
@@ -37,6 +38,10 @@ def assembler():
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in constants
                                                for t in node.targets):
             exec(compile(ast.Module(body=[node], type_ignores=[]), "assembler-constants", "exec"), namespace)
+    spec = importlib.util.spec_from_file_location("release_verification", REPO / "scripts/release/verification.py")
+    contract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contract)
+    namespace["contract"] = contract
     return namespace
 
 
