@@ -17,7 +17,7 @@ PLATFORMS = ("windows", "linux")
 RELEASE_TEST = "test/release/test_w2mws_release.py"
 RELEASE_WORKFLOW = ".github/workflows/w2mws-release.yml"
 RELEASE_FILES = (
-    "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "scripts/release/NATIVE_MACOS.md",
+    "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "test/release/test_native_release_delivery.py", "scripts/release/NATIVE_MACOS.md",
     "scripts/release/verification.py", "test/release/test_verification_contract.py",
     "test/release/fixtures/original_verification.py",
     RELEASE_TEST, RELEASE_WORKFLOW, "test/release/test_ci_scope.py",
@@ -258,7 +258,7 @@ class ScopeStructure(unittest.TestCase):
                      ".github/workflows/cmake-windows.yml", ".github/workflows/cmake-linux.yml",
                      ".github/workflows/release-infrastructure-tests.yml", "scripts/release/verification.py",
                      "test/release/test_verification_contract.py", "test/release/fixtures/original_verification.py",
-                     "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "scripts/release/NATIVE_MACOS.md"):
+                     "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "test/release/test_native_release_delivery.py", "scripts/release/NATIVE_MACOS.md"):
             self.assertEqual(text.count("- '" + name + "'"), 2)
         self.assertIn("contents: read", text)
         self.assertIn("persist-credentials: false", text)
