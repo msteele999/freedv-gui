@@ -304,6 +304,33 @@ class Equivalence(unittest.TestCase):
                 self.assertEqual(len(report["installers"]), 4)
                 self.assertEqual(set(report["reference_evidence"]["linux"]), {"RADEV1", "RADEV2"})
 
+    def test_historical_metadata_never_downloads_or_grants_production_eligibility(self):
+        e = Evidence()
+        with patch.object(self.new, "collect", side_effect=AssertionError("must not download")), \
+             patch.object(self.new.subprocess, "run", side_effect=AssertionError("must not invoke transport")):
+            result = self.new.historical_metadata(CANDIDATE, "100", "200", api=e.api, list_all=e.list_all)
+        self.assertEqual(result["mode"], "historical_metadata")
+        self.assertEqual(result["payload_verification"], "not_performed")
+        self.assertFalse(result["production_eligible"])
+        self.assertNotEqual(result["schema"], "w2mws-ci-release-preflight")
+        self.assertEqual(len(result["installer_metadata"]), 4)
+        e.artifacts["100"][-1]["expired"] = True
+        with self.assertRaisesRegex(RuntimeError, "Expired"):
+            self.new.historical_metadata(CANDIDATE, "100", "200", api=e.api, list_all=e.list_all)
+
+    def test_full_production_preflight_still_verifies_all_eight_payloads(self):
+        e = Evidence(); downloads = []
+        def download(artifact, stream):
+            downloads.append(artifact["id"]); e.download(artifact, stream)
+        result = self.new.preflight(CANDIDATE, "100", "200", api=e.api, list_all=e.list_all, download_payload=download)
+        self.assertEqual(len(downloads), 8)
+        self.assertEqual(len(set(downloads)), 8)
+        self.assertEqual(result["schema"], "w2mws-ci-release-preflight")
+        first = e.artifacts["100"][0]
+        e.bytes[first["id"]] = b"changed payload"
+        with self.assertRaises(RuntimeError):
+            self.new.preflight(CANDIDATE, "100", "200", api=e.api, list_all=e.list_all, download_payload=e.download)
+
     def test_appimage_slice_and_inventory_failures_match(self):
         e = Evidence()
         with tempfile.TemporaryDirectory() as directory:

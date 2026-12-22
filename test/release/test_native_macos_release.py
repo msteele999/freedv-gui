@@ -390,10 +390,13 @@ class NativeOrchestration(unittest.TestCase):
             return "https://github.com/msteele999/freedv-gui.git"
         with patch.object(release, "observe", return_value=self.state["fixture_toolchain"]), patch.object(release, "validator"), \
              patch.object(release, "tag_identity"), patch.object(release, "release_record", return_value=published), \
-             patch.object(release, "command", side_effect=command), patch.object(native.contract, "preflight", return_value={"ci_artifact_references": {}}) as ci:
+             patch.object(release, "command", side_effect=command), patch.object(native.contract, "preflight", return_value={"ci_artifact_references": {}}) as ci, \
+             patch.object(native.contract, "historical_metadata", return_value={"status": "passed"}) as metadata:
             with self.assertRaisesRegex(RuntimeError, "Published"): release.inspect_preflight()
             ci.assert_not_called()
             report = release.inspect_preflight(historical=True)
+            metadata.assert_called_once()
+            ci.assert_not_called()
         self.assertFalse(report["release_eligibility"]["production_eligible"])
         self.assertTrue(report["release_eligibility"]["published"])
         self.assertFalse(release.checkout.exists())
@@ -404,7 +407,8 @@ class NativeOrchestration(unittest.TestCase):
                      "--candidate", "a" * 40, "--source", "unused", "--packaging-env", "unused", "--dylibbundler", "unused",
                      "--validator-dir", "unused", "--automation-revision", "b" * 40, "--windows-run-id", "1", "--linux-run-id", "2"]
         with patch.object(native, "setup_inputs", return_value=self.state["inputs"]), \
-             patch.object(native.Release, "inspect_preflight", return_value={"release_eligibility": {"production_eligible": False}}) as inspect, \
+             patch.object(native.Release, "inspect_preflight", return_value={"status": "passed", "release_eligibility": {"production_eligible": False}}) as inspect, \
+             patch.object(native, "inspection_log", return_value=self.base / "inspection.log"), \
              patch.object(native.Release, "execute", side_effect=AssertionError("must not build")), \
              patch.object(native.Release, "save", side_effect=AssertionError("must not checkpoint")), redirect_stdout(io.StringIO()):
             native.main(arguments)
@@ -421,6 +425,112 @@ class NativeOrchestration(unittest.TestCase):
         for changed in (dict(observed, CXX="/approved/toolchain/clang"), dict(observed, CXX_sha256="b" * 64),
                         dict(observed, sdkroot="/other/sdk"), dict(observed, unreviewed_setting=True)):
             self.assertFalse(native.compatible_toolchain(old, changed))
+
+
+    def test_get_transient_retry_and_clean_download_restart(self):
+        runner = native.Runner(self.workspace / "logs/network.log", {})
+        attempt = []
+        with tempfile.TemporaryFile() as output:
+            def transfer(args, **kwargs):
+                attempt.append(kwargs["timeout"])
+                self.assertEqual(output.tell(), 0)
+                self.assertEqual(output.read(), b""); output.seek(0)
+                output.write(b"partial" if len(attempt) == 1 else b"complete")
+                output.flush()
+                if len(attempt) == 1: raise native.github_failure("read: connection reset by peer")
+                return ""
+            with patch.object(runner, "_run_once", side_effect=transfer), patch.object(native.time, "sleep") as sleep, redirect_stdout(io.StringIO()):
+                runner.run(["gh", "api", "repos/example/artifact/zip"], output=output)
+            output.seek(0); self.assertEqual(output.read(), b"complete")
+        self.assertEqual(len(attempt), 2)
+        self.assertTrue(all(0 < value <= 120 for value in attempt))
+        sleep.assert_called_once_with(2)
+
+    def test_get_retry_exhaustion_is_bounded_and_concise(self):
+        runner = native.Runner(self.workspace / "logs/network.log", {})
+        with patch.object(runner, "_run_once", side_effect=native.github_failure("gh: request failed (HTTP 503)")) as command, \
+             patch.object(native.time, "sleep") as sleep, redirect_stdout(io.StringIO()) as console:
+            with self.assertRaisesRegex(RuntimeError, "after 3 attempt"):
+                runner.run(["gh", "api", "repos/example/jobs"])
+        self.assertEqual(command.call_count, 3)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [2, 5])
+        self.assertTrue(all(0 < c.kwargs["timeout"] <= 45 for c in command.call_args_list))
+        self.assertLess(len(console.getvalue()), 1500)
+        self.assertIn("attempt 3 failed", runner.log.read_text())
+
+    def test_nonretryable_errors_and_write_commands_never_retry(self):
+        runner = native.Runner(self.workspace / "logs/network.log", {})
+        for text in ("gh: HTTP 401", "gh: HTTP 403", "gh: HTTP 404", "gh: HTTP 422", "unknown local error"):
+            with patch.object(runner, "_run_once", side_effect=native.github_failure(text)) as command:
+                with redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError): runner.run(["gh", "api", "repos/example/jobs"])
+            self.assertEqual(command.call_count, 1)
+        for args in (["gh", "api", "-X", "POST", "dispatches"], ["gh", "api", "--method=PATCH", "releases/1"],
+                     ["gh", "api", "endpoint", "-f", "body=value"], ["gh", "api", "endpoint", "--input", "payload.json"],
+                     ["gh", "release", "upload", "tag", "file"], ["gh", "release", "create", "tag"], ["cmake", "--build", "fixture"]):
+            with patch.object(runner, "_run_once", side_effect=native.GitHubReadFailure("connection reset", True)) as command:
+                with self.assertRaises(RuntimeError): runner.run(args)
+            command.assert_called_once()
+            self.assertNotIn("timeout", command.call_args.kwargs)
+
+    def test_deterministic_payload_validation_failure_never_retries(self):
+        runner = native.Runner(self.workspace / "logs/network.log", {})
+        with patch.object(runner, "_run_once", side_effect=RuntimeError("SHA256 mismatch")) as command:
+            with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "SHA256"):
+                runner.run(["gh", "api", "artifact"])
+        command.assert_called_once()
+
+    def test_total_get_deadline_stops_retries(self):
+        runner = native.Runner(self.workspace / "logs/network.log", {})
+        with patch.object(native.time, "monotonic", side_effect=[0, 0, 149]), \
+             patch.object(runner, "_run_once", side_effect=native.GitHubReadFailure("timeout", True)) as command, \
+             patch.object(native.time, "sleep") as sleep, redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, "deadline exceeded"):
+                runner.run(["gh", "api", "metadata"])
+        command.assert_called_once(); sleep.assert_not_called()
+
+    def test_failed_inspection_keeps_diagnostics_without_dumping_api_responses(self):
+        log = self.base / "durable-inspection.log"
+        arguments = ["preflight", "--historical", "--release-number", "27", "--workspace", str(self.base / "inspection"),
+                     "--candidate", "a" * 40, "--source", "unused", "--packaging-env", "unused", "--dylibbundler", "unused",
+                     "--validator-dir", "unused", "--automation-revision", "b" * 40, "--windows-run-id", "1", "--linux-run-id", "2"]
+        def failed(*_):
+            log.write_text('RAW_API_RESPONSE:' + 'x' * 100000)
+            raise RuntimeError("GET jobs failed after 3 attempts: connection reset")
+        from contextlib import redirect_stderr
+        with patch.object(native, "inspection_log", return_value=log), patch.object(native, "setup_inputs", return_value=self.state["inputs"]), \
+             patch.object(native.Release, "inspect_preflight", side_effect=failed), redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            with self.assertRaises(RuntimeError): native.main(arguments)
+        self.assertTrue(log.exists()); self.assertIn("RAW_API_RESPONSE", log.read_text())
+        self.assertNotIn("RAW_API_RESPONSE", out.getvalue()+err.getvalue())
+        self.assertLess(len(out.getvalue()+err.getvalue()), 1500)
+        self.assertIn(str(log), err.getvalue())
+
+    def test_inspection_log_is_unique_and_retained_outside_workspace(self):
+        with patch.object(native.Path, "home", return_value=self.base):
+            first = native.inspection_log(); second = native.inspection_log()
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.is_file() and second.is_file())
+        self.assertFalse(first.is_relative_to(self.workspace))
+        self.assertEqual(first.stat().st_mode & 0o777, 0o600)
+
+
+    def test_get_process_deadline_terminates_the_command(self):
+        import types
+        class Process:
+            pid = 99999999
+            stdout = io.BytesIO()
+            stderr = io.BytesIO()
+            def poll(self): return None
+            def wait(self, **kwargs): return 0
+        from unittest.mock import MagicMock
+        selector = MagicMock(); selector.get_map.return_value = {"open": True}; selector.select.return_value = []
+        runner = native.Runner(self.workspace / "logs/deadline.log", {})
+        with patch.object(native.subprocess, "Popen", return_value=Process()), \
+             patch.object(native.selectors, "DefaultSelector", return_value=selector), \
+             patch.object(native.time, "monotonic", side_effect=[0, 1]), patch.object(native.os, "killpg") as terminate, redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(native.GitHubReadFailure, "deadline exceeded"):
+                runner._run_once(["gh", "api", "metadata"], timeout=0.1)
+        terminate.assert_called_once_with(99999999, native.signal.SIGTERM)
 
 
 if __name__ == "__main__": unittest.main()

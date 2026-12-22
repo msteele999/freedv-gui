@@ -32,10 +32,21 @@ the candidate identity or make old artifacts products of the new statistics comm
 
 The reviewed orchestrator is documented in
 [scripts/release/NATIVE_MACOS.md](../scripts/release/NATIVE_MACOS.md). It separates
-read-only `preflight`, build/resume, human `attest`, native `validate`, approved
+read-only `preflight` (historical metadata only with `--historical`), build/resume, human `attest`, native `validate`, approved
 `stage` and approved `dispatch`. Preflight does not start checkout/configuration/
 build/package stages. `--historical` permits inspecting a published target but
-never marks it production eligible. Production builds reject published targets.
+never marks it production eligible. It reports `mode=historical_metadata` and
+`payload_verification=not_performed`, checking prerequisites, candidate/tag,
+required CI jobs and installer/reference artifact metadata without payload
+downloads. Production preflight and assembly retain full download/digest/format
+verification. Production builds reject published targets.
+
+Native GitHub GETs have at most three bounded attempts; writes and builds are
+never automatically retried. Inspection summaries are compact; detailed logs
+remain in the Mac user's `Library/Logs/FreeDV-W2MWS/native-release-preflight`
+directory. Historical metadata is not a production preflight pass or a cache
+substitute for verified payload bytes. See NATIVE_MACOS.md for deadlines and
+recovery details.
 
 Use Xcode 16.4 and SDK 15.5 explicitly, including SDKROOT and CMAKE_OSX_SYSROOT;
 preserve compiler invocation aliases and the native Homebrew environment. The

@@ -40,11 +40,20 @@ commit. The application candidate and automation revision are separate inputs.
 
 `preflight` accepts the same explicit inputs as `prepare`. It observes native
 prerequisites and verifies the candidate counter, canonical source origin,
-existing local/remote tag, complete CI verification and artifact bytes. It does
+existing local/remote tag and complete required CI job/step matrices. With
+`--historical`, it checks installer/reference inventories and fresh artifact
+metadata only: repository/run/source identity, declared digest, size and expiry.
+It does not download installer or reference payloads. Without `--historical`,
+full production preflight still downloads and verifies all eight payloads,
+including size, SHA256, archive/installer format and final freshness checks. It does
 not create the prospective workspace or any production checkpoint, clone a
 checkout, configure dependencies, compile, package, validate a native build or
-write to GitHub. Artifact downloads and command logs use disposable scratch
-storage; redirect/tee the console if an inspection record is needed.
+write to GitHub. Production artifact downloads use disposable scratch storage. Detailed command
+and API-response logs are retained under
+`~/Library/Logs/FreeDV-W2MWS/native-release-preflight/inspection-*/inspection.log`,
+in unique private directories. The console prints that durable location and a
+compact final summary; failures do not dump raw API responses. Logs are not
+automatically deleted or used as a historical evidence cache.
 
 ```bash
 python3 -B scripts/release/native_macos_release.py preflight \
@@ -66,9 +75,13 @@ checkout while the script's own Git revision supplies the trusted automation.
 
 Historical mode inspects original source/CI evidence and current prerequisites;
 it does not establish historical build causality or assert fresh native testing.
-It always reports `production_eligible=false`, even if the inspection passes.
-It does not require 20 GB of production-build free space, although temporary CI
-downloads still need space. Published targets are rejected in production
+It explicitly reports `mode=historical_metadata`,
+`payload_verification=not_performed` and `production_eligible=false`, even if
+inspection passes. Metadata indicates API-reported availability; it does not
+prove that payload bytes can be downloaded, have a matching hash, or are valid
+installers. Historical records never substitute for production verification.
+It does not require 20 GB of production-build free space; local diagnostics still
+need space. No historical evidence caching or payload reuse is introduced. Published targets are rejected in production
 preflight and before `prepare` can reach checkout/build stages. Omit
 `--historical` to check future production-build eligibility; this is still not a
 native-validation or release-delivery approval. There is no historical build or
@@ -369,3 +382,27 @@ the already published `.26` release. Historical validation plus simulated
 orchestration is partial integration evidence, not proof of a fresh automated
 native build. Native compiler/linker, packaging and GitHub write integration
 still require supervised execution at the next appropriate release boundary.
+
+
+## Native GitHub GET reliability
+
+The native orchestrator's GitHub GET transport uses at most three total attempts,
+with backoff of 2 and 5 seconds. Metadata requests have a 45-second per-attempt
+limit and 150-second overall budget; downloads have 120-second per-attempt limits
+and a 370-second overall budget. Process termination has bounded cleanup waits.
+Interrupted downloads restart from empty temporary output; all subsequent size,
+digest, format and provenance checks remain mandatory.
+
+Only recognized transient connection interruptions/timeouts, temporary name
+resolution failures and HTTP 408/429/500/502/503/504 are retried. Authentication,
+permission, not-found and other deterministic failures stop. Validation failures
+never cause retry. Builds, release mutations/uploads and dispatch POSTs are never
+automatically retried. This does not change the assembler's verification policy
+or its independent transport, or the standalone shared verifier's transport.
+
+Console messages identify operation, attempt count, bounded backoff and failure
+category. Complete stdout/stderr and attempt diagnostics stay in the retained
+local log, not the console. Protect those logs when sharing them. A failed
+inspection remains failed; re-run only the appropriate inspection after resolving
+its reported cause. Historical metadata inspection does not need another full
+installer download attempt.

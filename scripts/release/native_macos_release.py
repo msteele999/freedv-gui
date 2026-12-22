@@ -103,6 +103,34 @@ def locked(workspace):
         os.close(descriptor)
 
 
+class GitHubReadFailure(RuntimeError):
+    def __init__(self, summary, transient):
+        super().__init__(summary)
+        self.transient = transient
+
+
+def github_failure(stderr):
+    http = re.search(r"HTTP(?:/[^ ]+)?[ :]+(\d{3})", stderr, re.IGNORECASE)
+    if http:
+        status = int(http[1])
+        return GitHubReadFailure(f"HTTP {status}", status in (408, 429, 500, 502, 503, 504))
+    for pattern, label in ((r"connection reset|connection aborted|unexpected EOF|TLS handshake timeout", "connection interrupted"),
+                           (r"i/o timeout|context deadline exceeded|timed out|timeout awaiting|client\.timeout exceeded", "network timeout"),
+                           (r"temporary failure in name resolution|temporary network failure", "temporary network failure")):
+        if re.search(pattern, stderr, re.IGNORECASE): return GitHubReadFailure(label, True)
+    return GitHubReadFailure("request failed; inspect retained diagnostics", False)
+
+
+def is_github_get(args):
+    if args[:2] != ["gh", "api"]: return False
+    for i, arg in enumerate(args):
+        if arg in ("--input", "-f", "-F", "--field", "--raw-field") or arg.startswith(("--input=", "--field=", "--raw-field=", "-f", "-F")): return False
+        if arg in ("--method", "-X") and (i + 1 == len(args) or args[i + 1].upper() != "GET"): return False
+        if arg.startswith("--method=") and arg != "--method=GET": return False
+        if arg.startswith("-X") and arg not in ("-X", "-XGET"): return False
+    return True
+
+
 class Runner:
     """Drain both streams, retain complete logs, and print periodic progress."""
     def __init__(self, log, env, lock_fd=None):
@@ -110,9 +138,36 @@ class Runner:
 
     def run(self, args, *, cwd=None, capture=False, output=None):
         args = [str(arg) for arg in args]
+        if not is_github_get(args): return self._run_once(args, cwd=cwd, capture=capture, output=output)
+        per_attempt, total = (120, 370) if output is not None else (45, 150)
+        deadline = time.monotonic() + total
+        for attempt in range(1, 4):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0: raise RuntimeError(f"GitHub GET deadline exceeded; log: {self.log}")
+            if output is not None:
+                output.seek(0); output.truncate(0); output.flush()
+            with self.log.open("ab") as log:
+                log.write(f"\nGET attempt {attempt}/3; timeout={min(per_attempt, remaining):.1f}s\n".encode())
+            print(f"  GitHub GET attempt {attempt}/3: {args[-1]}", flush=True)
+            try:
+                return self._run_once(args, cwd=cwd, capture=capture, output=output, timeout=min(per_attempt, remaining))
+            except GitHubReadFailure as error:
+                with self.log.open("ab") as log: log.write(f"GET attempt {attempt} failed: {error}; transient={error.transient}\n".encode())
+                if not error.transient or attempt == 3:
+                    raise RuntimeError(f"GitHub GET failed after {attempt} attempt(s): {error}. Check connectivity/access and retry inspection. Log: {self.log}") from error
+                delay = (2, 5)[attempt - 1]
+                if time.monotonic() + delay >= deadline: raise RuntimeError(f"GitHub GET deadline exceeded after {attempt} attempt(s). Log: {self.log}") from error
+                print(f"  Transient GET failure: {error}; retrying in {delay}s", flush=True)
+                time.sleep(delay)
+            except OSError as error:
+                raise RuntimeError(f"GitHub GET failed after {attempt} attempt(s): local request I/O failed ({type(error).__name__}). Inspect tooling/storage. Log: {self.log}") from error
+
+    def _run_once(self, args, *, cwd=None, capture=False, output=None, timeout=None):
+        args = [str(arg) for arg in args]
         print("  " + shlex.join(args), flush=True)
         started = time.monotonic()
         captured = bytearray()
+        stderr_tail = bytearray()
         with self.log.open("ab") as log:
             log.write(("\n[" + utc() + "] " + shlex.join(args) + "\n").encode())
             proc = subprocess.Popen(args, cwd=cwd, env=self.env, stdout=output or subprocess.PIPE,
@@ -124,6 +179,8 @@ class Runner:
             heartbeat, exited = started, None
             try:
                 while selector.get_map() or proc.poll() is None:
+                    if timeout is not None and time.monotonic() - started >= timeout:
+                        raise GitHubReadFailure("network operation deadline exceeded", True)
                     for key, _ in selector.select(timeout=1):
                         data = os.read(key.fileobj.fileno(), 65536)
                         if not data:
@@ -133,6 +190,8 @@ class Runner:
                         log.write(data)
                         log.flush()
                         if capture and key.data == "stdout": captured.extend(data)
+                        if key.data == "stderr":
+                            stderr_tail.extend(data); del stderr_tail[:-32768]
                     now = time.monotonic()
                     if now - heartbeat >= 10:
                         print(f"  Still running ({now - started:.0f}s); log: {self.log}", flush=True)
@@ -142,6 +201,7 @@ class Runner:
                         require(now - exited < 5, "Command exited with undrained child output; inspect the log")
                 code = proc.wait()
                 log.write(f"\n[exit={code}, elapsed={time.monotonic() - started:.2f}s]\n".encode())
+                if code != 0 and timeout is not None: raise github_failure(stderr_tail.decode("utf-8", errors="replace"))
                 require(code == 0, f"Command failed (exit {code}): {shlex.join(args)}. See {self.log}")
             except BaseException:
                 try: os.killpg(proc.pid, signal.SIGTERM)
@@ -338,7 +398,9 @@ class Release:
         raise RuntimeError("Too many nested annotated tags")
 
     def inspect_preflight(self, historical=False):
+        print("Inspecting native prerequisites and toolchain...", flush=True)
         self.state["toolchain"] = self.observe()
+        print("Verifying validator, candidate and existing tag identity...", flush=True)
         self.tag_identity()
         eligibility = self.release_eligibility(historical)
         self.validator()
@@ -352,12 +414,15 @@ class Release:
         require(minimum and observed and tuple(map(int, observed[1].split("."))) >= tuple(map(int, minimum[1].split("."))),
                 "Installed CMake does not meet the candidate minimum; provision a compatible version explicitly")
         self.tag_identity()
-        print("Verifying complete CI evidence; downloads are inspected, never executed.", flush=True)
+        print("Inspecting CI metadata only (no payload downloads)..." if historical else "Verifying complete CI evidence; downloads are inspected, never executed.", flush=True)
         def download(artifact, stream):
             print(f"  Checking artifact {artifact['id']}: {artifact['name']}", flush=True)
             self.runner.run(["gh", "api", "--hostname", "github.com", f"repos/{contract.REPO}/actions/artifacts/{artifact['id']}/zip"], output=stream)
-        report = contract.preflight(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"],
-                                    api=self.api, list_all=self.list_all, download_payload=download)
+        if historical:
+            report = contract.historical_metadata(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"], api=self.api, list_all=self.list_all)
+        else:
+            report = contract.preflight(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"],
+                                        api=self.api, list_all=self.list_all, download_payload=download)
         report["release_eligibility"] = eligibility
         report["prerequisites"] = self.state["toolchain"]
         return report
@@ -1090,6 +1155,17 @@ def accept_automation(release, revision=None):
         release.save()
 
 
+def inspection_log():
+    root = Path.home() / "Library/Logs/FreeDV-W2MWS/native-release-preflight"
+    require(not root.is_symlink(), "Inspection log directory must not be a symlink")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    directory = Path(tempfile.mkdtemp(prefix="inspection-", dir=root))
+    path = directory / "inspection.log"
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    os.close(descriptor)
+    return path
+
+
 def setup_inputs(args, workspace):
     require(platform.system() == "Darwin" and platform.machine() == "arm64", "Use native ARM64 Python on macOS")
     if not getattr(args, "historical", False):
@@ -1155,21 +1231,25 @@ def main(argv=None):
     require(not requested.is_symlink(), "Workspace must not be a symlink")
     workspace = requested.resolve()
     if args.command == "preflight":
-        inputs = setup_inputs(args, workspace)
         started = time.monotonic()
-        # Scratch output only. No workspace, checkout, state, configuration or package is created.
-        with tempfile.TemporaryDirectory(prefix="w2mws-prerequisite-inspection-") as scratch:
+        log = inspection_log()
+        print(f"Detailed inspection diagnostics: {log}", flush=True)
+        try:
+            inputs = setup_inputs(args, workspace)
             release = Release(workspace, {"inputs": inputs})
-            log = Path(scratch) / "inspection.log"
             release.runner = Runner(log, release.environment())
-            try:
-                report = release.inspect_preflight(args.historical)
-                print(json.dumps({"inspection": report, "elapsed_seconds": round(time.monotonic() - started, 3),
-                    "workspace_created": False, "build_started": False,
-                    "inspection_scope": "Prerequisites/source/tag/CI only; no native validation or delivery has occurred"}, indent=2))
-            except BaseException:
-                if log.exists(): print(log.read_text(errors="replace"), file=sys.stderr)
-                raise
+            report = release.inspect_preflight(args.historical)
+            summary = {"mode": "historical_metadata" if args.historical else "production_preflight",
+                "status": report["status"], "payload_verification": "not_performed" if args.historical else "passed",
+                "production_eligible": report["release_eligibility"]["production_eligible"],
+                "candidate": inputs["candidate"], "ci_runs": report.get("ci_runs", {}),
+                "elapsed_seconds": round(time.monotonic() - started, 3), "diagnostic_log": str(log),
+                "workspace_created": False, "build_started": False}
+            print(json.dumps(summary, indent=2))
+        except BaseException as error:
+            with log.open("a", encoding="utf-8") as diagnostics: diagnostics.write(f"\nInspection failed: {type(error).__name__}: {error}\n")
+            print(f"Inspection failed: {error}. Detailed diagnostics retained: {log}", file=sys.stderr)
+            raise
         return
     if args.command == "prepare":
         inputs = setup_inputs(args, workspace)

@@ -272,6 +272,36 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique)
 
 
+def historical_metadata(candidate, windows_run_id, linux_run_id, *, api, list_all):
+    """Historical inspection only. Never downloads or attests payload bytes."""
+    same_source(candidate, candidate)
+    specs = (("windows", str(windows_run_id), "cmake-windows.yml"),
+             ("linux", str(linux_run_id), "cmake-linux.yml"))
+    require(all(re.fullmatch(r"[1-9][0-9]*", value) for _, value, _ in specs), "Run IDs must be positive decimal integers")
+    require(len({value for _, value, _ in specs}) == 2, "Duplicate workflow run IDs")
+    runs, verification, chosen, references = {}, {}, {}, {}
+    for platform, run_id, workflow in specs:
+        runs[platform], verification[platform] = validate_ci_run(platform, run_id, workflow, candidate, api, list_all)
+        artifacts = list_all(f"actions/runs/{run_id}/artifacts", "artifacts")
+        chosen.update(select_installers(platform, artifacts, runs[platform]))
+        references[platform] = {mode: reference_artifact(artifacts, mode) for mode in ("RADEV1", "RADEV2")}
+    require_inventory(chosen, {"windows-x86_64", "windows-arm64", "linux-x86_64", "linux-arm64"})
+    for platform, run_id, workflow in specs:
+        current, _ = validate_ci_run(platform, run_id, workflow, candidate, api, list_all)
+        require(all(current[k] == runs[platform][k] for k in ("id", "head_sha", "run_attempt", "workflow_id", "path")), "CI run changed during inspection")
+    for artifact in list(chosen.values()) + [a for modes in references.values() for a in modes.values()]:
+        run = next(run for run in runs.values() if run["id"] == artifact["workflow_run"]["id"])
+        validate_artifact(artifact, run)
+        current = api(f"actions/artifacts/{artifact['id']}")
+        validate_artifact(current, run)
+        require(all(current[k] == artifact[k] for k in ("name", "digest", "size_in_bytes")), "Artifact changed during inspection")
+    return {"schema": "w2mws-historical-ci-metadata", "schema_version": 1,
+            "mode": "historical_metadata", "status": "passed", "payload_verification": "not_performed",
+            "production_eligible": False, "repository": REPO, "candidate_commit": candidate,
+            "ci_runs": {p: {k: run[k] for k in ("id", "head_sha", "run_attempt", "workflow_id", "path")} for p, run in runs.items()},
+            "verification": verification, "installer_metadata": chosen, "reference_metadata": references}
+
+
 def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, download_payload=None):
     """Read-only remote checks; downloads use disposable local temporary files.
 
