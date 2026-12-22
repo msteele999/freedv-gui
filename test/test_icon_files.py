@@ -93,7 +93,8 @@ check(re.search(r"<key>CFBundleIconFile</key>\s*<string>\$\{MACOSX_BUNDLE_ICON_F
       "info.plist.in doesn't name freedv.icns (CFBundleIconFile)")
 cmake = read("src", "CMakeLists.txt").decode()
 check(re.search(r'MACOSX_BUNDLE_ICON_FILE "freedv"', cmake), "src/CMakeLists.txt doesn't call the icon file freedv")
-check(re.search(r"set\(RES_FILES freedv\.icns Assets\.car\)", cmake),
+resources = re.search(r"set\(RES_FILES\s+([^)]*)\)", cmake)
+check(resources and {"freedv.icns", "Assets.car"}.issubset(resources[1].split()),
       "src/CMakeLists.txt doesn't put freedv.icns and Assets.car in the app bundle")
 
 # Linux: the desktop files name the icon that's installed (as freedv.png).

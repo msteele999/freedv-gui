@@ -16,7 +16,7 @@ def release(app):
     value = app.get("releaseNotes.content")["value"]
     first = value.splitlines()[0]
     check(first.startswith("# What's New in FreeDV W2MWS."), "Embedded release title missing")
-    check("One Client. Both RADE Modes." in value and "Mark" in value, "Embedded notes incomplete")
+    check("FreeDV 3.0.0, with Both RADE Modes" in value and "Mark" in value, "Embedded notes incomplete")
     return int(first.rsplit(".", 1)[1])
 
 

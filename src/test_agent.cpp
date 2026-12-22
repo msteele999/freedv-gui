@@ -926,6 +926,15 @@ yyjson_mut_val* TestAgent::describeWindow_(yyjson_mut_doc* doc, wxWindow* window
     yyjson_mut_arr_add_int(doc, sizeArray, clientSize.GetWidth());
     yyjson_mut_arr_add_int(doc, sizeArray, clientSize.GetHeight());
     yyjson_mut_obj_add_val(doc, obj, "clientSize", sizeArray);
+    // Button geometry used by the running-session PTT layout regression.
+    if (wxDynamicCast(window, wxButton) != nullptr)
+    {
+        const auto best = window->GetBestSize();
+        auto* bestArray = yyjson_mut_arr(doc);
+        yyjson_mut_arr_add_int(doc, bestArray, best.GetWidth());
+        yyjson_mut_arr_add_int(doc, bestArray, best.GetHeight());
+        yyjson_mut_obj_add_val(doc, obj, "bestSize", bestArray);
+    }
 
     if (auto topLevel = wxDynamicCast(window, wxTopLevelWindow))
     {

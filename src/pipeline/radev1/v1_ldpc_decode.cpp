@@ -139,17 +139,17 @@ LDPCDecodeResult ldpc_decode(const RADE_COMP* syms,
         //
         for (int i = 0; i < 56; i++) {
             const auto& ce = graph.check_edges[i];
-            const int   nd = (int)ce.size();
+            const int   degree = (int)ce.size();
 
             int sign = 1;
             float sum = 0;
-            for (int k = 0; k < nd; k++) {
+            for (int k = 0; k < degree; k++) {
                 const float v = m_vc[ce[k]];
                 sign *= (v >= 0.0f) ? 1 : -1;
                 sum += std::max(0.0f, phi(std::abs(v)));
             }
 
-            for (int k = 0; k < nd; k++) {
+            for (int k = 0; k < degree; k++) {
                 const float v = m_vc[ce[k]];
                 int inv_sign = (v >= 0.0f) ? 1 : -1;
                 m_cv[ce[k]] = std::clamp(inv_sign * sign * std::max(0.0f, phi(sum - phi(std::abs(v)))), -LLR_MAX, LLR_MAX);

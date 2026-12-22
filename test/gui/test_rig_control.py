@@ -706,8 +706,8 @@ def test_ptt_test_while_running():
             app.set_value("settings.notebook", "Radio")
             check_equal(app.get("settings.runningNoteRadio")["shown"], True, "The Radio tab's running note shown")
             button = app.get("settings.buttonTestPTT")
-            check(button["size"][1] >= button["bestSize"][1],
-                  "Test PTT squeezed: %d pixels high, needs %d" % (button["size"][1], button["bestSize"][1]))
+            check(button["rect"][3] >= button["bestSize"][1],
+                  "Test PTT squeezed: %d pixels high, needs %d" % (button["rect"][3], button["bestSize"][1]))
 
             # Keyed for a second, and let go, without FreeDV itself
             # transmitting or stopping.
