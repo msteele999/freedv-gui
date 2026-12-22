@@ -13,7 +13,7 @@
     "rade_v1_text.cpp": {
       "source_path": "src/pipeline/rade_text.cpp",
       "source_sha256": "1079d4311e6e2a7cbb5bf5cf0245cccfaf73904d2587e283f3da65ee019a8939",
-      "vendored_sha256": "c29bf497bca8c79425ade566c21006c4f04f88426d3554063e9bdc510d540116"
+      "vendored_sha256": "1247ac1da1a5056a3c33f039e737e9edf4b589c9ab1fd5b1a71924500fcb639e"
     },
     "rade_v1_text.h": {
       "source_path": "src/pipeline/rade_text.h",

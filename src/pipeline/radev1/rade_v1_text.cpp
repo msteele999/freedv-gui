@@ -466,7 +466,7 @@ void rade_v1_text_rx(rade_v1_text_t ptr, const float *syms, int symSize)
         {
             // Called outside the lock: the callback is application code and may
             // come back into the rade_v1_text API.
-            cbFn(obj, &decodedStr[RADE_V1_TEXT_CRC_LENGTH], strlen(&decodedStr[RADE_V1_TEXT_CRC_LENGTH]), cbState);
+            cbFn(ptr, &decodedStr[RADE_V1_TEXT_CRC_LENGTH], strlen(&decodedStr[RADE_V1_TEXT_CRC_LENGTH]), cbState);
         }
     }
 }
