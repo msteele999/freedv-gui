@@ -1,4 +1,4 @@
-# What's New in FreeDV W2MWS.26
+# What's New in FreeDV W2MWS.27
 
 ## One Client. Both RADE Modes.
 

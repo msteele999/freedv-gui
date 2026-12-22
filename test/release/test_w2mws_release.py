@@ -12,6 +12,10 @@ import importlib.util
 import os
 from pathlib import Path
 import types
+import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -204,13 +208,66 @@ class RetainedEvidence(unittest.TestCase):
             self.assertEqual(ref, CANDIDATE)
             name = prefix.removeprefix("contents/")
             self.assertIn(name, ("CMakeLists.txt", "cmake/wxWidgets-Direct2D-color-font.patch"))
-            return {"encoding": "base64", "content": base64.b64encode((REPO / name).read_bytes()).decode()}
+            source = (REPO / name).read_bytes()
+            if name == "CMakeLists.txt":
+                # This mocked API represents candidate .26, never the current
+                # working tree's release number. Retain historical replay semantics.
+                source = re.sub(rb"set\(W2MWS_RELEASE_NUMBER [0-9]+\)",
+                                b"set(W2MWS_RELEASE_NUMBER 26)", source)
+            return {"encoding": "base64", "content": base64.b64encode(source).decode()}
 
         # This checks manifest compatibility only. No DMG is downloaded, created,
         # mounted, executed or claimed verified by this test.
         dmg = types.SimpleNamespace(name=spec["dmg"], stat=lambda: types.SimpleNamespace(st_size=manifest["dmg"]["size"]))
         with patch.dict(self.ns, api=source_api, sha256=lambda _: spec["sha256"], validate_installer=lambda *_: None):
             self.ns["validate_local_manifest"](spec, path, dmg)
+
+
+class ProductionApplicationIdentity(unittest.TestCase):
+    def test_identity_separators_and_historical_development_suffix(self):
+        cmake = shutil.which("cmake")
+        self.assertIsNotNone(cmake, "CMake is required for identity-generator regression checks")
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "identity.cmake"
+            script.write_text('include("' + (REPO / "cmake/BuildIdentity.cmake").as_posix() + '")\n'
+                              'file(WRITE "${OUTPUT}" "${FREEDV_DISPLAY_VERSION}\\n${FREEDV_RELEASE_TAG}\\n")\n',
+                              encoding="utf-8")
+            for suffix, number, expected in [("", 27, "3.0.0-W2MWS.27"),
+                                              ("dev", 27, "3.0.0-dev-W2MWS.27"),
+                                              ("dev", 26, "3.0.0-dev-W2MWS.26")]:
+                output = Path(directory) / "identity.txt"
+                subprocess.run([cmake, "-DFreeDV_VERSION=3.0.0", f"-DFREEDV_VERSION_TAG={suffix}",
+                                f"-DW2MWS_RELEASE_NUMBER={number}", f"-DOUTPUT={output}", "-P", str(script)],
+                               check=True, capture_output=True, text=True)
+                self.assertEqual(output.read_text().splitlines(), [expected, "v" + expected])
+                self.assertNotIn("--", expected)
+
+    def test_current_production_profile_has_no_implicit_expiration(self):
+        source = (REPO / "CMakeLists.txt").read_text()
+        self.assertIn('set(PROJECT_VERSION 3.0.0)', source)
+        self.assertIn('set(W2MWS_RELEASE_NUMBER 27)', source)
+        self.assertIn('set(FREEDV_VERSION_TAG "")', source)
+        self.assertNotIn('add_definitions(-DUNOFFICIAL_RELEASE)', source)
+        bundle = (REPO / "src/CMakeLists.txt").read_text()
+        self.assertIn('set(FREEDV_BUNDLE_RELEASE_VERSION "${FREEDV_DISPLAY_VERSION}")', bundle)
+        self.assertIn('"${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${W2MWS_RELEASE_NUMBER}"', bundle)
+        for value in ['"FreeDV W2MWS"', '"org.freedv.w2mws"', '"FreeDV-W2MWS"']:
+            self.assertIn(value, source)
+
+
+class ReleaseStatisticsTagCompatibility(unittest.TestCase):
+    def test_production_and_historical_classification(self):
+        spec = importlib.util.spec_from_file_location("release_stats_identity_test", REPO / "scripts/release_stats.py")
+        stats = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stats)
+        for tag, expected in [("v3.0.0-W2MWS.27", "stable"),
+                              ("v3.0-dev-W2MWS.26", "stable"),
+                              ("v3.0-dev-W2MWS.21", "stable"),
+                              ("v3.0-dev-W2MWS-radev2.15", "experimental"),
+                              ("v3.0.0", "other"), ("v3.0.0-W2MWS.27-extra", "other"),
+                              ("v3.0.0-W2MWS-radev2.27", "other")]:
+            with self.subTest(tag=tag):
+                self.assertEqual(stats.classification(tag), expected)
 
 
 if __name__ == "__main__":

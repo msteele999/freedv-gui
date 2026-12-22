@@ -125,7 +125,7 @@ def paginate(endpoint, token):
 
 
 def classification(tag):
-    if re.fullmatch(r"v3\.0-dev-W2MWS\.[0-9]+", tag):
+    if re.fullmatch(r"v3\.0(?:-dev|\.0)-W2MWS\.[0-9]+", tag):
         return "stable"
     if re.fullmatch(r"v3\.0-dev-W2MWS-radev2\.[0-9]+", tag):
         return "experimental"
@@ -437,7 +437,7 @@ def statistics_page(snapshot):
         lines.append("| %s | — | — |" % ("No popular pages returned" if traffic_data else "Not yet collected / unavailable"))
     lines += ["", "## Data notes", "",
               "- Downloads are cumulative uploaded-asset counts, not unique users, installations or historical daily activity. Automatic GitHub source archives are excluded; manually uploaded assets remain included.",
-              "- Stable tags match v3.0-dev-W2MWS.N; experimental tags match v3.0-dev-W2MWS-radev2.N. ZIP bundles are kept distinct and are not directly comparable to per-platform installers. Overview/platform totals cover all published releases; the release chart shows only the latest ten W2MWS releases.",
+              "- Stable tags match v3.0-dev-W2MWS.N or v3.0.0-W2MWS.N; historical experimental tags match v3.0-dev-W2MWS-radev2.N. ZIP bundles are kept distinct and are not directly comparable to per-platform installers. Overview/platform totals cover all published releases; the release chart shows only the latest ten W2MWS releases.",
               "- Stars measure interest, subscribers are actual repository watchers, and forks are repository copies. Subscribers use subscribers_count, never watchers_count (which generally mirrors stars).",
               "- GitHub traffic covers a rolling 14-day window. Window uniques come directly from GitHub and must not be calculated by summing daily uniques. Missing data is not zero; the current day may be incomplete and later revised.",
               "- Traffic failures retain the last successful snapshot, marked stale with its original timestamp. Top lists are GitHub's limited results; after excluding self-referrals, fewer than ten external referrers may remain. Referrals do not attribute release downloads.",

@@ -16,7 +16,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum OS X deployment ver
 
 set(PROJECT_NAME FreeDV)
 set(PROJECT_VERSION 3.0.0)
-set(W2MWS_RELEASE_NUMBER 26)
+set(W2MWS_RELEASE_NUMBER 27)
 option(W2MWS_PACKAGE "Use the stable W2MWS application/package identity" ON)
 if(W2MWS_PACKAGE)
     set(FREEDV_APPLICATION_NAME "FreeDV W2MWS")
@@ -90,16 +90,11 @@ if(NOT DEFINED LINUX)
     endif((${LINUX_LOC} GREATER 0) OR (${LINUX_LOC} EQUAL 0))
 endif(NOT DEFINED LINUX)
 
-# Adds a tag to the end of the version string. Leave empty
-# for official release builds.
+# Official production builds have no development suffix or implicit expiration.
+# An explicitly supplied suffix remains supported for non-production builds.
 if(NOT DEFINED FREEDV_VERSION_TAG)
-set(FREEDV_VERSION_TAG "dev")
-
-# Uncomment the below definition to cause the build to expire
-# six months from the day it was built. This should be commented
-# for official releases.
-add_definitions(-DUNOFFICIAL_RELEASE)
-endif(NOT DEFINED FREEDV_VERSION_TAG)
+    set(FREEDV_VERSION_TAG "")
+endif()
 
 # The product identity does not depend on the selected RADE waveform.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildIdentity.cmake")
