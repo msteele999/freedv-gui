@@ -1483,6 +1483,9 @@ void FreeDVReporterDialog::FreeDVReporterDataModel::updateHighlights()
         wxDataViewItemArray itemsChanged;
         wxDataViewItemArray itemsDeleted;
         bool contentChanged = false;
+        // Highlight-only changes need a repaint, not a full text-width refit.
+        // Cocoa still needs column relayout after the changed rows are notified.
+        bool highlightChanged = false;
         for (auto& item : allReporterData_)
         {
             if (item.second->isPendingDelete)
@@ -1611,7 +1614,7 @@ void FreeDVReporterDialog::FreeDVReporterDataModel::updateHighlights()
 
                         if (isHighlightUpdated)
                         {
-                            columnsNeedAutosize_ = true;
+                            highlightChanged = true;
                         }
                     }
                 }
@@ -1620,6 +1623,8 @@ void FreeDVReporterDialog::FreeDVReporterDataModel::updateHighlights()
 
         if (itemsChanged.size() > 0)
         {
+            // Avoid Cocoa measuring every row for each changed item.
+            setColumnAutosize_(false);
             ItemsChanged(itemsChanged);
         }
 
@@ -1632,7 +1637,7 @@ void FreeDVReporterDialog::FreeDVReporterDataModel::updateHighlights()
             parent_->CallAfter([this]() { parent_->DeselectItem(); });
         }
         
-        if (contentChanged || columnsNeedWidthCheck_ || columnsNeedAutosize_)
+        if (contentChanged || columnsNeedWidthCheck_ || columnsNeedAutosize_ || highlightChanged)
         {
 #if defined(__APPLE__) || defined(WIN32)
             // Refitting measures every row of every column, so only do it when the
@@ -1665,6 +1670,12 @@ void FreeDVReporterDialog::FreeDVReporterDataModel::updateHighlights()
                 setColumnAutosize_(true);
 #endif // defined(WIN32)
             }
+#if defined(__APPLE__)
+            else if (highlightChanged)
+            {
+                setColumnAutosize_(true);
+            }
+#endif // defined(__APPLE__)
         }
     };
     fnQueue_.push_back(std::move(handler));
