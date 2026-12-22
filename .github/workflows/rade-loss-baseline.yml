@@ -34,7 +34,7 @@ on:
 env:
   # Match the approved backend's authoritative RADE pin, also verified by
   # cmake/BuildFreeDVBackend.cmake. Compare the app with the codec it runs.
-  RADE_C_COMMIT: 28d4483acf7e4926a198b55d4efe1727d1b8dec5
+  RADE_C_COMMIT: 9d7a950dd6139d3a054a57a98aa19fae52471f6c
   # drowe67/radae, branch main (loss.py and all.wav).
   RADAE_COMMIT: b9abf772ea1ba5c7763904d3492520ac45770420
   # Opus, as rade_c's own build pins it.
@@ -63,7 +63,7 @@ jobs:
           assert os.environ["RADE_TEST_MODE"] in ("RADEV1", "RADEV2")
           from pathlib import Path
           source = Path("cmake/BuildFreeDVBackend.cmake").read_text()
-          pin = re.search(r'set\(RADE_C_GIT_TAG ([0-9a-f]{40})\)', source)
+          pin = re.search(r'set\(W2MWS_RADE_COMMIT "([0-9a-f]{40})"\)', source)
           if not pin or pin.group(1) != os.environ["RADE_C_COMMIT"]:
               raise SystemExit("Baseline rade_c revision does not match the GUI pin")
 

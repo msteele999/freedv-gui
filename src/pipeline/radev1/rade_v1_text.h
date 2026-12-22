@@ -1,0 +1,77 @@
+// Derived from freedv/freedv-backend b574f82b62d8e09a4213b9e83ee65ccc76b2b273.
+// W2MWS: isolated V1 compatibility; original license and attribution retained below.
+//==========================================================================
+// Name:            rade_v1_text.h
+//
+// Purpose:         Handles reliable text (e.g. text with FEC).
+// Created:         December 7, 2024
+// Authors:         Mooneer Salem
+//
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+// - Redistributions of source code must retain the above copyright
+// notice, this list of conditions and the following disclaimer.
+//
+// - Redistributions in binary form must reproduce the above copyright
+// notice, this list of conditions and the following disclaimer in the
+// documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+// OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+// LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+// NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+//==========================================================================
+
+#ifndef RADE_V1_TEXT_H
+#define RADE_V1_TEXT_H
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif // __cplusplus
+
+    /* Hide internals of rade_v1_text_t. */
+    typedef struct rade_v1_text_handle* rade_v1_text_t;
+
+    /* Function type for callback (when full reliable text has been received). */
+    typedef void (*on_v1_text_rx_t)(rade_v1_text_t rt, const char *txt_ptr, int length, void *state);
+
+    /* Allocate rade_v1_text object. */
+    rade_v1_text_t rade_v1_text_create();
+
+    /* Destroy rade_v1_text object. */
+    void rade_v1_text_destroy(rade_v1_text_t ptr);
+
+    /* Generates symSize FLOATS for RADE EOO (minimum 112), including padding. */
+    void rade_v1_text_generate_tx_string(rade_v1_text_t ptr, const char *str, int strlength, float *syms, int symSize);
+
+    /* Set text RX callback. Safe to call while RX is running, but it doesn't
+       wait for a callback already in progress: one the RX thread started just
+       before this call can still be running, with the previous function and
+       state, after it returns. So don't free the previous state until RX has
+       stopped. */
+    void rade_v1_text_set_rx_callback(rade_v1_text_t ptr, on_v1_text_rx_t text_rx_fn, void *state);
+
+    /* Decode a complete borrowed EOO; symSize is COMPLEX symbols (2 floats each). */
+    void rade_v1_text_rx(rade_v1_text_t ptr, const float *syms, int symSize);
+
+    /* Whether to enable output of stats (i.e. BER). */
+    void rade_v1_text_enable_stats_output(rade_v1_text_t ptr, int enable);
+
+#ifdef __cplusplus
+}
+#endif // __cplusplus
+
+#endif // RADE_V1_TEXT_H

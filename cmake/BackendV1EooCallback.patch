@@ -1,0 +1,42 @@
+--- a/src/pipeline/RADEReceiveStep.h
++++ b/src/pipeline/RADEReceiveStep.h
+@@ -54,2 +54,6 @@
+ public:
++    // Optional synchronous V1 EOO observer. Buffer is borrowed only for the call;
++    // count is FLOATS (I,Q pairs), not complex symbols. Registration and context
++    // are immutable for this step's lifetime; context must outlive processing.
++    using EooObserver = void (*)(void*, const float*, int) FREEDV_NONBLOCKING_EXCEPT;
+     RADEReceiveStep(
+@@ -59,3 +63,4 @@
+         realtime_fp<void(RADEReceiveStep*)> const& syncFn,
+-        realtime_fp<float()> const& freqOffsetFn);
++        realtime_fp<float()> const& freqOffsetFn,
++        EooObserver eooObserver = nullptr, void* eooContext = nullptr);
+     virtual ~RADEReceiveStep();
+@@ -88,2 +93,4 @@
+     rade_text_t textPtr_;
++    const EooObserver eooObserver_;
++    void* const eooContext_;
+     realtime_fp<void(RADEReceiveStep*)> syncFn_;
+--- a/src/pipeline/RADEReceiveStep.cpp
++++ b/src/pipeline/RADEReceiveStep.cpp
+@@ -103,3 +103,3 @@
+     struct rade* dv, rade_speech_dec* speechDec, rade_text_t textPtr, realtime_fp<void(RADEReceiveStep*)> const& syncFn,
+-    realtime_fp<float()> const& freqOffsetFn)
++    realtime_fp<float()> const& freqOffsetFn, EooObserver eooObserver, void* eooContext)
+     : dv_(dv)
+@@ -111,2 +111,4 @@
+     , textPtr_(textPtr)
++    , eooObserver_(eooObserver)
++    , eooContext_(eooContext)
+     , syncFn_(syncFn)
+@@ -251,3 +253,8 @@
+         FREEDV_END_VERIFIED_SAFE
+-
++
++        if (hasEooOut && eooBits_ > 0 && eooObserver_ != nullptr)
++        {
++            eooObserver_(eooContext_, eooBitsOut_, eooBits_);
++        }
++
+         // The streamed data symbol is V2 only: with a V1 handle

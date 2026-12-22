@@ -799,6 +799,10 @@ if(UNIX AND NOT APPLE)
 else()
     set(FREEDV_DOC_DIR share/freedv-gui)
 endif()
+# Preserve the binary redistribution notice for the GUI-owned V1 codec.
+install(FILES "${CMAKE_SOURCE_DIR}/src/pipeline/radev1/W2MWS-RADEV1-NOTICE.txt"
+        DESTINATION ${FREEDV_DOC_DIR})
+
 install(
     FILES USER_MANUAL.pdf USER_MANUAL.html USER_MANUAL.md
     DESTINATION ${FREEDV_DOC_DIR}

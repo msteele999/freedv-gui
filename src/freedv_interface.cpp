@@ -34,8 +34,6 @@
 #include "main.h"
 #include "pipeline/RADEReceiveStep.h"
 #include "pipeline/RADETransmitStep.h"
-#include "pipeline/radev2/RADEV2ReceiveStep.h"
-#include "pipeline/radev2/RADEV2TransmitStep.h"
 #include "pipeline/AudioPipeline.h"
 #include "pipeline/BandwidthExpandStep.h"
 #include "pipeline/EitherOrStep.h"
@@ -56,14 +54,13 @@ FreeDVInterface::FreeDVInterface() :
     speechDec_(nullptr),
     speechEnc_(nullptr),
     radeTxStep_(nullptr),
-    radeV2TxStep_(nullptr),
     activeMode_(RadeMode::RADEV1),
     sync_(0),
     mistuneState_(0),
     radeSnr_(0),
     rxFreqOffset_(0.0f),
     radeTextPtr_(nullptr),
-    radeV2TextPtr_(nullptr),
+    radeV1TextPtr_(nullptr),
     reliableTextFifo_(RELIABLE_TEXT_FIFO_SIZE + 1)
 {
     modemStatsList_ = new MODEM_STATS[1]();
@@ -88,6 +85,25 @@ void FreeDVInterface::OnRadeTextRx_(rade_text_t, const char* txt_ptr, int, void*
     memset(tmpBuf, 0, RELIABLE_TEXT_FIFO_SIZE);
     strncpy(tmpBuf, txt_ptr, RELIABLE_TEXT_FIFO_SIZE - 1);
     obj->reliableTextFifo_.write(tmpBuf, RELIABLE_TEXT_FIFO_SIZE);
+}
+
+void FreeDVInterface::OnRadeV1TextRx_(rade_v1_text_t, const char* text, int length, void* state)
+{
+    OnRadeTextRx_(nullptr, text, length, state);
+}
+
+void FreeDVInterface::OnV1Eoo_(void* state, const float* samples, int count) FREEDV_NONBLOCKING
+{
+    auto* iface = static_cast<FreeDVInterface*>(state);
+    if (iface->radeV1TextPtr_ != nullptr && count == static_cast<int>(iface->v1EncodeBuffer_.size()))
+    {
+        // Fixed-size QPSK decode: startup-built graph, stack scratch, async log
+        // and fixed-FIFO callback. This keeps RTSAN runtime checks enabled,
+        // like the official backend's rade_text_rx_symbol() boundary.
+        FREEDV_BEGIN_VERIFIED_SAFE
+        rade_v1_text_rx(iface->radeV1TextPtr_, samples, count / 2);
+        FREEDV_END_VERIFIED_SAFE
+    }
 }
 
 void FreeDVInterface::resetReliableText()
@@ -158,7 +174,9 @@ bool FreeDVInterface::start(int, bool usingReliableText, bool verbose, RadeMode 
         const int rxSamples = rade_nin_max(rade);
         if (features <= 0 || features % RADE_SPEECH_NB_FEATURES != 0 ||
             txSamples <= 0 || rxSamples <= 0 || rade_n_tx_eoo_out(rade) <= 0 ||
-            (mode == RadeMode::RADEV2 && rade_n_eoo_bits(rade) != 0))
+            (mode == RadeMode::RADEV2 && rade_n_eoo_bits(rade) != 0) ||
+            (mode == RadeMode::RADEV1 &&
+             (rade_n_eoo_bits(rade) < 112 || rade_n_eoo_bits(rade) % 2 != 0)))
         {
             log_error("%s startup: incompatible modem frame dimensions", RadeModes::ProtocolName(mode));
             return false; // pending owns the only resource so far; no fallback.
@@ -183,17 +201,6 @@ bool FreeDVInterface::start(int, bool usingReliableText, bool verbose, RadeMode 
         {
             if (mode == RadeMode::RADEV2)
             {
-                radeV2TextPtr_ = rade_v2_text_create();
-                if (radeV2TextPtr_ == nullptr)
-                {
-                    stopLocked_();
-                    return false;
-                }
-                rade_v2_text_set_rx_callback(radeV2TextPtr_, &FreeDVInterface::OnRadeTextRx_, this);
-                rade_v2_text_enable_stats_output(radeV2TextPtr_, utFreeDVMode != "");
-            }
-            else
-            {
                 radeTextPtr_ = rade_text_create();
                 if (radeTextPtr_ == nullptr)
                 {
@@ -201,7 +208,20 @@ bool FreeDVInterface::start(int, bool usingReliableText, bool verbose, RadeMode 
                     return false;
                 }
                 rade_text_set_rx_callback(radeTextPtr_, &FreeDVInterface::OnRadeTextRx_, this);
-                if (utFreeDVMode != "") rade_text_enable_stats_output(radeTextPtr_, true);
+                rade_text_enable_stats_output(radeTextPtr_, utFreeDVMode != "");
+            }
+            else
+            {
+                radeV1TextPtr_ = rade_v1_text_create();
+                v1EncodeBuffer_.resize(rade_n_eoo_bits(rade));
+                preparedV1Eoo_.configure(rade_n_eoo_bits(rade));
+                if (radeV1TextPtr_ == nullptr)
+                {
+                    stopLocked_();
+                    return false;
+                }
+                rade_v1_text_set_rx_callback(radeV1TextPtr_, &FreeDVInterface::OnRadeV1TextRx_, this);
+                rade_v1_text_enable_stats_output(radeV1TextPtr_, utFreeDVMode != "");
             }
         }
 
@@ -251,16 +271,16 @@ void FreeDVInterface::stopLocked_()
     // this function is also idempotent as a backstop so the second call
     // is a no-op instead of closing handles that are already gone).
     
+    if (radeV1TextPtr_ != nullptr)
+    {
+        rade_v1_text_destroy(radeV1TextPtr_);
+        radeV1TextPtr_ = nullptr;
+    }
+    
     if (radeTextPtr_ != nullptr)
     {
         rade_text_destroy(radeTextPtr_);
         radeTextPtr_ = nullptr;
-    }
-    
-    if (radeV2TextPtr_ != nullptr)
-    {
-        rade_v2_text_destroy(radeV2TextPtr_);
-        radeV2TextPtr_ = nullptr;
     }
 
     // Processing threads have been joined by the caller. Size getters never
@@ -279,7 +299,6 @@ void FreeDVInterface::stopLocked_()
     rade_speech_dec_close(speechDec_);
     speechDec_ = nullptr;
     radeTxStep_ = nullptr;
-    radeV2TxStep_ = nullptr;
     mistuneState_.store(0, std::memory_order_release);
 }
 
@@ -372,18 +391,19 @@ void FreeDVInterface::setReliableText(const char* callsign)
 {
     std::lock_guard<std::mutex> lock(modemLifetimeMutex_);
     auto rade = rade_.load();
-    if (rade != nullptr && radeV2TextPtr_ != nullptr)
-    {
-        rade_v2_text_generate_tx_string(radeV2TextPtr_, callsign, strlen(callsign));
-        return;
-    }
+    if (callsign == nullptr) return;
     if (rade != nullptr && radeTextPtr_ != nullptr)
     {
+        rade_text_generate_tx_string(radeTextPtr_, callsign, strlen(callsign));
+        return;
+    }
+    if (rade != nullptr && radeV1TextPtr_ != nullptr)
+    {
         log_info("generating RADE text string");
-        const int nsyms = rade_n_eoo_bits(rade);
-        std::vector<float> eooSyms(nsyms);
-        rade_text_generate_tx_string(radeTextPtr_, callsign, strlen(callsign), eooSyms.data(), nsyms);
-        rade_tx_set_eoo_bits(rade, eooSyms.data());
+        const int nsyms = static_cast<int>(v1EncodeBuffer_.size());
+        rade_v1_text_generate_tx_string(radeV1TextPtr_, callsign,
+            static_cast<int>(strlen(callsign)), v1EncodeBuffer_.data(), nsyms);
+        preparedV1Eoo_.publish(v1EncodeBuffer_.data());
     }
 }
 
@@ -407,18 +427,9 @@ IPipelineStep* FreeDVInterface::createTransmitPipeline(
     // as it has known issues with Bluetooth and macOS (but only with RADE;
     // analog and legacy modes appear to function properly).
     auto pipeline = new AudioPipeline(inputSampleRate, outputSampleRate);
-    if (activeMode_.load(std::memory_order_acquire) == RadeMode::RADEV2)
-    {
-        radeV2TxStep_ = new RADEV2TransmitStep(rade_.load(), speechEnc_, radeV2TextPtr_);
-        radeV2TxStep_->setNarrowbandInput(inputSampleRate <= 8000);
-        pipeline->appendPipelineStep(radeV2TxStep_);
-    }
-    else
-    {
-        radeTxStep_ = new RADETransmitStep(rade_.load(), speechEnc_);
-        radeTxStep_->setNarrowbandInput(inputSampleRate <= 8000);
-        pipeline->appendPipelineStep(radeTxStep_);
-    }
+    radeTxStep_ = new RADETransmitStep(rade_.load(), speechEnc_, radeTextPtr_);
+    radeTxStep_->setNarrowbandInput(inputSampleRate <= 8000);
+    pipeline->appendPipelineStep(radeTxStep_);
     return pipeline;
 }
 
@@ -435,30 +446,15 @@ IPipelineStep* FreeDVInterface::createReceivePipeline(
     state->getFreqOffsetFn = getFreqOffsetFn;
     state->getSigPwrAvgFn = getSigPwrAvgFn;
    
-    IPipelineStep* rxStep = nullptr;
-    if (activeMode_.load(std::memory_order_acquire) == RadeMode::RADEV2)
-    {
-        auto v2Step = new RADEV2ReceiveStep(rade_.load(), speechDec_, radeV2TextPtr_, +[](RADEV2ReceiveStep* step) FREEDV_NONBLOCKING {
-            FreeDVInterface* state = (FreeDVInterface*)step->getStateObj();
-            (*step->getRxStateFn()()).store(step->getSync(), std::memory_order_release);
-            state->publishRxState_(step->getSync(), step->getSnr());
-        }, getFreqOffsetFn);
-        v2Step->setStateObj(this);
-        v2Step->setRxStateFn(getRxStateFn);
-        rxStep = v2Step;
-    }
-    else
-    {
-        auto v1Step = new RADEReceiveStep(rade_.load(), speechDec_, radeTextPtr_, +[](RADEReceiveStep* step) FREEDV_NONBLOCKING {
-            FreeDVInterface* state = (FreeDVInterface*)step->getStateObj();
-            auto finalSync = step->getSync();
-            (*step->getRxStateFn()()).store(finalSync, std::memory_order_release);
-            state->publishRxState_(finalSync, step->getSnr());
-        }, getFreqOffsetFn);
-        v1Step->setStateObj(this);
-        v1Step->setRxStateFn(getRxStateFn);
-        rxStep = v1Step;
-    }
+    auto rxStep = new RADEReceiveStep(rade_.load(), speechDec_, radeTextPtr_,
+        +[](RADEReceiveStep* step) FREEDV_NONBLOCKING {
+            auto* iface = static_cast<FreeDVInterface*>(step->getStateObj());
+            const int sync = step->getSync();
+            (*step->getRxStateFn()()).store(sync, std::memory_order_release);
+            iface->publishRxState_(sync, step->getSnr());
+        }, getFreqOffsetFn, radeV1TextPtr_ ? &FreeDVInterface::OnV1Eoo_ : nullptr, this);
+    rxStep->setStateObj(this);
+    rxStep->setRxStateFn(getRxStateFn);
 
     auto pipeline = new AudioPipeline(inputSampleRate, outputSampleRate);
     pipeline->appendPipelineStep(rxStep);
@@ -480,8 +476,19 @@ void FreeDVInterface::restartTxVocoder() FREEDV_NONBLOCKING
 {
     // Only the TX worker accesses its live pipeline here. Stop joins it
     // before the interface releases any modem, text or speech handles.
-    if (radeV2TxStep_ != nullptr) radeV2TxStep_->restartVocoder();
-    else if (radeTxStep_ != nullptr) radeTxStep_->restartVocoder();
+    if (radeTxStep_ != nullptr)
+    {
+        if (radeV1TextPtr_ != nullptr)
+        {
+            if (const float* eoo = preparedV1Eoo_.consume())
+            {
+                FREEDV_BEGIN_VERIFIED_SAFE
+                rade_tx_set_eoo_bits(rade_.load(), const_cast<float*>(eoo));
+                FREEDV_END_VERIFIED_SAFE
+            }
+        }
+        radeTxStep_->restartVocoder();
+    }
 }
 
 void FreeDVInterface::publishRxState_(int sync, int snr) FREEDV_NONBLOCKING

@@ -1,0 +1,12 @@
+{
+  "legacy_backend": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+  "legacy_inputs_sha256": {
+    "HRA_56_56.h": "d6391bdffe6462dc182797963bf373c2ef5eeef54acefdcb1a46316bb43e1a91",
+    "ldpc_encode.cpp": "7b3e5689a1c091df3c55f6ddc4c74a3b4952a3cb848d375275a2b82876ed84c8",
+    "rade_text.cpp": "1079d4311e6e2a7cbb5bf5cf0245cccfaf73904d2587e283f3da65ee019a8939"
+  },
+  "v2_reference_git_blob": "116cbaab0fbd2a621aec1d53aefaba8765759954",
+  "generator_sha256": "e81ff00f5fd90db09da91ae845e3173ae7b6a7ae42349fb268bb0d06547043d3",
+  "golden_sha256": "95f901ab2c5030ebab456c3afbede33010efbec32e08bce43bdd958cf3682972",
+  "method": "Independent Python protocol transcription; no production codec imported or executed. Frozen symbols test encoding and decoding in both directions."
+}

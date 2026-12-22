@@ -8,10 +8,10 @@ add_library(fdv_audio_pipeline_extra STATIC
     ResamplePlotStep.cpp
     TxRxThread.cpp
 
-    # Isolated RADEV2 implementation; the pinned backend continues to supply V1.
-    radev2/RADEV2ReceiveStep.cpp
-    radev2/RADEV2TransmitStep.cpp
-    radev2/rade_v2_text.cpp
+    # Frozen V1 EOO text only. Official backend pipelines/text supply V2.
+    radev1/rade_v1_text.cpp
+    radev1/v1_ldpc_encode.cpp
+    radev1/v1_ldpc_decode.cpp
 
     # For waterfall view
     modem_stats.c
@@ -33,7 +33,7 @@ endif(BOOTSTRAP_WXWIDGETS)
 if(UNITTEST)
 macro(DefinePipelineUnitTest utName)
     DefineFreeDVUnitTest(pipeline ${utName} fdv_audio_pipeline_extra FreeDVBackend::fdv_audio_pipeline FreeDVBackend::fdv_util ${FREEDV_LINK_LIBS})
-    target_include_directories(${utName} PRIVATE ${CODEC2_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/..)
+    target_include_directories(${utName} PRIVATE ${CODEC2_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_BINARY_DIR}/.. ${freedv_backend_SOURCE_DIR}/src)
 
     # Some of the steps in fdv_audio_pipeline_extra use wxWidgets.
     FreeDVUnitTestUsesWxWidgets(${utName})
@@ -44,6 +44,7 @@ DefinePipelineUnitTest(ComputeRfSpectrumStepTest)
 DefinePipelineUnitTest(MixStepTest)
 DefinePipelineUnitTest(PlaybackStepTest)
 DefinePipelineUnitTest(RecordStepTest)
+DefinePipelineUnitTest(RadeV1TextTest)
 DefinePipelineUnitTest(RadeV2TextTest)
 DefinePipelineUnitTest(ResetAfterGapStepTest)
 
@@ -83,12 +84,13 @@ target_compile_definitions(TxRxThreadTest PRIVATE SPEECH_WAV_PATH=\"${_test_spee
 # FreeDVInterface on its own.
 DefineUtilBackedPipelineUnitTest(FreeDVInterfaceTest)
 target_sources(FreeDVInterfaceTest PRIVATE ../freedv_interface.cpp)
+target_compile_definitions(FreeDVInterfaceTest PRIVATE FREEDV_WAVE_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/wav")
 # Existing GNU-linker wrapping technique, confined to this Linux test target.
 # Production code contains no fault-injection hooks.
 if(UNIX AND NOT APPLE)
     target_compile_definitions(FreeDVInterfaceTest PRIVATE FREEDV_TEST_WRAP_RADE_STARTUP=1)
     foreach(_symbol rade_open rade_close rade_text_create rade_text_destroy
-                    rade_v2_text_create rade_v2_text_destroy
+                    rade_v1_text_create rade_v1_text_destroy
                     rade_speech_enc_open rade_speech_enc_close
                     rade_speech_dec_open rade_speech_dec_close)
         target_link_options(FreeDVInterfaceTest PRIVATE "LINKER:--wrap=${_symbol}")

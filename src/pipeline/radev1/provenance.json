@@ -1,0 +1,49 @@
+{
+  "origin_repository": "https://github.com/freedv/freedv-backend",
+  "origin_commit": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+  "changes": [
+    "V1-prefixed C API and opaque handle",
+    "Private LDPC namespace and include guards",
+    "Const EOO input and explicit float-pair reads",
+    "Bounds/nonfinite/zero-energy rejection before legacy arithmetic",
+    "Whitespace-only cleanup of newly vendored files; original license retained",
+    "Explicit float-pair reads for legacy BER statistics; no aliasing cast"
+  ],
+  "files": {
+    "rade_v1_text.cpp": {
+      "source_path": "src/pipeline/rade_text.cpp",
+      "source_sha256": "1079d4311e6e2a7cbb5bf5cf0245cccfaf73904d2587e283f3da65ee019a8939",
+      "vendored_sha256": "c29bf497bca8c79425ade566c21006c4f04f88426d3554063e9bdc510d540116"
+    },
+    "rade_v1_text.h": {
+      "source_path": "src/pipeline/rade_text.h",
+      "source_sha256": "c863140e886845fc8977b2777d44a6af1a6709e401f681346d1f6f68fe2bef7b",
+      "vendored_sha256": "1691fd97b25f2ba5f91f9550bdc20f5b34b1dae9113be62c101680621a72df1a"
+    },
+    "v1_ldpc_encode.cpp": {
+      "source_path": "src/pipeline/ldpc_encode.cpp",
+      "source_sha256": "7b3e5689a1c091df3c55f6ddc4c74a3b4952a3cb848d375275a2b82876ed84c8",
+      "vendored_sha256": "428b544e9c5e30cf1af4237f562713e8b6c49b8fbeecd6725afbf52c47abcd60"
+    },
+    "v1_ldpc_encode.h": {
+      "source_path": "src/pipeline/ldpc_encode.h",
+      "source_sha256": "7050d19d7cdda8d48484f18cea57e15c76e37d57562ce667fb9e0df9ffd51e97",
+      "vendored_sha256": "19fb8e15a5f4e504c756ffae67a61f9a08b09675536d8dfca30b8cde32eac59e"
+    },
+    "v1_ldpc_decode.cpp": {
+      "source_path": "src/pipeline/ldpc_decode.cpp",
+      "source_sha256": "e057254ec552a9c187cac34d3658c37095d0e5ed0d253b42f96a2801f7a00092",
+      "vendored_sha256": "c53856d48c1128006abd6147a18b148a315f74544216e787f3d9c3549d277a34"
+    },
+    "v1_ldpc_decode.h": {
+      "source_path": "src/pipeline/ldpc_decode.h",
+      "source_sha256": "53d9f5a931a284a2feeab8cde2a2d1e896bd9d2acdd9831155cbc63482895c0c",
+      "vendored_sha256": "aa8452434336a4101988ac1874650b1a44aaac66def0d0c613e40a64aea4182d"
+    },
+    "v1_HRA_56_56.h": {
+      "source_path": "src/pipeline/HRA_56_56.h",
+      "source_sha256": "d6391bdffe6462dc182797963bf373c2ef5eeef54acefdcb1a46316bb43e1a91",
+      "vendored_sha256": "84e6ea04a56dd929a575d8eb2f86eb8bec5b79c16a786a90f227b71669f5bb2b"
+    }
+  }
+}

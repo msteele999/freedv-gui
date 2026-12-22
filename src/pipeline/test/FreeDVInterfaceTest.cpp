@@ -13,10 +13,13 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <sndfile.h>
 
 #include "../../defines.h"
 #include "../../freedv_interface.h"
 #include "pipeline/IPipelineStep.h"
+#include "pipeline/RADEReceiveStep.h"
+#include <array>
 #include "UtilStubs.h"
 #include "../../test/UnitTestCommon.h"
 
@@ -68,8 +71,8 @@ extern "C" void __wrap_rade_close(struct rade* handle)
         __real_##closeFn(handle); \
     }
 
-WRAP_STARTUP_HANDLE(rade_text_create, rade_text_destroy, rade_text_t, V1Text)
-WRAP_STARTUP_HANDLE(rade_v2_text_create, rade_v2_text_destroy, rade_v2_text_t, V2Text)
+WRAP_STARTUP_HANDLE(rade_v1_text_create, rade_v1_text_destroy, rade_v1_text_t, V1Text)
+WRAP_STARTUP_HANDLE(rade_text_create, rade_text_destroy, rade_text_t, V2Text)
 WRAP_STARTUP_HANDLE(rade_speech_enc_open, rade_speech_enc_close, rade_speech_enc*, Encoder)
 WRAP_STARTUP_HANDLE(rade_speech_dec_open, rade_speech_dec_close, rade_speech_dec*, Decoder)
 #undef WRAP_STARTUP_HANDLE
@@ -817,6 +820,95 @@ bool bothModeFrameAndEooContracts()
     return true;
 }
 
+struct EooObservation
+{
+    rade_v1_text_t text = rade_v1_text_create();
+    int expected = 0;
+    int calls = 0;
+    bool validCount = true;
+    std::array<char, 9> callsign{};
+    EooObservation()
+    {
+        rade_v1_text_enable_stats_output(text, false);
+        rade_v1_text_set_rx_callback(text, [](rade_v1_text_t, const char* value, int count, void* state) {
+            auto* self = static_cast<EooObservation*>(state);
+            if (count >= 0 && count <= 8)
+            {
+                self->callsign.fill(0);
+                std::memcpy(self->callsign.data(), value, count);
+            }
+        }, this);
+    }
+    ~EooObservation() { rade_v1_text_destroy(text); }
+    static void receive(void* context, const float* data, int count) FREEDV_NONBLOCKING
+    {
+        auto* self = static_cast<EooObservation*>(context);
+        ++self->calls;
+        self->validCount &= count == self->expected;
+        if (count != self->expected) return;
+        FREEDV_BEGIN_VERIFIED_SAFE
+        rade_v1_text_rx(self->text, data, count / 2);
+        FREEDV_END_VERIFIED_SAFE
+    }
+};
+
+bool backendObserverIsV1OnlyAndBorrowedDataDecodes()
+{
+    for (auto mode : RadeModes::selectable)
+    {
+        Interface source(true, mode);
+        source.dv.setReliableText("K6AQ");
+        auto tx = source.transmitPipeline();
+        auto waveform = transmitOver(source, *tx, 10.0);
+        char model[1] = {0};
+        auto modem = std::unique_ptr<struct rade, decltype(&rade_close)>(rade_open(model,
+            RADE_USE_C_ENCODER | RADE_USE_C_DECODER | RADE_VERBOSE_0 |
+            (mode == RadeMode::RADEV2 ? RADE_MODE_V2 : 0)), &rade_close);
+        auto decoder = std::unique_ptr<rade_speech_dec, decltype(&rade_speech_dec_close)>(
+            rade_speech_dec_open(), &rade_speech_dec_close);
+        if (!modem || !decoder) return false;
+        EooObservation observation;
+        observation.expected = rade_n_eoo_bits(modem.get());
+        RADEReceiveStep rx(modem.get(), decoder.get(), nullptr,
+            +[](RADEReceiveStep*) FREEDV_NONBLOCKING {},
+            +[]() FREEDV_NONBLOCKING { return 0.0f; }, &EooObservation::receive, &observation);
+        const auto speech = feed(rx, waveform);
+        if (speech.empty() || !observation.validCount) return false;
+        if (mode == RadeMode::RADEV1)
+        {
+            if (observation.calls != 1 || std::strcmp(observation.callsign.data(), "K6AQ")) return false;
+        }
+        else if (observation.calls != 0) return false;
+    }
+    return true;
+}
+
+// These WAVs were recorded before this implementation; no test-generated
+// reference can accidentally validate the same encoder/decoder regression.
+bool preservedWaveformFixturesDecodeInTheirOwnModes()
+{
+    for (auto mode : RadeModes::selectable)
+    {
+        const char* file = mode == RadeMode::RADEV1 ? "/all_radev1.wav" : "/all_radev2.wav";
+        const std::string path = std::string(FREEDV_WAVE_FIXTURE_DIR) + file;
+        SF_INFO info{};
+        auto wav = std::unique_ptr<SNDFILE, decltype(&sf_close)>(sf_open(path.c_str(), SFM_READ, &info), &sf_close);
+        // Windows CI relocates the binaries and fixtures together.
+        if (!wav) wav.reset(sf_open(file + 1, SFM_READ, &info));
+        if (!wav || info.samplerate != MODEM_SAMPLE_RATE || info.channels != 1 || info.frames <= 0)
+            return checkTrue("required waveform fixture missing or incompatible", false);
+        std::vector<short> samples(static_cast<size_t>(info.frames));
+        if (sf_readf_short(wav.get(), samples.data(), info.frames) != info.frames) return false;
+        Interface iface(true, mode);
+        if (!iface.dv.isRunning()) return false;
+        auto rx = iface.receivePipeline();
+        bool synced = false;
+        const auto speech = feed(*rx, samples, [&] { synced |= iface.dv.getSync() != 0; });
+        if (!synced || speech.empty()) return false;
+    }
+    return true;
+}
+
 bool stoppedModeChangesAndInvalidStartupCanRetry()
 {
     FreeDVInterface dv;
@@ -894,6 +986,8 @@ int main()
     executeTestCase("frameSizeQueriesRemainSafeWhileStopping", frameSizeQueriesRemainSafeWhileStopping);
     executeTestCase("stoppedFrameSizesAreZero", stoppedFrameSizesAreZero);
     executeTestCase("bothModeFrameAndEooContracts", bothModeFrameAndEooContracts);
+    executeTestCase("backendObserverIsV1OnlyAndBorrowedDataDecodes", backendObserverIsV1OnlyAndBorrowedDataDecodes);
+    executeTestCase("preservedWaveformFixturesDecodeInTheirOwnModes", preservedWaveformFixturesDecodeInTheirOwnModes);
     executeTestCase("stoppedModeChangesAndInvalidStartupCanRetry", stoppedModeChangesAndInvalidStartupCanRetry);
 #if defined(FREEDV_TEST_WRAP_RADE_STARTUP)
     executeTestCase("checkedStartupFailuresCleanUpAndRetry", checkedStartupFailuresCleanUpAndRetry);

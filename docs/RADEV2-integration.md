@@ -2,7 +2,7 @@
 
 The original experimental integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`.
 These notes describe the implementation now consolidated into `w2mws` for the
-unreleased W2MWS.26 preparation. Both waveforms use the stable product identity;
+W2MWS.27 Phase 27C source preparation (release identity is not yet changed). Both waveforms use the stable product identity;
 the dedicated experimental release stream is retired. The single release counter
 is in the root `CMakeLists.txt`, with display identity derived in
 `cmake/BuildIdentity.cmake`. This document is source guidance, not evidence of
@@ -17,15 +17,15 @@ choose the same mode, with no automatic on-air mode detection.
 - Historical W2MWS Phase 1 baseline: `832af6e7`, originally using backend
   `9922bba3aed07c4b3d13ef7a4b003f917f253ded`.
 - The current common backend is pinned at
-  `b574f82b62d8e09a4213b9e83ee65ccc76b2b273` in
+  `43761e38920012c790c4941e39e1b0b2a2cefd59` (2.0.0) in
   `cmake/BuildFreeDVBackend.cmake`. Reporter refusal, sideband and QSY APIs
   are supplied natively and checked; obsolete backports are not applied.
 - RADEV2 GUI reference: `drowe67/freedv-gui`, `ms-rade-v2`, inspected at
   `4a3d37ba95ebf3f18c375b4966ff78e269e3f0fb`.
 - RADEV2 pipeline/text reference: `freedv/freedv-backend`, `radev2-dev`,
   `a1f2b4331c375cd73575616e78fa6993ffc16115`.
-- The backend authoritatively pins `rade_c` at
-  `28d4483acf7e4926a198b55d4efe1727d1b8dec5` (public API 2.5, both modes),
+- The GUI verifies and supplies `rade_c` at
+  `9d7a950dd6139d3a054a57a98aa19fae52471f6c` (2.0.0, public API 2.5, both modes),
   and RNNoise at `fc853c0d8520e7d27d3c4347cd599eb4cc0f4387`.
   RADE selects Opus 1.6.1's release archive with SHA256
   `6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1`.
@@ -36,11 +36,17 @@ choose the same mode, with no automatic on-air mode detection.
   modem aggregate sizes come from public queries on the selected instance.
   RADEV2 does not include private Opus headers or inspect `struct rade`.
 
-The new files in `src/pipeline/radev2` are adapted from the pipeline/text
-reference above, retaining its license. Class, text API, and internal text
-type names are distinct from the backend's RADEV1 names. `ldpc_code.h` is the
-reference's per-instance LDPC implementation; it uses the unchanged parity
-matrix exposed by the pinned backend. No RADEV2 backend-wide merge is needed.
+The old fork-local V2 implementation has been retired in favor of official backend
+2.0.0 pipelines and text. The GUI-owned legacy V1 QPSK codec lives in
+`src/pipeline/radev1`, with complete licensing, immutable origin and per-file
+hashes. A two-file tracked backend patch exposes a synchronous borrowed V1 EOO
+observer. Source/patched-file hashes and the exact patch identity are checked on
+fresh and repeated configuration. RADE uses an immutable Git source override,
+not the backend recipe's mutable tag or an archive missing required WAV fixtures.
+
+This intermediate source state is **not release eligible**: production versioning
+is Phase 27D and external validator v5/release-contract migration is Phase 27E.
+See [Phase 27C record](integration/W2MWS27-backend-compatibility.md).
 
 ## Selection and active session
 
@@ -73,16 +79,13 @@ safe to repeat after an unsuccessful start.
 
 ## Transmit, receive, and text
 
-RADEV1 continues to use the pinned backend's `RADETransmitStep`,
-`RADEReceiveStep`, and `rade_text` implementation. Its scaling, frame queries,
-eight-character callsign handling, EOO data buffer, and EOO QPSK/LDPC text
-framing are preserved.
-
-RADEV2 uses the separately named `RADEV2TransmitStep` and `RADEV2ReceiveStep`.
-They size feature/modem/EOO buffers from the opened instance's API queries.
-The receive output bound reserves space for every speech frame a single
-decode can emit. TX/RX sample conversion follows the RADEV2 reference's
-`RADE_INT16_SCALE` convention. The real-time steps retain preallocated buffers.
+Both modes use official backend `RADETransmitStep` and `RADEReceiveStep`, with
+buffers and speech sizes queried from the selected instance. V1 uses a separate
+`rade_v1_text_t`; its eight-character EOO QPSK/LDPC text, CRC, mapping and padding
+are preserved. GUI-side encoding publishes complete preallocated EOO buffers to
+the TX worker through a lock-free triple buffer. The worker sets EOO bits before
+requesting the official EOO waveform. The RX observer decodes its borrowed V1 EOO
+buffer synchronously and publishes through the existing fixed FIFO.
 
 RADEV2 text repeats LDPC(112,56) BPSK codewords at one data symbol per modem
 frame (about 25 bit/s). TX calls `rade_tx_set_data_symbol()` before modulation;
@@ -92,9 +95,9 @@ RX combination/reassembly state on loss of sync or pipeline reset. A short
 over may finish before a callsign codeword can be decoded.
 
 RADEV2 still emits EOO for modem shutdown, but carries no text in that frame.
-Only the V2 receive step passes a null EOO data buffer to `rade_rx()`. RADEV1
-always keeps the backend's allocated EOO buffer, including when reporting is
-disabled. The existing W2MWS short-PTT/VOX drain logic, resampling, audio
+The official receive step allocates the queried V1 EOO buffer (and an unused
+minimal buffer for V2), including when reporting is disabled. V2 never invokes
+the V1 observer. The existing W2MWS short-PTT/VOX drain logic, resampling, audio
 routing and Reporter endpoints are unchanged.
 
 ## Operator guidance and transcription discontinuation
@@ -127,12 +130,12 @@ preserved; the updated Opus archive is selected
 through the fixed backend/RADE revisions, and both modes use the existing
 pipeline library.
 
-No build, tests, or CMake reconfiguration were run for this documentation phase.
+No application build, tests, or CMake reconfiguration were run for Phase 27C.
 For production artifacts follow [Unified release preparation](RELEASING.md),
 including the fixed candidate and complete dual-mode verification requirements.
 After compiling locally:
 
-1. Run `ConfigMigrationTest`, `FreeDVInterfaceTest`, `RadeV2TextTest`, and the
+1. Run `ConfigMigrationTest`, `FreeDVInterfaceTest`, `RadeV1TextTest`, `RadeV2TextTest`, and the
    existing `TxRxThreadTest` plus backend RADEV1 loopback/text regression tests.
    The new interface cases check V2 frame sizes, V2-to-V1 restart, V2 voice
    with reporting disabled, and streamed callsign reception before EOO.

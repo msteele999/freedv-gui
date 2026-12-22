@@ -116,7 +116,9 @@ if(APPLE)
     # The icon: Assets.car for macOS 11 and later (CFBundleIconName), and
     # freedv.icns for whatever only reads CFBundleIconFile. Both are made
     # from contrib/icon/FreeDV.icon by contrib/icon/update-icons.sh.
-    set(RES_FILES freedv.icns Assets.car)
+    set(RES_FILES freedv.icns Assets.car pipeline/radev1/W2MWS-RADEV1-NOTICE.txt)
+    set_source_files_properties(pipeline/radev1/W2MWS-RADEV1-NOTICE.txt PROPERTIES
+        MACOSX_PACKAGE_LOCATION "Resources")
     set_source_files_properties(freedv.icns Assets.car PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 
     # Translations go in Contents/Resources/<lang>.lproj, where wxWidgets
