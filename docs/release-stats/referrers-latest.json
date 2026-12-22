@@ -1,69 +1,69 @@
 {
   "data": [
     {
-      "count": 305,
+      "count": 302,
       "referrer": "jh3eca.sakura.ne.jp",
       "self_referral": false,
-      "uniques": 33
+      "uniques": 34
     },
     {
-      "count": 253,
+      "count": 233,
       "referrer": "ja4joe.livedoor.blog",
       "self_referral": false,
       "uniques": 76
     },
     {
-      "count": 90,
+      "count": 91,
       "referrer": "Google",
+      "self_referral": false,
+      "uniques": 33
+    },
+    {
+      "count": 52,
+      "referrer": "tonaru.net",
+      "self_referral": false,
+      "uniques": 6
+    },
+    {
+      "count": 47,
+      "referrer": "hamradio.my",
       "self_referral": false,
       "uniques": 30
     },
     {
-      "count": 51,
-      "referrer": "hamradio.my",
-      "self_referral": false,
-      "uniques": 32
-    },
-    {
-      "count": 51,
-      "referrer": "tonaru.net",
-      "self_referral": false,
-      "uniques": 7
-    },
-    {
-      "count": 22,
+      "count": 21,
       "referrer": "github.com",
       "self_referral": true,
-      "uniques": 16
+      "uniques": 15
     },
     {
-      "count": 22,
+      "count": 20,
       "referrer": "groups.io",
       "self_referral": false,
-      "uniques": 14
+      "uniques": 15
     },
     {
-      "count": 17,
+      "count": 19,
       "referrer": "cqham.ru",
       "self_referral": false,
-      "uniques": 11
-    },
-    {
-      "count": 17,
-      "referrer": "reddit.com",
-      "self_referral": false,
-      "uniques": 16
+      "uniques": 12
     },
     {
       "count": 14,
       "referrer": "qso.freedv.org",
       "self_referral": false,
       "uniques": 7
+    },
+    {
+      "count": 11,
+      "referrer": "reddit.com",
+      "self_referral": false,
+      "uniques": 11
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-21T21:55:30Z",
-  "observed_at": "2026-12-21T21:55:30Z",
+  "last_attempt_at": "2026-12-22T14:18:16Z",
+  "observed_at": "2026-12-22T14:18:16Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
