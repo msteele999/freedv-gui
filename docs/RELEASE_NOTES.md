@@ -1,28 +1,50 @@
 # What's New in FreeDV W2MWS.27
 
-## One Client. Both RADE Modes.
+## FreeDV 3.0.0, with Both RADE Modes
 
-FreeDV W2MWS now includes both RADEV1 and RADEV2 in a single application. A separate experimental RADEV2 installation is no longer required.
+W2MWS.27 adopts FreeDV 3.0.0 production versioning and backend/RADE 2.0.0.
+Unlike official FreeDV's RADEV2-only transition, W2MWS continues to offer both
+RADEV1 and RADEV2 in one application. W2MWS remains an independent fork.
 
 ## Highlights
 
-- Select RADEV1 or RADEV2 directly within the application while the modem is stopped.
-- RADEV1 remains the default for new configurations.
-- Your selected RADE mode is remembered between sessions.
-- Independent FreeDV Reporter settings are retained for each mode.
-- Improved Hamlib RTS handling for applicable serial configurations.
-- Corrected a FreeDV Reporter crash when sorting blank messages.
-- Improved frequency entry and frequency-unit handling.
-- Corrected Force RX Only reporting behavior so that otherwise valid local transmission remains available.
-- Removed unnecessary default audio-device probing.
-- Improved Windows audio-device discovery error handling.
-- Updated user manual.
+- Updated the voice-processing backend while retaining RADEV1 end-of-over
+  callsigns through a legacy compatibility codec. RADEV2 now uses official
+  backend text processing, including its text synchronization handling.
+- Settings **Test PTT** reuses the active radio controller while receiving,
+  rather than opening another connection. Save changed PTT settings first;
+  testing remains unavailable during transmission.
+- Settings pages scroll when space is limited, keeping controls accessible on
+  smaller displays.
+- Reporter highlight updates avoid unnecessary full column refits while
+  retaining W2MWS themes, Watchlist and station actions.
+- Updated operating, build and release documentation for production versioning
+  and the native macOS validation process.
+
+RADEV1 remains the default, with your selected mode remembered between sessions.
+Change modes while stopped. RADEV1 and RADEV2 are different waveforms and cannot
+communicate with each other over the air. RADEV1 carries up to eight callsign
+characters at end of over; RADEV2 supports compound callsigns of up to 32
+characters, which can take longer to receive. Independent Reporter settings
+remain available for both modes, with `qso.freedv.org` as their default.
 
 ## Upgrading
 
-Existing W2MWS users can upgrade to the consolidated client. Users of the previous experimental RADEV2 client no longer need a separate experimental release.
+The application version is `3.0.0-W2MWS.27`; the release tag convention is
+`v3.0.0-W2MWS.27`. The development suffix is removed. Product identity,
+installation locations and configuration storage are retained.
 
-Back up your existing configuration before upgrading. The previous experimental installation is not automatically removed.
+Back up your configuration and close other W2MWS copies before upgrading.
+The previous experimental installation is not automatically removed.
+CAT/QSY and sideband safeguards, workspaces, Watchlist, recording, playback
+and voice keyer remain available. Decoded Speech transcription remains
+permanently discontinued; digital voice and native RADE text are retained.
+
+These notes describe source changes, not completed .27 qualification. No new
+performance improvement, hardware-specific fix or old/new waveform
+interoperability result is claimed. Both-mode runtime, installer and platform
+validation remain release requirements; outstanding shutdown, USB audio,
+Hamlib protocol and macOS SNR-axis-label reports are not declared resolved.
 
 ## Thank You
 

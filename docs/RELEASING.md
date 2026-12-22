@@ -4,7 +4,7 @@
 
 Production tags `v3.0.0-W2MWS.27` and application version `3.0.0-W2MWS.27`
 use Native-validator-v5, schema/profile `w2mws-local-macos-release-v5`.
-The reviewed validator content for this proposal is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
+The approved validator content is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
 Install the complete separate Native-validator-v5 directory; retain v4 unchanged
 for historical `.26` development-tag evidence. The profile cannot be selected by
 renaming an old manifest. Historical examples below remain historical instructions.
@@ -26,9 +26,11 @@ Canonical five installer names, full payload verification, metadata-only histori
 inspection, bounded GET retries, manual attestation, resume/reconciliation and
 draft-only assembly are unchanged. Never dispatch against unreviewed automation.
 
-This is source preparation, not native integration evidence. Neither test suites
-nor native validation ran during this migration. Final release notes/manuals are
-Phase 27F; successful regressions and complete native validation remain delivery gates.
+This is source preparation, not native integration evidence. Phase 27F reconciles
+documentation and executes lightweight regressions; consult its review results
+for any failures. Application compilation, both-mode runtime testing, complete CI
+and fresh native validation remain delivery gates. A failing fixture or skipped
+check is not successful qualification.
 
 
 W2MWS.26 is published as one stable product supporting RADEV1 and RADEV2.
@@ -40,8 +42,9 @@ This document describes requirements, not authorization to run or publish them.
 ## Identity and fixed candidate
 
 The single authoritative `W2MWS_RELEASE_NUMBER` is in the root `CMakeLists.txt`.
-For 26, derived identities are tag `v3.0-dev-W2MWS.26`, application
-`3.0.0-dev-W2MWS.26` and macOS numeric bundle build version `3.0.26`.
+For 27, derived identities are tag `v3.0.0-W2MWS.27`, application
+`3.0.0-W2MWS.27` and macOS numeric bundle build version `3.0.27`.
+Historical .26 retains tag `v3.0-dev-W2MWS.26` and its development display version.
 The macOS short version remains `3.0.0`; Windows numeric installer/executable
 metadata retains the existing upstream-based `3.0.0.0` convention. Product,
 installer, shortcuts and configuration identities stay stable across waveforms.
@@ -82,7 +85,8 @@ recovery details.
 Use Xcode 16.4 and SDK 15.5 explicitly, including SDKROOT and CMAKE_OSX_SYSROOT;
 preserve compiler invocation aliases and the native Homebrew environment. The
 external v4 README's older pre-publication/build example does not supersede
-these SDK requirements. The external validator and checksum are unchanged.
+these SDK requirements. The historical v4 package is unchanged; .27 uses the
+separate approved v5 distribution and checksum above.
 
 The automatic Windows/Linux workflows inspect filenames in scope jobs, including
 both sides of renames. `docs/RELEASE_NOTES.md` is compiled application input and
@@ -116,17 +120,19 @@ for the required complete verification. Numerical acceptance policies are unchan
 Local native ARM64 universal macOS production is the default, using the reviewed
 Release profile: x86_64 and arm64 slices, macOS 11.0 deployment target, Apple
 Clang, ad hoc signatures, no PGO, LTO, ccache or sanitizers. The reusable
-**Native-validator-v4** package contains the complete build, invocation and
+**Native-validator-v5** package contains the .27 build, invocation and
 human runtime-report instructions. Use that reviewed package rather than an
 archived one-release provenance tool. Its approved validator SHA256 is:
 
 ```text
-daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01
+c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01
 ```
 
 Independently check those bytes against the approved checksum before execution.
-The validator records schema `freedv-local-macos-validation`, version 4, profile
-`w2mws-local-macos-release-v4`. Retain original logs, populated dependency trees,
+The validator records schema `freedv-local-macos-validation`, version 5, profile
+`w2mws-local-macos-release-v5`. Historical .26 retains version/profile 4 and
+validator SHA256 `daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01`.
+Never rename a manifest to select another profile. Retain original logs, populated dependency trees,
 archives, generated build records, signatures and actual native testing evidence
 for both waveforms. A universal binary or ARM64 host does not establish Intel
 or Big Sur runtime success. Human testing and validator execution are distinct.
@@ -152,7 +158,7 @@ manifest checksum and all source evidence.
 
 Dispatch the assembler only after approval, supplying:
 
-* `tag`: the existing `v3.0-dev-W2MWS.<number>` tag.
+* `tag`: the existing `v3.0.0-W2MWS.27` production tag (historical .26 retains its development tag).
 * `candidate_commit`: the full fixed source commit, not the assembler revision.
 * `windows_run_id` and `linux_run_id`: the complete successful candidate runs.
 * `macos_source`: `local` by default.
@@ -168,13 +174,13 @@ to force a retry. An eligible retry retains the original `PROVENANCE.json` and
 adds an immutable `REVALIDATION-<run>-<attempt>.json` receipt after revalidation.
 Unexpected differences require review.
 
-The five production installer names for .26 are:
+The five production installer names for .27 are:
 
-* `FreeDV-W2MWS.26-windows-x86_64.exe`
-* `FreeDV-W2MWS.26-windows-arm64.exe`
-* `FreeDV-W2MWS.26-linux-x86_64.AppImage`
-* `FreeDV-W2MWS.26-linux-arm64.AppImage`
-* `FreeDV-W2MWS.26-macos.dmg`
+* `FreeDV-W2MWS.27-windows-x86_64.exe`
+* `FreeDV-W2MWS.27-windows-arm64.exe`
+* `FreeDV-W2MWS.27-linux-x86_64.AppImage`
+* `FreeDV-W2MWS.27-linux-arm64.AppImage`
+* `FreeDV-W2MWS.27-macos.dmg`
 
 The draft also retains `SHA256SUMS.txt`, `PROVENANCE.json`, the native manifest
 and any immutable retry evidence. Assembly leaves an unpublished draft.
@@ -218,4 +224,4 @@ The acknowledgment is `/Application/LastAcknowledgedRelease` in the active
 configuration. Manual viewing never lowers that counter. Include the finalized
 notes, manual and regression changes in the candidate **before** building any
 release artifacts, then follow the existing candidate identity, CI and native
-macOS validator v4 requirements unchanged.
+macOS validator requirements unchanged within each historical/production profile.

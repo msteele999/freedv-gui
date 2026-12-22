@@ -1,5 +1,11 @@
 # W2MWS.27 Phase 27B: controlled upstream source integration
 
+Historical phase record: deferrals and identities below describe Phase 27B.
+For the current .27 architecture and validation requirements, see
+[dual-mode integration](../RADEV2-integration.md) and
+[release preparation](../RELEASING.md). Phases 27C–27E subsequently implemented
+the backend compatibility, production identity and v5 release contract.
+
 Foundation: `610795b782161f7cf9cb057d3cc1a9a39f89c1cd` (`w2mws`).
 Incoming parent: `1911b9784cb6c30014b01bbd1c520ba0d50c1bdf`.
 Previous common upstream base: `9980439b5e28546099c63e7286c0cfa8fef747fe`.

@@ -2,7 +2,8 @@
 
 This repository is a personal development fork of the [FreeDV GUI](https://github.com/drowe67/freedv-gui) project, focused on modernizing the user interface and exploring additional capabilities for digital voice operation.
 
-It is based on the upstream FreeDV `v3.0-dev` development branch and retains the underlying FreeDV functionality while adding experimental and user-focused enhancements.
+It tracks official FreeDV 3.0.0, with upstream source integrated through
+`1911b978`, while retaining W2MWS enhancements and both RADE waveforms.
 
 > **Important:** This is an independent fork and is not an official FreeDV release. For official FreeDV software, documentation, downloads, and support, visit [freedv.org](https://freedv.org/) and the [official FreeDV GUI repository](https://github.com/drowe67/freedv-gui).
 
@@ -17,9 +18,9 @@ View [release download statistics](RELEASE-STATISTICS.md).
 ## What's Different in This Fork?
 
 The primary `w2mws` branch supports RADEV1 and RADEV2 in one W2MWS client, with
-its modernized user interface, FreeDV Reporter and Callsign Watchlist. W2MWS.26
-is in **unreleased preparation**; build, installer and runtime validation remain
-release gates. The dedicated experimental release stream is retired for future
+its modernized user interface, FreeDV Reporter and Callsign Watchlist. W2MWS.27
+is in **unreleased preparation**, following published W2MWS.26; build, installer
+and runtime validation remain release gates. The dedicated experimental release stream is retired for future
 W2MWS releases. RADEV2 names a waveform, not a separate product identity.
 
 ## Discontinuation of Decoded Speech (Speech-to-Text)
@@ -82,10 +83,25 @@ The goal is to make FreeDV more comfortable to use on modern desktops without fu
 
 The `wav` directory contains test files of modulated audio that you can use to test FreeDV (see the [USER_MANUAL](USER_MANUAL.md)).
 
-## W2MWS.26 Unified Client (Unreleased)
+## W2MWS.27 — FreeDV 3.0.0 (Unreleased)
 
-Target tag: `v3.0-dev-W2MWS.26`; application version: `3.0.0-dev-W2MWS.26`.
+Target tag: `v3.0.0-W2MWS.27`; application version: `3.0.0-W2MWS.27`.
 This preparation does not assert a published release or completed validation.
+
+The production version drops the development suffix while retaining the
+**FreeDV W2MWS** product, installation and configuration identities. W2MWS
+remains an independent fork, not an official FreeDV distribution. Backend and
+RADE 2.0.0 supply the shared voice pipelines and official RADEV2 text processing;
+a separately namespaced legacy codec preserves RADEV1 end-of-over callsigns.
+Legacy on-air compatibility is a design requirement; validation of this new
+dependency combination remains required before release.
+
+Settings **Test PTT** can reuse the active radio controller while receiving,
+avoiding a second connection to an already owned port. Save changed PTT settings
+before testing; testing is unavailable during transmission. Settings pages scroll
+on smaller displays, and Reporter highlight updates avoid unnecessary complete
+column refits. These changes do not establish a fix for any outstanding
+hardware-specific shutdown, USB audio or display-label report.
 
 The unified client supports both RADEV1 and RADEV2. Fresh configurations and missing or invalid mode settings default to RADEV1; valid saved selections are preserved. Select the mode while the modem is stopped; the selection persists across sessions. Both modes default to the production FreeDV Reporter server, `qso.freedv.org`, as confirmed by K6AQ for the official RADE V2 release. They remain incompatible over the air, so both stations must select the same mode. RADEV1 retains its limit of eight transmitted callsign characters at end of over; RADEV2 supports longer compound callsigns of up to 32 characters.
 
@@ -95,7 +111,8 @@ Mistuning arrows apply specifically to RADEV2. Spectrum and waterfall tuning con
 
 Upstream PR #1664 replaced RADEV1 with RADEV2; this W2MWS implementation retains both modes. See the [user manual](USER_MANUAL.md#freedv-radev1-and-radev2) for operating guidance and [integration notes](docs/RADEV2-integration.md) for implementation details.
 
-Published stable releases through `.25` provide RADEV1 operation; this unreleased integration retains both modes.
+Published W2MWS.26 introduced the unified dual-mode client. Stable releases
+through `.25` were RADEV1-only; the former experimental stream ended at `.15`.
 
 ### Upgrading and coexistence
 
@@ -207,10 +224,12 @@ The `wav` directory contains modulated audio test files for FreeDV (see the [Use
 The default W2MWS release build uses bundled dependencies and a fixed backend
 revision. Linux installation also installs bundled librade and sets an
 installation RPATH; manuals are installed in `share/doc/freedv-gui`.
-Distribution packagers may use `-DFREEDV_SYSTEM_DEPS=ON` and
-`-DFREEDV_USE_SYSTEM_BACKEND=ON` for compatible installed dependencies.
-The backend must provide the public RADE speech API and Reporter sideband,
-QSY and refusal APIs. These options are separate from our bundled releases.
+The .27 dual-mode compatibility profile requires the verified bundled backend
+and its two-file V1 EOO receive-hook patch. System/shared backend and
+`FREEDV_SYSTEM_DEPS` configurations currently fail closed because an equivalent
+installed hook interface and binary have not been approved. See the
+[dependency integration notes](docs/RADEV2-integration.md) for exact revisions,
+patch provenance and license distribution requirements.
 
 ## Releases
 
@@ -222,12 +241,12 @@ QSY and refusal APIs. These options are separate from our bundled releases.
 
 [Browse archived RADEV2 experimental releases](https://github.com/msteele999/freedv-gui/releases?q=radev2&expanded=true).
 The dedicated stream ended at `.15`. RADEV2 operation is included alongside
-RADEV1 in the unreleased unified `.26` preparation; a separate experimental
+RADEV1 since unified `.26`; a separate experimental
 installation is not required by the unified implementation.
 
 
 Published release notes describe the validation performed for each snapshot.
-The `.26` preparation is unreleased and does not establish completed validation.
+The `.27` preparation is unreleased and does not establish completed validation.
 
 They should not be confused with official FreeDV releases distributed by the FreeDV project.
 
@@ -235,7 +254,12 @@ Release notes will identify the integrated features and the upstream development
 
 ## Project Status
 
-This fork is under active development. The primary `w2mws` branch is preparing the first unified dual-mode `.26` release. Published `.25` and RADEV2 `.15` remain historical releases; no completed validation of this new integration is claimed.
+This fork is under active development. The primary `w2mws` branch is preparing
+production-versioned, dual-mode `.27` following published `.26`. Historical
+releases and their evidence remain available; no completed validation of this
+new integration is claimed. Release production retains automatic dual-mode
+Windows/Linux CI, local universal macOS builds with Native-validator-v5,
+approval-gated automation and draft-only assembly followed by manual publication.
 
 ## License and Attribution
 

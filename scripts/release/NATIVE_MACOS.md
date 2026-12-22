@@ -1,10 +1,10 @@
-# Native macOS release orchestration — Phases 3–5B
+# Native macOS release orchestration
 
 ## Production .27 contract (Phase 27E)
 
 Production tags `v3.0.0-W2MWS.27` and application version `3.0.0-W2MWS.27`
 use Native-validator-v5, schema/profile `w2mws-local-macos-release-v5`.
-The reviewed validator content for this proposal is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
+The approved validator content is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
 Install the complete separate Native-validator-v5 directory; retain v4 unchanged
 for historical `.26` development-tag evidence. The profile cannot be selected by
 renaming an old manifest. Historical examples below remain historical instructions.
@@ -26,15 +26,17 @@ Canonical five installer names, full payload verification, metadata-only histori
 inspection, bounded GET retries, manual attestation, resume/reconciliation and
 draft-only assembly are unchanged. Never dispatch against unreviewed automation.
 
-This is source preparation, not native integration evidence. Neither test suites
-nor native validation ran during this migration. Final release notes/manuals are
-Phase 27F; successful regressions and complete native validation remain delivery gates.
+This is source preparation, not native integration evidence. Phase 27F reconciles
+documentation and executes lightweight regressions; consult its review results
+for any failures. Application compilation, both-mode runtime testing, complete CI
+and fresh native validation remain delivery gates.
 
 
 Build/resume stops at human runtime testing. Separate explicit commands record
-human attestation, execute the unchanged external native v4 validator, stage an
+human attestation, execute the selected approved external native validator, stage an
 unpublished draft and request assembler dispatch. It never publishes a release.
-The external native v4 validator remains authoritative; mocked tests are not
+The external v5 validator is authoritative for .27; unchanged v4 remains
+authoritative for historical .26. Mocked tests are not
 native validation or runtime testing.
 
 ## Prerequisites
@@ -131,7 +133,7 @@ python3 -B scripts/release/native_macos_release.py prepare \
   --workspace "$HOME/Dev/FreeDV-Release-Artifacts/W2MWS.27-build" \
   --packaging-env "$HOME/Dev/release-packaging-venv" \
   --dylibbundler "$HOME/Dev/FreeDV-W2MWS/macdylibbundler/dylibbundler" \
-  --validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v4"
+  --validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v5"
 
 python3 -B scripts/release/native_macos_release.py status --workspace /absolute/workspace
 python3 -B scripts/release/native_macos_release.py resume --workspace /absolute/workspace
@@ -144,11 +146,11 @@ dedicated checkout; dependencies and packaging use existing CMake recipes.
 The destructive `build_osx.sh` entry point is not used for resume.
 
 Optional `--developer-dir`, `--sdkroot`, `--cc`, `--cxx`, `--objcxx` overrides
-are explicitly recorded and must still meet v4's Xcode/SDK/compiler contract.
+are explicitly recorded and must still meet the selected validator's Xcode/SDK/compiler contract.
 Compiler invocation paths retain `clang++`/`c++` aliases; resolved executable paths
 and SHA256 values are recorded separately. Resolving an alias before invoking it
 can change the compiler's driver mode. Dependency compilation remains delegated
-to the pinned recipes, whose populated build records v4 checks.
+to the pinned recipes, whose populated build records the validator checks.
 `--jobs` controls parallel compilation; `--min-free-gb` defaults to 20.
 No arbitrary CMake/compiler flags are accepted. SDKROOT, CMAKE_OSX_SYSROOT,
 universal architectures and macOS 11.0 are explicit; PGO/LTO/sanitizers/ccache

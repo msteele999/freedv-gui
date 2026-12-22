@@ -1,5 +1,10 @@
 # Phase 27D: production identity transition
 
+Historical phase record: the Phase 27E inventory below records requirements
+identified before that phase was implemented. Current contract/profile guidance
+is in [release preparation](../RELEASING.md). Retain historical .26 evidence
+unchanged; successful lightweight checks alone do not establish release eligibility.
+
 Checkpoint: c69013118ff3bbed569145a36d394dfd0fe3f6f1 on w2mws.
 Source preparation only: no configuration/build/test suite/release operation.
 

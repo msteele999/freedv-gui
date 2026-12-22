@@ -2,7 +2,7 @@
 
 The original experimental integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`.
 These notes describe the implementation now consolidated into `w2mws` for the
-W2MWS.27 Phase 27C source preparation (release identity is not yet changed). Both waveforms use the stable product identity;
+W2MWS.27 source preparation, version `3.0.0-W2MWS.27`. Both waveforms use the stable product identity;
 the dedicated experimental release stream is retired. The single release counter
 is in the root `CMakeLists.txt`, with display identity derived in
 `cmake/BuildIdentity.cmake`. This document is source guidance, not evidence of
@@ -44,8 +44,9 @@ observer. Source/patched-file hashes and the exact patch identity are checked on
 fresh and repeated configuration. RADE uses an immutable Git source override,
 not the backend recipe's mutable tag or an archive missing required WAV fixtures.
 
-This intermediate source state is **not release eligible**: production versioning
-is Phase 27D and external validator v5/release-contract migration is Phase 27E.
+Production versioning and the separate v5 release contract are now implemented.
+This source state is **not release eligible** until regression, build, runtime
+and artifact validation gates pass; their implementation is not validation evidence.
 See [Phase 27C record](integration/W2MWS27-backend-compatibility.md).
 
 ## Selection and active session

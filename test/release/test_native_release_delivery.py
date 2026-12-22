@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 import test_native_macos_release as phase3
+from test_w2mws_release import production_v5_manifest
 
 SandboxRelease, FakeRunner, native = phase3.SandboxRelease, phase3.FakeRunner, phase3.native
 
@@ -125,8 +126,7 @@ class DeliveryRelease(SandboxRelease):
         return self.fake_validator
     def manifest(self, runtime, refs):
         report = json.loads(runtime.read_text())
-        root = Path(native.__file__).resolve().parents[2]
-        manifest = json.loads((root / "test/release/fixtures/native_v4_manifest.json").read_text())["manifest"]
+        manifest = production_v5_manifest()
         candidate = report["build_commit"]
         version = report["application_version"]
         number = self.state["inputs"]["release_number"]
@@ -159,7 +159,7 @@ class DeliveryTests(unittest.TestCase):
         f.state["inputs"]["validator_dir"] = str(f.base / "validator")
         f.state["inputs"]["automation"] = {
             "automation_revision": "a" * 40, "orchestrator_sha256": hashlib.sha256(b"old script").hexdigest(),
-            "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": native.VALIDATOR_SHA256}
+            "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": native.VALIDATOR_V5_SHA256}
         f.state["inputs_sha256"] = native.digest(f.state["inputs"])
         validator = f.base / "validator/validate_local_macos.py"; validator.parent.mkdir(); validator.write_text("FAKE, never executed")
         self.release = DeliveryRelease(f.workspace, f.state, DeliveryRunner)
@@ -191,6 +191,20 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(report["waveform_modes"], ["RADEV1", "RADEV2"])
         self.assertFalse(report["executed_by_this_validator"])
         self.assertIn("Operator", report["source"])
+
+    def test_v4_manifest_rejected_for_production_27(self):
+        self.validated()
+        path = self.release.own_path(self.release.current("validate")["result"]["manifest"])
+        manifest = json.loads(path.read_text())
+        for key, value in (("schema_version", 4),
+                           ("validation_profile", "w2mws-local-macos-release-v4"),
+                           ("validator", {"sha256": native.VALIDATOR_SHA256})):
+            changed = copy.deepcopy(manifest)
+            changed[key] = value
+            negative = path.parent / "SIMULATED-V4-PROFILE.json"
+            native.atomic_json(negative, changed)
+            with self.subTest(field=key), self.assertRaisesRegex(RuntimeError, "manifest identity/integrity"):
+                self.release.check_manifest(negative)
 
     def test_missing_operator_and_missing_or_incomplete_attestation(self):
         with self.assertRaisesRegex(RuntimeError, "attest"): self.command("validate")
@@ -422,7 +436,7 @@ class DeliveryTests(unittest.TestCase):
     def test_automation_upgrade_preserves_immutable_build_identity(self):
         self.staged()
         old = {"automation_revision": "a" * 40, "orchestrator_sha256": hashlib.sha256(b"old script").hexdigest(),
-               "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": native.VALIDATOR_SHA256}
+               "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": native.VALIDATOR_V5_SHA256}
         self.release.state["inputs"]["automation"] = old
         identity = dict(old, automation_revision="b" * 40, orchestrator_sha256="c" * 64)
         frozen = copy.deepcopy(self.release.state["inputs"])
@@ -550,7 +564,7 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "receipt changed"): self.command("dispatch")
         self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
 
-    def test_full_realistic_v4_fixture_passes_the_actual_assembler_contract(self):
+    def test_full_realistic_v5_fixture_passes_the_actual_assembler_contract(self):
         from test_w2mws_release import assembler
         self.validated()
         ns = assembler(); root = Path(native.__file__).resolve().parents[2]

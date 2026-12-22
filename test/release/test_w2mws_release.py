@@ -290,46 +290,61 @@ class ProductionManifestIdentity(unittest.TestCase):
             with self.assertRaises(RuntimeError): ns["release_contract"](wrong)
 
 
+def production_v5_manifest():
+    """Synthetic v5 fixture only; the frozen historical v4 file stays unchanged."""
+    # In-memory simulated fixture only; never emit production evidence.
+    frozen = json.loads((REPO / "test/release/fixtures/native_v4_manifest.json").read_text())["manifest"]
+    encoded = json.dumps(frozen).replace("v3.0-dev-W2MWS.26", "v3.0.0-W2MWS.27").replace(
+        "3.0.0-dev-W2MWS.26", "3.0.0-W2MWS.27").replace("3.0.26", "3.0.27").replace(
+        "b574f82b62d8e09a4213b9e83ee65ccc76b2b273", "43761e38920012c790c4941e39e1b0b2a2cefd59").replace(
+        "28d4483acf7e4926a198b55d4efe1727d1b8dec5", "9d7a950dd6139d3a054a57a98aa19fae52471f6c")
+    manifest = json.loads(encoded)
+    manifest.update(schema_version=5, validation_profile="w2mws-local-macos-release-v5")
+    manifest["validator"]["sha256"] = assembler()["LOCAL_VALIDATOR_SHA256"][5]
+    manifest["release_spec"]["release_number"] = 27
+    manifest["release_spec"]["bundle_version_basis"]["source_W2MWS_RELEASE_NUMBER"] = 27
+    evidence = {"path":"$BUILD/simulated-evidence", "size":1, "sha256":"a"*64}
+    dep = manifest["dependencies"]
+    patch_record = {"base_commit":"43761e38920012c790c4941e39e1b0b2a2cefd59",
+                    "sha256":"37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a",
+                    "postimages":{
+                        "src/pipeline/RADEReceiveStep.h":"68ec989cf1a828047a24e5d960fda3bc62381c369f028071ee2876c7d0522440",
+                        "src/pipeline/RADEReceiveStep.cpp":"bfb4c3c13c80320bf7caf167d7184aa6885b6ecd4a66f548501adaacb4614367"},
+                    "patch_file":copy.deepcopy(evidence)}
+    patch_record["source_files"] = {key:copy.deepcopy(evidence) for key in patch_record["postimages"]}
+    dep["backend_patch"] = patch_record
+    dep["configuration_provenance"] = copy.deepcopy(evidence)
+    dep["rade_source_override"] = {"commit":"9d7a950dd6139d3a054a57a98aa19fae52471f6c",
+                                   "source_kind":"verified-git-directory", "source":"$BUILD/override",
+                                   "nested_source":"$BUILD/nested"}
+    for item in dep["git_checkouts"]:
+        if item["commit"] == patch_record["base_commit"]:
+            item.update(tracked_clean=False, approved_patch=copy.deepcopy(patch_record))
+    rade = next(item for item in dep["git_checkouts"] if item["commit"] == dep["rade_source_override"]["commit"])
+    dep["git_checkouts"].append(dict(rade, path="$BUILD/override"))
+    return manifest
+
+
 class ProductionDependencyManifest(unittest.TestCase):
     def test_full_native_contract_and_patch_rejections(self):
         ns = assembler()
         ns["TAG"] = "v3.0.0-W2MWS.27"
-        # In-memory simulated fixture only; never emit production evidence.
-        frozen = json.loads((REPO / "test/release/fixtures/native_v4_manifest.json").read_text())["manifest"]
-        encoded = json.dumps(frozen).replace("v3.0-dev-W2MWS.26", ns["TAG"]).replace(
-            "3.0.0-dev-W2MWS.26", "3.0.0-W2MWS.27").replace("3.0.26", "3.0.27").replace(
-            "b574f82b62d8e09a4213b9e83ee65ccc76b2b273", "43761e38920012c790c4941e39e1b0b2a2cefd59").replace(
-            "28d4483acf7e4926a198b55d4efe1727d1b8dec5", "9d7a950dd6139d3a054a57a98aa19fae52471f6c")
-        manifest = json.loads(encoded)
-        manifest.update(schema_version=5, validation_profile="w2mws-local-macos-release-v5")
-        manifest["validator"]["sha256"] = ns["LOCAL_VALIDATOR_SHA256"][5]
-        manifest["release_spec"]["release_number"] = 27
-        manifest["release_spec"]["bundle_version_basis"]["source_W2MWS_RELEASE_NUMBER"] = 27
-        evidence = {"path":"$BUILD/simulated-evidence", "size":1, "sha256":"a"*64}
-        dep = manifest["dependencies"]
-        patch_record = {"base_commit":"43761e38920012c790c4941e39e1b0b2a2cefd59",
-                        "sha256":"37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a",
-                        "postimages":{
-                            "src/pipeline/RADEReceiveStep.h":"68ec989cf1a828047a24e5d960fda3bc62381c369f028071ee2876c7d0522440",
-                            "src/pipeline/RADEReceiveStep.cpp":"bfb4c3c13c80320bf7caf167d7184aa6885b6ecd4a66f548501adaacb4614367"},
-                        "patch_file":copy.deepcopy(evidence)}
-        patch_record["source_files"] = {key:copy.deepcopy(evidence) for key in patch_record["postimages"]}
-        dep["backend_patch"] = patch_record
-        dep["configuration_provenance"] = copy.deepcopy(evidence)
-        dep["rade_source_override"] = {"commit":"9d7a950dd6139d3a054a57a98aa19fae52471f6c",
-                                       "source_kind":"verified-git-directory", "source":"$BUILD/override",
-                                       "nested_source":"$BUILD/nested"}
-        for item in dep["git_checkouts"]:
-            if item["commit"] == patch_record["base_commit"]:
-                item.update(tracked_clean=False, approved_patch=copy.deepcopy(patch_record))
-        rade = next(item for item in dep["git_checkouts"] if item["commit"] == dep["rade_source_override"]["commit"])
-        dep["git_checkouts"].append(dict(rade, path="$BUILD/override"))
+        manifest = production_v5_manifest()
         spec = {"tag":ns["TAG"], "build_commit":CANDIDATE, "release_commit":CANDIDATE,
-                "application_version":"3.0.0-W2MWS.27"}
-        def source_api(_):
-            return {"encoding":"base64", "content":base64.b64encode((REPO / "CMakeLists.txt").read_bytes()).decode()}
+                "application_version":"3.0.0-W2MWS.27", "sha256":manifest["dmg"]["sha256"]}
+        def source_api(request):
+            prefix, ref = request.split("?ref=")
+            self.assertEqual(ref, spec["build_commit"])
+            sources = {
+                "contents/CMakeLists.txt": REPO / "CMakeLists.txt",
+                "contents/cmake/wxWidgets-Direct2D-color-font.patch": REPO / "cmake/wxWidgets-Direct2D-color-font.patch",
+            }
+            self.assertIn(prefix, sources, "Unexpected source request")
+            return {"encoding":"base64", "content":base64.b64encode(sources[prefix].read_bytes()).decode()}
         with patch.dict(ns, api=source_api):
             ns["validate_local_v4"](manifest,spec)  # Same substantive validator, explicit v5 delta.
+            with self.assertRaises(RuntimeError):
+                ns["validate_local_v4"](manifest, dict(spec, sha256="0"*64))
             wrong_profile = copy.deepcopy(manifest)
             wrong_profile["validation_profile"] = "w2mws-local-macos-release-v4"
             with self.assertRaises(RuntimeError): ns["validate_local_v4"](wrong_profile,spec)

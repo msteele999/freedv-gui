@@ -4,22 +4,33 @@ class="header-section-number">1</span> Introduction</h1>
 macOS for running FreeDV on a desktop PC or laptop.</p>
 <p>This is a live document. Notes on new FreeDV features are being added
 as they are developed.</p>
-<h2 data-number="1.1" id="w2mws.26-unified-client-unreleased"><span
-class="header-section-number">1.1</span> W2MWS.26 unified client
-(unreleased)</h2>
-<p>This manual describes preparation of <code>3.0.0-dev-W2MWS.26</code>,
-the first unified stable W2MWS client with both RADEV1 and RADEV2. It is
-not a published release or evidence of completed installer, runtime or
-interoperability validation. RADEV1 is the default for fresh
-configurations and missing or invalid selections; valid saved RADEV1 or
-RADEV2 selections are preserved. Choose the waveform in the Control
-panel while stopped. Both stations must choose the same waveform.</p>
+<h2 data-number="1.1"
+id="w2mws.27-production-versioned-client-unreleased"><span
+class="header-section-number">1.1</span> W2MWS.27 production-versioned
+client (unreleased)</h2>
+<p>This manual describes preparation of <code>3.0.0-W2MWS.27</code>,
+following the published unified W2MWS.26 client with both RADEV1 and
+RADEV2. It is not a published .27 release or evidence of completed
+installer, runtime or interoperability validation. RADEV1 is the default
+for fresh configurations and missing or invalid selections; valid saved
+RADEV1 or RADEV2 selections are preserved. Choose the waveform in the
+Control panel while stopped. Both stations must choose the same
+waveform.</p>
 <p>Both modes default to <code>qso.freedv.org</code>, retaining
 independent Reporter settings. The separate experimental release stream
 is retired for future releases; its published notes below remain
 historical. See <a href="#multiple-configurations">Multiple
 Configurations</a> before upgrading or running more than one
 installation.</p>
+<p>W2MWS.27 follows FreeDV 3.0.0 production versioning, with tag
+<code>v3.0.0-W2MWS.27</code> and no development suffix. W2MWS remains an
+independent fork. Official FreeDV removed RADEV1; W2MWS retains both
+waveforms. Product, installation and configuration identities are
+unchanged. Backend and RADE 2.0.0 provide the voice pipelines and
+official V2 text processing; a licensed legacy V1 text codec preserves
+the eight-character end-of-over callsign format. Validation against
+older peers is still required for this new dependency set; the two
+waveforms remain incompatible with each other over the air.</p>
 <h2 data-number="1.2" id="release-notes"><span
 class="header-section-number">1.2</span> Release Notes</h2>
 <p>W2MWS shows the current release notes on the first normal interactive
@@ -61,6 +72,10 @@ class="header-section-number">2</span> Getting Started</h1>
 <p>This section contains instructions to help you get started.</p>
 <h2 data-number="2.1" id="system-requirements"><span
 class="header-section-number">2.1</span> System Requirements</h2>
+<p>The following are upstream support targets, not a claim that the .27
+candidate has completed qualification on every platform or processor.
+Consult the final W2MWS release validation record for the platforms
+actually tested.</p>
 <p>FreeDV is officially supported on the following operating systems and
 versions:</p>
 <ul>
@@ -281,6 +296,13 @@ sending the needed Hamlib or serial commands to initiate PTT) when it
 detects the configured signal.</p>
 <p>Once you have configured PTT, try the <strong>Test</strong>
 button.</p>
+<p>While the modem is running and receiving, <strong>Test PTT</strong>
+reuses the connected controller instead of opening a second connection
+to the same radio or serial port. Save any changed PTT settings with
+<strong>Apply</strong> before testing. Testing is unavailable during
+transmission, Tune or voice-keyer operation. These safeguards do not
+establish a fix for a particular radio’s connection or shutdown
+problem.</p>
 <p>Serial PTT support is complex. We get many reports that FreeDV PTT
 doesn’t work on a particular radio, but may work fine with other
 programs such as Fldigi. This is often a mismatch between the serial
@@ -870,6 +892,13 @@ to eight callsign characters at end of over; RADEV2 streams longer
 compound callsigns of up to 32 characters alongside the voice. Both
 stations must select the same mode; there is no automatic on-air mode
 detection.</p>
+<p>In .27, both modes use backend/RADE 2.0.0 voice processing. RADEV1
+retains the legacy callsign encoding and decoding through a separate
+compatibility codec. RADEV2 uses official backend text processing,
+including synchronization and reassembly. A short over may end before a
+V2 callsign has been decoded; longer compound callsigns require more
+receive time. This source transition is not itself proof of new/old peer
+interoperability or a measured performance gain.</p>
 <p>RADEV1 and RADEV2 keep independent Reporter hostname fields in
 Settings. The application automatically migrates and saves a RADEV2
 hostname that is exactly the former default,
@@ -966,6 +995,10 @@ the other reporting services.</li>
 these are saved but only applied once FreeDV is back on receive. The
 Setup Wizard and the configuration import and reset options remain
 unavailable until FreeDV is stopped.</p>
+<p>Settings pages scroll when the available window space is limited. The
+running session notice and <strong>Test PTT</strong> remain part of that
+layout; use the page scrollbar to reach controls on smaller
+displays.</p>
 <h3 data-number="11.2.1" id="modem-options"><span
 class="header-section-number">11.2.1</span> Modem Options</h3>
 <table>
@@ -1398,7 +1431,7 @@ rendering options in
 <div class="sourceCode" id="cb10"><pre
 class="sourceCode sh"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="va">git_hash</span><span class="op">=</span><span class="va">$(</span><span class="fu">git</span> rev-parse <span class="at">--short</span> HEAD<span class="va">)</span></span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="va">manual_date</span><span class="op">=</span><span class="va">$(</span><span class="fu">date</span> <span class="st">&quot;+%b %d %Y&quot;</span><span class="va">)</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="va">manual_title</span><span class="op">=</span><span class="st">&quot;FreeDV User Manual W2MWS.26 (Unreleased)&quot;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="va">manual_title</span><span class="op">=</span><span class="st">&quot;FreeDV User Manual 3.0.0-W2MWS.27 (Unreleased)&quot;</span></span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pandoc</span> USER_MANUAL.md <span class="at">-o</span> USER_MANUAL.pdf <span class="at">-fmarkdown-implicit_figures</span> <span class="dt">\</span></span>
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--from</span><span class="op">=</span>markdown <span class="at">-V</span> geometry:margin=1in <span class="at">--toc</span> <span class="at">--highlight-style</span><span class="op">=</span>espresso <span class="dt">\</span></span>
 <span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--number-sections</span> <span class="dt">\</span></span>
@@ -1444,16 +1477,62 @@ speech codec bits</td>
 </table>
 <h1 data-number="19" id="release-notes-1"><span
 class="header-section-number">19</span> Release Notes</h1>
-<h2 data-number="19.1" id="w2mws-stable-.26-unreleased"><span
-class="header-section-number">19.1</span> W2MWS Stable .26
-(Unreleased)</h2>
-<p>Target tag: <code>v3.0-dev-W2MWS.26</code>. Application version:
-<code>3.0.0-dev-W2MWS.26</code>. This is release preparation, not a
-published or runtime-validated release. Upstream source integration now
-includes <code>v3.0-dev</code> through <code>9980439b</code>, following
-the previous <code>22155a3c</code> integration.</p>
-<h3 data-number="19.1.1" id="user-facing-changes"><span
-class="header-section-number">19.1.1</span> User-facing changes</h3>
+<h2 data-number="19.1" id="w2mws-.27-unreleased"><span
+class="header-section-number">19.1</span> W2MWS .27 (Unreleased)</h2>
+<p>Target tag: <code>v3.0.0-W2MWS.27</code>. Application version:
+<code>3.0.0-W2MWS.27</code>. Upstream source integration includes
+<code>1911b978</code> and the FreeDV 3.0.0 release. This is source
+preparation, not a claim of completed .27 runtime qualification.</p>
+<ul>
+<li>Adopt production versioning without changing FreeDV W2MWS
+installation, executable, bundle identifier or configuration locations.
+RADEV1 remains the default; valid saved V1/V2 selections persist and
+modes change only while stopped.</li>
+<li>Adopt backend and RADE 2.0.0. Both modes use official backend voice
+pipelines; a separately namespaced legacy codec retains V1
+eight-character EOO callsigns, and V2 uses official streamed text
+processing and synchronization handling. V2 supports compound callsigns
+of up to 32 characters. The waveforms are not interoperable over the
+air; new/old peer compatibility still requires testing.</li>
+<li>Reuse the connected controller for Settings Test PTT while
+receiving, instead of opening another connection to an owned radio/port.
+Require saved PTT settings and refuse testing during transmission.
+Retain cancellation, ownership and existing CAT/QSY, sideband,
+restoration and TX safeguards.</li>
+<li>Scroll Settings pages when necessary, and avoid complete Reporter
+column refits for highlight-only updates. Preserve themes, HiDPI,
+Watchlist actions, Independent/Notebook workspaces and saved window
+geometry.</li>
+<li>Retain independent Reporter settings, both defaulting to
+<code>qso.freedv.org</code>, and active-mode session identity. Preserve
+recording, playback and voice keyer.</li>
+<li>Retain the permanent discontinuation of Decoded Speech. The earlier
+96% CPU result concerns transcription removal, not a new .27 performance
+measurement.</li>
+<li>Use Native-validator-v5 for the new dependency/patch profile and
+production tags. Preserve historical .26/v4 evidence, dual-mode
+Windows/Linux CI, automatic native build/resume, explicit human runtime
+attestation and validation, approval-gated staging/dispatch and
+draft-only release assembly.</li>
+</ul>
+<p>No fixes are asserted for outstanding hardware-specific shutdown, USB
+audio, Hamlib protocol or missing macOS SNR-axis-label reports. Native
+platform, sanitizer, packaging and both-waveform runtime verification
+remain required. There is no automatic frequency migration or new
+center-frequency display.</p>
+<h2 data-number="19.2"
+id="w2mws-stable-.26-published-historical-release"><span
+class="header-section-number">19.2</span> W2MWS Stable .26 (Published
+historical release)</h2>
+<p>Release tag: <code>v3.0-dev-W2MWS.26</code>. Application version:
+<code>3.0.0-dev-W2MWS.26</code>. W2MWS.26 is published. The following
+entries preserve its source-preparation notes and the qualifications
+recorded at that time; they do not describe .27 validation results.
+Upstream source integration now includes <code>v3.0-dev</code> through
+<code>9980439b</code>, following the previous <code>22155a3c</code>
+integration.</p>
+<h3 data-number="19.2.1" id="user-facing-changes"><span
+class="header-section-number">19.2.1</span> User-facing changes</h3>
 <ul>
 <li><p>Consolidate stable and experimental development into one stable
 W2MWS product supporting both RADEV1 and RADEV2. RADEV1 remains the
@@ -1494,8 +1573,8 @@ shutdown.</p></li>
 <li><p>Add offline, themed Release Notes with per-release acknowledgment
 and manual Help-menu access, beginning with W2MWS.26.</p></li>
 </ul>
-<h3 data-number="19.1.2" id="developer-and-release-infrastructure"><span
-class="header-section-number">19.1.2</span> Developer and release
+<h3 data-number="19.2.2" id="developer-and-release-infrastructure"><span
+class="header-section-number">19.2.2</span> Developer and release
 infrastructure</h3>
 <ul>
 <li>Consolidate dual-mode Windows/Linux CI and verification, retaining
@@ -1519,8 +1598,8 @@ release.</p>
 <p>The following entries are historical. Statements about stable-only
 RADEV1 or a separate experimental client describe those releases, not
 the unified client.</p>
-<h2 data-number="19.2" id="w2mws-stable-.25"><span
-class="header-section-number">19.2</span> W2MWS Stable .25</h2>
+<h2 data-number="19.3" id="w2mws-stable-.25"><span
+class="header-section-number">19.3</span> W2MWS Stable .25</h2>
 <p>Release tag: <code>v3.0-dev-W2MWS.25</code>. Application version:
 <code>3.0.0-dev-W2MWS.25</code>. Upstream integration baseline:
 <code>v3.0-dev</code> through <code>22155a3c</code>, integrated at W2MWS
@@ -1591,8 +1670,8 @@ Hamlib protocol error or missing macOS SNR axis labels. No new measured
 performance improvement is claimed. The retained Cocoa correction also
 requires validation in the new release build; the earlier .24 notes
 below describe that release’s status.</p>
-<h2 data-number="19.3" id="w2mws-stable-.24"><span
-class="header-section-number">19.3</span> W2MWS Stable .24</h2>
+<h2 data-number="19.4" id="w2mws-stable-.24"><span
+class="header-section-number">19.4</span> W2MWS Stable .24</h2>
 <p>Release tag: <code>v3.0-dev-W2MWS.24</code>. Application version:
 <code>3.0.0-dev-W2MWS.24</code>. Upstream integration baseline:
 <code>v3.0-dev</code> through <code>7f6b05a4</code>.</p>
@@ -1624,8 +1703,8 @@ discontinued as described above.</li>
 <p>The reported missing SNR plot axis labels on macOS are not claimed
 fixed by this release. No new measured performance improvement is
 claimed for these changes.</p>
-<h2 data-number="19.4" id="w2mws-radev2-experimental-.15"><span
-class="header-section-number">19.4</span> W2MWS RADEV2 Experimental
+<h2 data-number="19.5" id="w2mws-radev2-experimental-.15"><span
+class="header-section-number">19.5</span> W2MWS RADEV2 Experimental
 .15</h2>
 <p>Release tag: <code>v3.0-dev-W2MWS-radev2.15</code>. Application
 version: <code>3.0.0-dev-W2MWS-radev2.15</code>. Upstream integration
@@ -1711,8 +1790,8 @@ Hamlib protocol error or missing macOS SNR axis labels. No new measured
 performance improvement is claimed. The retained Cocoa correction also
 requires validation in the new release build; the earlier .14 notes
 below describe that release’s status.</p>
-<h2 data-number="19.5" id="w2mws-radev2-experimental-.14"><span
-class="header-section-number">19.5</span> W2MWS RADEV2 Experimental
+<h2 data-number="19.6" id="w2mws-radev2-experimental-.14"><span
+class="header-section-number">19.6</span> W2MWS RADEV2 Experimental
 .14</h2>
 <p>Release tag: <code>v3.0-dev-W2MWS-radev2.14</code>. Application
 version: <code>3.0.0-dev-W2MWS-radev2.14</code>. Upstream integration
@@ -1752,12 +1831,11 @@ transcription remains permanently discontinued as described above.</li>
 <p>The reported missing SNR plot axis labels on macOS are not claimed
 fixed by this release. No new measured performance improvement is
 claimed for these changes.</p>
-<h2 data-number="19.6" id="v3.0.0-tbd-2026"><span
-class="header-section-number">19.6</span> V3.0.0 TBD 2026</h2>
+<h2 data-number="19.7" id="upstream-v3.0.0-2026"><span
+class="header-section-number">19.7</span> Upstream V3.0.0 (2026)</h2>
 <p>The following entries retain upstream history and attribution. This
-W2MWS experimental implementation retains RADEV1 alongside RADEV2;
-statements about upstream mode changes do not remove either W2MWS
-mode.</p>
+W2MWS implementation retains RADEV1 alongside RADEV2; statements about
+upstream mode changes do not remove either W2MWS mode.</p>
 <ol type="1">
 <li>Enhancements:
 <ul>
@@ -1881,11 +1959,10 @@ retains both RADEV1 and RADEV2, selectable while stopped.</li>
 </ol>
 <p><em>Upstream history: Legacy FreeDV modes (700D/700E/1600) were
 removed due to low use; upstream also removed RADEV1 in favour of
-RADEV2. The W2MWS experimental client retains RADEV1 alongside RADEV2.
-FreeDV 2.4.x remains available for the older 700D/700E/1600
-modes.</em></p>
-<h2 data-number="19.7" id="v2.4.2-tbd-2026"><span
-class="header-section-number">19.7</span> V2.4.2 TBD 2026</h2>
+RADEV2. The unified W2MWS client retains RADEV1 alongside RADEV2. FreeDV
+2.4.x remains available for the older 700D/700E/1600 modes.</em></p>
+<h2 data-number="19.8" id="v2.4.2-tbd-2026"><span
+class="header-section-number">19.8</span> V2.4.2 TBD 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -1975,8 +2052,8 @@ sharing a hub. (PR #1652)</li>
 when freedv-backend checks them. (PR #1682)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.8" id="v2.4.1-october-2026"><span
-class="header-section-number">19.8</span> V2.4.1 October 2026</h2>
+<h2 data-number="19.9" id="v2.4.1-october-2026"><span
+class="header-section-number">19.9</span> V2.4.1 October 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -2209,8 +2286,8 @@ device. (PR #1591)</li>
 <li>Various packaging improvements. (PR #1693)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.9" id="v2.4.0-august-2026"><span
-class="header-section-number">19.9</span> V2.4.0 August 2026</h2>
+<h2 data-number="19.10" id="v2.4.0-august-2026"><span
+class="header-section-number">19.10</span> V2.4.0 August 2026</h2>
 <ol type="1">
 <li>Bugfixes:
 <ul>
@@ -2323,8 +2400,8 @@ data-cites="barjac">@barjac</span>!</li>
 #1435)</li>
 </ul></li>
 </ol>
-<h2 data-number="19.10" id="earlier-than-v2.3.0"><span
-class="header-section-number">19.10</span> Earlier than V2.3.0</h2>
+<h2 data-number="19.11" id="earlier-than-v2.3.0"><span
+class="header-section-number">19.11</span> Earlier than V2.3.0</h2>
 <p>See <a
 href="https://github.com/freedv/freedv-gui/blob/master/CHANGELOG_OLD.md">this</a>
 for more information about changes in versions prior to 2.3.0.</p>

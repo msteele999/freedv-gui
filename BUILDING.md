@@ -10,6 +10,41 @@ not a substitute for the reviewed release profile or fixed-candidate contract.
 The unified client builds both RADEV1 and RADEV2 under one stable product identity;
 it does not require a separate experimental checkout to enable RADEV2.
 
+W2MWS.27 uses project version `3.0.0`, display version `3.0.0-W2MWS.27`
+and tag `v3.0.0-W2MWS.27`. This production version convention does not change
+installation/configuration locations or imply that this independent fork is
+an official FreeDV release. RADEV1 remains the default; RADEV2 is selectable
+while stopped. Both stations must use the same waveform.
+
+### W2MWS.27 dependency and build-directory requirements
+
+Use a fresh build directory for the backend/RADE 2.0.0 transition; preserve
+older populated builds as historical evidence. The bundled recipe pins backend
+`43761e38920012c790c4941e39e1b0b2a2cefd59` and RADE
+`9d7a950dd6139d3a054a57a98aa19fae52471f6c`. It verifies the exact two-file
+`cmake/BackendV1EooCallback.patch` and supplies a separately verified Git RADE
+source through `RADE_C_URL`. Do not substitute the mutable release tag, an
+archive omitting waveform fixtures, an old checkout override or a prebuilt RADE.
+The generated `w2mws-backend-provenance.txt` records the actual base, patch,
+postimages and RADE source identity. Unrelated dependency pins are unchanged.
+
+Both modes use official backend voice pipelines. The GUI retains its licensed,
+namespaced legacy V1 text codec; V2 uses official backend text. Distribute
+`W2MWS-RADEV1-NOTICE.txt` with binaries as installed by the existing packaging
+rules, and preserve all other dependency notices. System/shared backend and
+`FREEDV_SYSTEM_DEPS` builds currently fail closed for this compatibility profile;
+they are not alternatives to its verified hook interface/binary. See
+[integration details](docs/RADEV2-integration.md).
+
+For native macOS releases use the [release orchestrator](scripts/release/NATIVE_MACOS.md)
+and separate **Native-validator-v5** package. Explicitly select Xcode 16.4,
+SDK 15.5 (`SDKROOT` and `CMAKE_OSX_SYSROOT`) and deployment target 11.0.
+Production builds are universal x86_64/arm64, Release, native audio, ad hoc
+signed, with LTO, PGO, sanitizers and ccache disabled. The development/PGO
+examples below do not override that profile. Historical .26 uses unchanged v4;
+neither a successful build nor lightweight mocked tests substitute for native
+runtime testing and complete validation of a new candidate.
+
 ## Further Reading
 
   * http://freedv.org - introduction, documentation, downloads

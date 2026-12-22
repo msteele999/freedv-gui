@@ -1,5 +1,12 @@
 # W2MWS.27 Phase 27C: backend and dual-mode text compatibility
 
+Historical phase record: counters, deferrals and unexecuted checks below
+describe the Phase 27C checkpoint. Phases 27D/E subsequently implemented
+production .27 identity and a separate v5 release contract. Current guidance is
+in [dual-mode integration](../RADEV2-integration.md) and
+[release preparation](../RELEASING.md); later regression results do not establish
+application compilation or native runtime qualification.
+
 Starting checkpoint: `54ae036a2dcfebf60e53475ac5c3e00b82ae8294` on `w2mws`.
 **Intermediate source preparation only; not release eligible.** No application
 build, CMake configuration, test suite, native validation or CI dispatch was run.

@@ -5,10 +5,10 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
-## W2MWS.26 unified client (unreleased)
+## W2MWS.27 production-versioned client (unreleased)
 
-This manual describes preparation of `3.0.0-dev-W2MWS.26`, the first unified
-stable W2MWS client with both RADEV1 and RADEV2. It is not a published release
+This manual describes preparation of `3.0.0-W2MWS.27`, following the published
+unified W2MWS.26 client with both RADEV1 and RADEV2. It is not a published .27 release
 or evidence of completed installer, runtime or interoperability validation.
 RADEV1 is the default for fresh configurations and missing or invalid selections;
 valid saved RADEV1 or RADEV2 selections are preserved. Choose the waveform in
@@ -18,6 +18,15 @@ Both modes default to `qso.freedv.org`, retaining independent Reporter settings.
 The separate experimental release stream is retired for future releases; its
 published notes below remain historical. See [Multiple Configurations](#multiple-configurations)
 before upgrading or running more than one installation.
+
+W2MWS.27 follows FreeDV 3.0.0 production versioning, with tag
+`v3.0.0-W2MWS.27` and no development suffix. W2MWS remains an independent fork.
+Official FreeDV removed RADEV1; W2MWS retains both waveforms. Product,
+installation and configuration identities are unchanged. Backend and RADE
+2.0.0 provide the voice pipelines and official V2 text processing; a licensed
+legacy V1 text codec preserves the eight-character end-of-over callsign format.
+Validation against older peers is still required for this new dependency set;
+the two waveforms remain incompatible with each other over the air.
 
 ## Release Notes
 
@@ -57,6 +66,10 @@ callsign functionality, and decoded-audio recording are unaffected.
 This section contains instructions to help you get started.
 
 ## System Requirements
+
+The following are upstream support targets, not a claim that the .27 candidate
+has completed qualification on every platform or processor. Consult the final
+W2MWS release validation record for the platforms actually tested.
 
 FreeDV is officially supported on the following operating systems and versions:
 
@@ -211,6 +224,12 @@ sending the needed Hamlib or serial commands to initiate PTT) when it
 detects the configured signal.
 
 Once you have configured PTT, try the **Test** button.
+
+While the modem is running and receiving, **Test PTT** reuses the connected
+controller instead of opening a second connection to the same radio or serial
+port. Save any changed PTT settings with **Apply** before testing. Testing is
+unavailable during transmission, Tune or voice-keyer operation. These safeguards
+do not establish a fix for a particular radio's connection or shutdown problem.
 
 Serial PTT support is complex.  We get many reports that FreeDV
 PTT doesn't work on a particular radio, but may work fine with other
@@ -706,6 +725,13 @@ of over; RADEV2 streams longer compound callsigns of up to 32 characters alongsi
 voice. Both stations must select the same mode; there is no automatic on-air
 mode detection.
 
+In .27, both modes use backend/RADE 2.0.0 voice processing. RADEV1 retains
+the legacy callsign encoding and decoding through a separate compatibility
+codec. RADEV2 uses official backend text processing, including synchronization
+and reassembly. A short over may end before a V2 callsign has been decoded;
+longer compound callsigns require more receive time. This source transition is
+not itself proof of new/old peer interoperability or a measured performance gain.
+
 RADEV1 and RADEV2 keep independent Reporter hostname fields in Settings.
 The application automatically migrates and saves a RADEV2 hostname that is
 exactly the former default, `reporter-radev2.k6aq.net`, to `qso.freedv.org`.
@@ -764,6 +790,10 @@ Settings can be changed while FreeDV is running, and take effect when OK or Appl
 * Changes to reporting reconnect to PSK Reporter, FreeDV Reporter and the other reporting services.
 
 While transmitting (or using the voice keyer or Tune), changes like these are saved but only applied once FreeDV is back on receive. The Setup Wizard and the configuration import and reset options remain unavailable until FreeDV is stopped.
+
+Settings pages scroll when the available window space is limited. The running
+session notice and **Test PTT** remain part of that layout; use the page scrollbar
+to reach controls on smaller displays.
 
 ### Modem Options
 
@@ -1122,7 +1152,7 @@ commands retain the Pandoc/LaTeX rendering options in
 ```sh
 git_hash=$(git rev-parse --short HEAD)
 manual_date=$(date "+%b %d %Y")
-manual_title="FreeDV User Manual W2MWS.26 (Unreleased)"
+manual_title="FreeDV User Manual 3.0.0-W2MWS.27 (Unreleased)"
 pandoc USER_MANUAL.md -o USER_MANUAL.pdf -fmarkdown-implicit_figures \
   --from=markdown -V geometry:margin=1in --toc --highlight-style=espresso \
   --number-sections \
@@ -1148,10 +1178,47 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 # Release Notes
 
-## W2MWS Stable .26 (Unreleased)
+## W2MWS .27 (Unreleased)
 
-Target tag: `v3.0-dev-W2MWS.26`. Application version: `3.0.0-dev-W2MWS.26`.
-This is release preparation, not a published or runtime-validated release.
+Target tag: `v3.0.0-W2MWS.27`. Application version: `3.0.0-W2MWS.27`.
+Upstream source integration includes `1911b978` and the FreeDV 3.0.0 release.
+This is source preparation, not a claim of completed .27 runtime qualification.
+
+* Adopt production versioning without changing FreeDV W2MWS installation,
+  executable, bundle identifier or configuration locations. RADEV1 remains the
+  default; valid saved V1/V2 selections persist and modes change only while stopped.
+* Adopt backend and RADE 2.0.0. Both modes use official backend voice pipelines;
+  a separately namespaced legacy codec retains V1 eight-character EOO callsigns,
+  and V2 uses official streamed text processing and synchronization handling.
+  V2 supports compound callsigns of up to 32 characters. The waveforms are not
+  interoperable over the air; new/old peer compatibility still requires testing.
+* Reuse the connected controller for Settings Test PTT while receiving, instead
+  of opening another connection to an owned radio/port. Require saved PTT
+  settings and refuse testing during transmission. Retain cancellation,
+  ownership and existing CAT/QSY, sideband, restoration and TX safeguards.
+* Scroll Settings pages when necessary, and avoid complete Reporter column
+  refits for highlight-only updates. Preserve themes, HiDPI, Watchlist actions,
+  Independent/Notebook workspaces and saved window geometry.
+* Retain independent Reporter settings, both defaulting to `qso.freedv.org`,
+  and active-mode session identity. Preserve recording, playback and voice keyer.
+* Retain the permanent discontinuation of Decoded Speech. The earlier 96% CPU
+  result concerns transcription removal, not a new .27 performance measurement.
+* Use Native-validator-v5 for the new dependency/patch profile and production
+  tags. Preserve historical .26/v4 evidence, dual-mode Windows/Linux CI,
+  automatic native build/resume, explicit human runtime attestation and
+  validation, approval-gated staging/dispatch and draft-only release assembly.
+
+No fixes are asserted for outstanding hardware-specific shutdown, USB audio,
+Hamlib protocol or missing macOS SNR-axis-label reports. Native platform,
+sanitizer, packaging and both-waveform runtime verification remain required.
+There is no automatic frequency migration or new center-frequency display.
+
+## W2MWS Stable .26 (Published historical release)
+
+Release tag: `v3.0-dev-W2MWS.26`. Application version: `3.0.0-dev-W2MWS.26`.
+W2MWS.26 is published. The following entries preserve its source-preparation
+notes and the qualifications recorded at that time; they do not describe .27
+validation results.
 Upstream source integration now includes `v3.0-dev` through `9980439b`,
 following the previous `22155a3c` integration.
 
@@ -1411,10 +1478,10 @@ Upstream integration baseline: `v3.0-dev` through `7f6b05a4`.
 The reported missing SNR plot axis labels on macOS are not claimed fixed by this
 release. No new measured performance improvement is claimed for these changes.
 
-## V3.0.0 TBD 2026
+## Upstream V3.0.0 (2026)
 
 The following entries retain upstream history and attribution. This W2MWS
-experimental implementation retains RADEV1 alongside RADEV2; statements
+implementation retains RADEV1 alongside RADEV2; statements
 about upstream mode changes do not remove either W2MWS mode.
 
 1. Enhancements:
@@ -1469,7 +1536,7 @@ about upstream mode changes do not remove either W2MWS mode.
     * Add tests covering more of FreeDV Reporter, Settings, the Setup Wizard, the main window and the configuration code, and remove unused plot and main window code. (PR #1646)
     * Upstream removed RADEV1 in favour of RADEV2. (PR #1664) W2MWS retains both RADEV1 and RADEV2, selectable while stopped.
 
-*Upstream history: Legacy FreeDV modes (700D/700E/1600) were removed due to low use; upstream also removed RADEV1 in favour of RADEV2. The W2MWS experimental client retains RADEV1 alongside RADEV2. FreeDV 2.4.x remains available for the older 700D/700E/1600 modes.*
+*Upstream history: Legacy FreeDV modes (700D/700E/1600) were removed due to low use; upstream also removed RADEV1 in favour of RADEV2. The unified W2MWS client retains RADEV1 alongside RADEV2. FreeDV 2.4.x remains available for the older 700D/700E/1600 modes.*
 
 ## V2.4.2 TBD 2026
 
