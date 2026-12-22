@@ -227,9 +227,22 @@ def collect(artifact, run, slot, downloads, assets, payload_name=None, *, api, d
         validate_installer(target, slot)
     return target
 
-def validate_reference(record, mode, candidate):
+def release_profile(tag):
+    old = re.fullmatch(r"v3\.0-dev-W2MWS\.([0-9]+)", tag)
+    new = re.fullmatch(r"v3\.0\.0-W2MWS\.([0-9]+)", tag)
+    require((old and int(old[1]) <= 26) or (new and int(new[1]) >= 27), "Unsupported release identity/profile")
+    return "historical" if old else "production"
+
+
+def reference_revision(profile):
+    require(profile in ("historical", "production"), "Unknown dependency profile")
+    return {"historical": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+            "production": "9d7a950dd6139d3a054a57a98aa19fae52471f6c"}[profile]
+
+
+def validate_reference(record, mode, candidate, profile="historical"):
     require(record["mode"] == mode and record["source_commit"] == candidate and
-            record["rade_c_commit"] == "28d4483acf7e4926a198b55d4efe1727d1b8dec5" and
+            record["rade_c_commit"] == reference_revision(profile) and
             record["radae_commit"] == "b9abf772ea1ba5c7763904d3492520ac45770420" and
             record["opus_archive"] == "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz" and
             record["opus_archive_hash"] == "SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1" and
@@ -272,8 +285,9 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique)
 
 
-def historical_metadata(candidate, windows_run_id, linux_run_id, *, api, list_all):
+def historical_metadata(candidate, windows_run_id, linux_run_id, *, api, list_all, profile="historical"):
     """Historical inspection only. Never downloads or attests payload bytes."""
+    reference_revision(profile)  # Reject unknown profiles even during metadata-only inspection.
     same_source(candidate, candidate)
     specs = (("windows", str(windows_run_id), "cmake-windows.yml"),
              ("linux", str(linux_run_id), "cmake-linux.yml"))
@@ -302,13 +316,14 @@ def historical_metadata(candidate, windows_run_id, linux_run_id, *, api, list_al
             "verification": verification, "installer_metadata": chosen, "reference_metadata": references}
 
 
-def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, download_payload=None):
+def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, download_payload=None, profile="historical"):
     """Read-only remote checks; downloads use disposable local temporary files.
 
     Verifies all four CI installers and both modes' reference artifacts per
     platform. Does not check the release tag or macOS evidence, stage assets,
     dispatch workflows or execute any downloaded payload.
     """
+    reference_revision(profile)  # Reject unknown profiles even during metadata-only inspection.
     same_source(candidate, candidate)
     specs = (("windows", str(windows_run_id), "cmake-windows.yml"),
              ("linux", str(linux_run_id), "cmake-linux.yml"))
@@ -344,7 +359,7 @@ def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, downloa
                 path = collect(artifact, runs[platform], "manifest", downloads, folder, "baseline-evidence.json",
                                api=api, download_payload=download_payload)
                 record = read_json(path)
-                validate_reference(record, mode, candidate)
+                validate_reference(record, mode, candidate, profile)
                 evidence[platform][mode] = {"artifact_id": artifact["id"], "artifact_digest": artifact["digest"],
                                             "payload_sha256": sha256(path), "evidence": record}
         # Retain the assembler's after-download run/attempt and artifact rechecks.

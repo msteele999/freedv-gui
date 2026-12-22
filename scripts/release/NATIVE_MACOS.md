@@ -1,5 +1,36 @@
 # Native macOS release orchestration — Phases 3–5B
 
+## Production .27 contract (Phase 27E)
+
+Production tags `v3.0.0-W2MWS.27` and application version `3.0.0-W2MWS.27`
+use Native-validator-v5, schema/profile `w2mws-local-macos-release-v5`.
+The reviewed validator content for this proposal is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
+Install the complete separate Native-validator-v5 directory; retain v4 unchanged
+for historical `.26` development-tag evidence. The profile cannot be selected by
+renaming an old manifest. Historical examples below remain historical instructions.
+
+Both source and release tag must identify the exact candidate. Backend base
+`43761e38920012c790c4941e39e1b0b2a2cefd59`, approved EOO patch
+`37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a`,
+and both RADE source checkouts at `9d7a950dd6139d3a054a57a98aa19fae52471f6c`
+are mandatory. Patched backend provenance is explicit; no general source exclusion
+or claim of pristine backend state is permitted. Fresh mode-bound CI references
+must use this production profile. Historical artifacts are never relabeled.
+
+Use the existing commands/approval boundaries with `--release-number 27` and
+`--validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v5"`.
+Select a reviewed committed automation revision containing this profile and exact
+checksum. Xcode 16.4, explicit SDK 15.5 and deployment target 11.0 remain mandatory.
+The orchestrator automatically derives the production tag/version and schema.
+Canonical five installer names, full payload verification, metadata-only historical
+inspection, bounded GET retries, manual attestation, resume/reconciliation and
+draft-only assembly are unchanged. Never dispatch against unreviewed automation.
+
+This is source preparation, not native integration evidence. Neither test suites
+nor native validation ran during this migration. Final release notes/manuals are
+Phase 27F; successful regressions and complete native validation remain delivery gates.
+
+
 Build/resume stops at human runtime testing. Separate explicit commands record
 human attestation, execute the unchanged external native v4 validator, stage an
 unpublished draft and request assembler dispatch. It never publishes a release.

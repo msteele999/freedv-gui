@@ -29,6 +29,13 @@ from urllib.parse import quote
 import verification as contract
 
 VALIDATOR_SHA256 = "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"
+VALIDATOR_V5_SHA256 = "c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01"
+
+def validator_contract(number):
+    if type(number) is not int or number < 26:
+        raise RuntimeError("Unsupported unified release number")
+    return (4, VALIDATOR_SHA256) if number == 26 else (5, VALIDATOR_V5_SHA256)
+
 DISPATCH_API_VERSION = "2026-03-10"
 DELIVERY_STAGES = ("attest", "validate", "stage", "dispatch")
 CHECKLIST = (
@@ -385,7 +392,7 @@ class Release:
         return result
 
     def tag_identity(self):
-        tag = f"v3.0-dev-W2MWS.{self.state['inputs']['release_number']}"
+        tag = f"{'v3.0-dev' if self.state['inputs']['release_number'] == 26 else 'v3.0.0'}-W2MWS.{self.state['inputs']['release_number']}"
         source, candidate = self.state["inputs"]["source"], self.state["inputs"]["candidate"]
         require(self.command("git", "-C", source, "rev-parse", tag + "^{commit}", capture=True) == candidate, "Existing local release tag differs from candidate")
         obj = self.api("git/ref/tags/" + tag)["object"]
@@ -419,10 +426,10 @@ class Release:
             print(f"  Checking artifact {artifact['id']}: {artifact['name']}", flush=True)
             self.runner.run(["gh", "api", "--hostname", "github.com", f"repos/{contract.REPO}/actions/artifacts/{artifact['id']}/zip"], output=stream)
         if historical:
-            report = contract.historical_metadata(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"], api=self.api, list_all=self.list_all)
+            report = contract.historical_metadata(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"], api=self.api, list_all=self.list_all, profile=contract.release_profile(self.tag))
         else:
             report = contract.preflight(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"],
-                                        api=self.api, list_all=self.list_all, download_payload=download)
+                                        api=self.api, list_all=self.list_all, download_payload=download, profile=contract.release_profile(self.tag))
         report["release_eligibility"] = eligibility
         report["prerequisites"] = self.state["toolchain"]
         return report
@@ -564,7 +571,7 @@ class Release:
 
     @property
     def tag(self):
-        return f"v3.0-dev-W2MWS.{self.state['inputs']['release_number']}"
+        return f"{'v3.0-dev' if self.state['inputs']['release_number'] == 26 else 'v3.0.0'}-W2MWS.{self.state['inputs']['release_number']}"
 
     @property
     def dmg(self):
@@ -596,13 +603,13 @@ class Release:
         return tuple(paths)
 
     def runtime_base(self):
-        return {"application_version": f"3.0.0-dev-W2MWS.{self.state['inputs']['release_number']}",
+        return {"application_version": f"{'3.0.0-dev' if self.state['inputs']['release_number'] == 26 else '3.0.0'}-W2MWS.{self.state['inputs']['release_number']}",
                 "build_commit": self.state["inputs"]["candidate"], "dmg_sha256": contract.sha256(self.dmg),
                 "architecture": "arm64"}
 
     def validator(self):
         path = Path(self.state["inputs"]["validator_dir"]) / "validate_local_macos.py"
-        require(path.is_file() and contract.sha256(path) == VALIDATOR_SHA256, "External validator checksum differs from the approved v4 checksum")
+        require(path.is_file() and contract.sha256(path) == validator_contract(self.state["inputs"]["release_number"])[1], "External validator checksum differs from the approved profile checksum")
         return path
 
     def binding(self, stage):
@@ -695,10 +702,10 @@ class Release:
         require(runtime, "Missing current attestation")
         runtime_path = self.own_path(runtime["result"]["report"])
         report = self.check_runtime(runtime_path)
-        require(manifest["schema"] == "freedv-local-macos-validation" and manifest["schema_version"] == 4 and
+        require(manifest["schema"] == "freedv-local-macos-validation" and manifest["schema_version"] == validator_contract(self.state["inputs"]["release_number"])[0] and
                 manifest["status"] == "passed" and manifest["provenance_kind"] == "local" and
-                manifest["validation_profile"] == "w2mws-local-macos-release-v4" and
-                manifest["validator"]["sha256"] == VALIDATOR_SHA256 and
+                manifest["validation_profile"] == f"w2mws-local-macos-release-v{validator_contract(self.state['inputs']['release_number'])[0]}" and
+                manifest["validator"]["sha256"] == validator_contract(self.state["inputs"]["release_number"])[1] and
                 manifest["expected_build_commit"] == base["build_commit"] == manifest["expected_release_commit"] and
                 manifest["release_tag"] == self.tag and manifest["release_spec"]["release_type"] == "stable" and
                 manifest["release_spec"]["application_version"] == base["application_version"] and
@@ -748,7 +755,7 @@ class Release:
         def download(artifact, stream):
             print(f"  Verifying refreshed CI artifact {artifact['id']}: {artifact['name']}", flush=True)
             self.runner.run(["gh", "api", "--hostname", "github.com", f"repos/{contract.REPO}/actions/artifacts/{artifact['id']}/zip"], output=stream)
-        report = contract.preflight(self.state["inputs"]["candidate"], windows, linux, api=self.api, list_all=self.list_all, download_payload=download)
+        report = contract.preflight(self.state["inputs"]["candidate"], windows, linux, api=self.api, list_all=self.list_all, download_payload=download, profile=contract.release_profile(self.tag))
         paths = [directory / "ci-preflight.json", directory / "ci-references.json"]
         atomic_json(paths[0], report)
         atomic_json(paths[1], report["ci_artifact_references"])
@@ -1126,7 +1133,7 @@ class Release:
         print(f"Build preparation complete ({time.monotonic() - invocation_started:.1f}s this invocation): {target}\nSHA256: {contract.sha256(target)}\nSTOP: next explicit action is {action}. No runtime testing or assembly success is inferred from this build.", flush=True)
 
 
-def automation_identity(revision):
+def automation_identity(revision, release_number=26):
     identity = contract.trusted_local_contract(revision)
     repo = Path(__file__).resolve().parents[2]
     source = subprocess.check_output(["git", "-C", str(repo), "show", f"{revision}:{SCRIPT}"])
@@ -1134,15 +1141,18 @@ def automation_identity(revision):
     workflow = subprocess.check_output(["git", "-C", str(repo), "show", f"{revision}:.github/workflows/w2mws-release.yml"])
     tree = ast.parse(textwrap.dedent(workflow.decode().split("        run: |\n", 1)[1]))
     assignment = next(n for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "LOCAL_VALIDATOR_SHA256" for t in n.targets))
-    identity.update(orchestrator_sha256=hashlib.sha256(source).hexdigest(), validator_sha256=ast.literal_eval(assignment.value)[4])
+    schema, approved = validator_contract(release_number)
+    checksums = ast.literal_eval(assignment.value)
+    require(checksums.get(schema) == approved, "Reviewed automation does not bind the approved release-profile validator")
+    identity.update(orchestrator_sha256=hashlib.sha256(source).hexdigest(), validator_sha256=checksums[schema])
     return identity
 
 
 def accept_automation(release, revision=None):
     old = release.state["inputs"]["automation"]
     active = release.state.get("active_automation", old)
-    identity = automation_identity(revision or active["automation_revision"])
-    require(identity["validator_sha256"] == VALIDATOR_SHA256, "Automation must retain the approved native v4 validator")
+    identity = automation_identity(revision or active["automation_revision"], release.state["inputs"]["release_number"])
+    require(identity["validator_sha256"] == validator_contract(release.state["inputs"]["release_number"])[1], "Automation must retain the approved profile validator")
     if identity != active:
         require(revision, "Pass an explicit reviewed --automation-revision for an automation upgrade")
         repo = Path(__file__).resolve().parents[2]
@@ -1173,9 +1183,9 @@ def setup_inputs(args, workspace):
     contract.same_source(args.candidate, args.candidate)
     require(args.release_number >= 26 and args.jobs > 0 and args.min_free_gb > 0, "Invalid release number, job count or disk-space requirement")
     require(shutil.which("git"), "Missing prerequisite git; install/configure Command Line Tools explicitly first")
-    identity = automation_identity(args.automation_revision)
+    identity = automation_identity(args.automation_revision, args.release_number)
     validator = Path(args.validator_dir).expanduser().resolve() / "validate_local_macos.py"
-    require(validator.is_file() and contract.sha256(validator) == identity["validator_sha256"], "Provide the exact approved external native v4 validator; it will not be executed")
+    require(validator.is_file() and contract.sha256(validator) == identity["validator_sha256"], "Provide the exact approved external profile validator; it will not be executed")
     require(workspace.parent.is_dir(), "Create the workspace parent explicitly first")
     if not getattr(args, "historical", False):
         require(shutil.disk_usage(workspace.parent).free >= args.min_free_gb * 1024 ** 3, "Insufficient free space; free space or explicitly adjust --min-free-gb")

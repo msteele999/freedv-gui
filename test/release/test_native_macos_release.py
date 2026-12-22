@@ -533,4 +533,23 @@ class NativeOrchestration(unittest.TestCase):
         terminate.assert_called_once_with(99999999, native.signal.SIGTERM)
 
 
+class ReleaseProfileAutomation(unittest.TestCase):
+    def test_approved_profile_checksums_and_automation_source_binding(self):
+        revision = "a"*40
+        source = Path(native.__file__).read_bytes()
+        workflow = (ROOT / ".github/workflows/w2mws-release.yml").read_bytes()
+        def response(args):
+            return workflow if args[-1].endswith("w2mws-release.yml") else source
+        with patch.object(native.contract, "trusted_local_contract", return_value={"automation_revision":revision}), \
+             patch.object(native.subprocess,"check_output",side_effect=response):
+            self.assertEqual(native.automation_identity(revision,26)["validator_sha256"],native.VALIDATOR_SHA256)
+            self.assertEqual(native.automation_identity(revision,27)["validator_sha256"],native.VALIDATOR_V5_SHA256)
+            workflow = workflow.replace(native.VALIDATOR_V5_SHA256.encode(),b"0"*64)
+            with self.assertRaises(RuntimeError): native.automation_identity(revision,27)
+            source = b"unreviewed orchestrator"
+            with self.assertRaises(RuntimeError): native.automation_identity(revision,26)
+        for number in (25,0,"27"):
+            with self.assertRaises(RuntimeError): native.validator_contract(number)
+
+
 if __name__ == "__main__": unittest.main()

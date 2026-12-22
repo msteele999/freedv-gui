@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing unified stable tag, e.g. v3.0-dev-W2MWS.26'
+        description: 'Existing stable tag, e.g. v3.0.0-W2MWS.27; historical .26 supported'
         required: true
         type: string
       candidate_commit:
@@ -92,7 +92,7 @@ jobs:
           TAG = os.environ["RELEASE_TAG"]
           CANDIDATE = os.environ["CANDIDATE_COMMIT"]
           MACOS_FALLBACK = "cmake-macos-intel-fallback.yml"
-          LOCAL_VALIDATOR_SHA256 = {4: "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"}
+          LOCAL_VALIDATOR_SHA256 = {4: "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01", 5: "c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01"}
           ARCHES = {"x86_64", "arm64"}
           LOCAL_MACOS = os.environ["MACOS_SOURCE"] == "local"
           verification = {}
@@ -343,6 +343,34 @@ jobs:
               require(not path.is_absolute() and ".." not in path.parts and (root or value != "."),
                       f"Unsafe inventory path: {value!r}")
 
+          def release_contract(tag):
+              historical = re.fullmatch(r"v3\.0-dev-W2MWS\.([0-9]+)", tag)
+              production = re.fullmatch(r"v3\.0\.0-W2MWS\.([0-9]+)", tag)
+              require((historical and int(historical[1]) <= 26) or
+                      (production and int(production[1]) >= 27), "Unsupported release profile")
+              return 4 if historical else 5
+
+          def validate_backend_v5(dep, evidence):
+              patch = dep["backend_patch"]
+              require(patch["base_commit"] == "43761e38920012c790c4941e39e1b0b2a2cefd59" and
+                      patch["sha256"] == "37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a" and
+                      patch["postimages"] == {
+                          "src/pipeline/RADEReceiveStep.h": "68ec989cf1a828047a24e5d960fda3bc62381c369f028071ee2876c7d0522440",
+                          "src/pipeline/RADEReceiveStep.cpp": "bfb4c3c13c80320bf7caf167d7184aa6885b6ecd4a66f548501adaacb4614367"},
+                      "Wrong backend patch identity/postimages")
+              require(set(patch["source_files"]) == set(patch["postimages"]), "Missing backend source evidence")
+              for item in patch["source_files"].values():
+                  evidence(item)
+              evidence(patch["patch_file"])
+              evidence(dep["configuration_provenance"])
+              override = dep["rade_source_override"]
+              require(override["commit"] == "9d7a950dd6139d3a054a57a98aa19fae52471f6c" and
+                      override["source_kind"] == "verified-git-directory" and
+                      override["source"] != override["nested_source"], "Wrong RADE override")
+              backend = [item for item in dep["git_checkouts"] if item["commit"] == patch["base_commit"]]
+              require(len(backend) == 1 and backend[0]["tracked_clean"] is False and
+                      backend[0]["approved_patch"] == patch, "Patched backend misrepresented as pristine")
+
           def validate_local_v4(manifest, spec):
               require(manifest.get("validation_profile") == f"w2mws-local-macos-release-v{manifest['schema_version']}" and
                       manifest.get("final_integrity_rechecks_passed") is True,
@@ -396,8 +424,8 @@ jobs:
               evidence(runtime["evidence_input"])
               evidence(manifest["ci_artifact_references"]["input"])
               expected_commits = {
-                  "backend": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
-                  "rade": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+                  "backend": ("43761e38920012c790c4941e39e1b0b2a2cefd59" if release_contract(TAG) == 5 else "b574f82b62d8e09a4213b9e83ee65ccc76b2b273"),
+                  "rade": ("9d7a950dd6139d3a054a57a98aa19fae52471f6c" if release_contract(TAG) == 5 else "28d4483acf7e4926a198b55d4efe1727d1b8dec5"),
                   "rnnoise": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387",
               }
               expected_archives = {
@@ -408,8 +436,11 @@ jobs:
               require(dep["status"] == "passed" and dep["expected_git_commits"] == expected_commits and
                       dep["expected_archive_sha256"] == expected_archives, "Dependency contract mismatch")
               require(sorted(item["commit"] for item in dep["git_checkouts"]) == sorted([
-                  expected_commits["backend"], expected_commits["rade"], expected_commits["rnnoise"], expected_commits["rnnoise"]]) and
-                  all(item["tracked_clean"] is True for item in dep["git_checkouts"]), "Wrong populated dependency revisions")
+                  expected_commits["backend"], expected_commits["rade"], expected_commits["rnnoise"], expected_commits["rnnoise"]] +
+                  ([expected_commits["rade"]] if manifest["schema_version"] == 5 else [])) and
+                  all(item["tracked_clean"] is True or (manifest["schema_version"] == 5 and item["commit"] == expected_commits["backend"]) for item in dep["git_checkouts"]), "Wrong populated dependency revisions")
+              if manifest["schema_version"] == 5:
+                  validate_backend_v5(dep, evidence)
               for item in dep["recipe_declarations"].values():
                   evidence(item)
               scope = dep["integrity_recheck_scope"]
@@ -479,7 +510,7 @@ jobs:
                       set(cocoa["linked_core_archive"]["architectures"]) == ARCHES and
                       cocoa["patched_source"]["sha256"] == sources["wxwidgets"]["approved_modified_members"]["src/osx/cocoa/window.mm"],
                       "Cocoa source/object/library evidence mismatch")
-              if manifest["schema_version"] == 4:
+              if manifest["schema_version"] in (4, 5):
                   reconstruction = sources["wxwidgets"]["patch_application"]
                   require(reconstruction["method"] == "exact_unique_full_preimage" and
                           type(reconstruction["fuzz"]) is int and reconstruction["fuzz"] == 0 and
@@ -508,7 +539,7 @@ jobs:
               require(manifest.get("schema") == "freedv-local-macos-validation" and
                       type(schema) is int and schema in LOCAL_VALIDATOR_SHA256 and manifest.get("status") == "passed" and
                       manifest.get("provenance_kind") == "local", "Not a passed approved local macOS manifest")
-              require(schema == 4, "Only the reviewed reusable schema-v4 contract is accepted")
+              require(schema == release_contract(spec["tag"]), "Cross-profile validator manifest")
               validate_manifest_identity(manifest, spec)
               require(manifest.get("release_tag") == spec["tag"] and
                       manifest.get("expected_build_commit") == spec["build_commit"] and
@@ -678,9 +709,9 @@ jobs:
               return current, assets_now
 
           def validate_manifest_identity(manifest, spec):
-              require(manifest.get("schema") == "freedv-local-macos-validation" and manifest.get("schema_version") == 4 and
+              require(manifest.get("schema") == "freedv-local-macos-validation" and manifest.get("schema_version") == release_contract(spec["tag"]) and
                       manifest.get("status") == "passed" and manifest.get("provenance_kind") == "local", "Unapproved manifest contract")
-              require(manifest.get("validator", {}).get("sha256") == LOCAL_VALIDATOR_SHA256[4], "Incorrect validator SHA256")
+              require(manifest.get("validator", {}).get("sha256") == LOCAL_VALIDATOR_SHA256[release_contract(spec["tag"])], "Incorrect validator SHA256")
               same_source(spec["build_commit"], CANDIDATE)
               same_source(spec["release_commit"], CANDIDATE)
               same_source(manifest.get("expected_build_commit"), CANDIDATE)
@@ -728,7 +759,7 @@ jobs:
 
           contract, contract_provenance = load_verification_contract()
           require(os.environ["GITHUB_REPOSITORY"] == REPO, "Run this workflow in msteele999/freedv-gui")
-          require(re.fullmatch(r"v3\.0-dev-W2MWS\.[0-9]+", TAG), "Invalid stable W2MWS release tag")
+          release_contract(TAG)  # Reject unsupported/cross-era tag profiles.
           specifications = [
               ("windows", os.environ["WINDOWS_RUN_ID"], "cmake-windows.yml"),
               ("linux", os.environ["LINUX_RUN_ID"], "cmake-linux.yml"),
@@ -749,20 +780,27 @@ jobs:
           require(re.search(r"set\(W2MWS_RELEASE_NUMBER " + TAG.rsplit(".", 1)[1] + r"\)", identity_source),
                   "Candidate release counter differs from the tag")
           dependency_contract = {
-              "git_commits": {"backend": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
-                              "rade": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+              "profile": "production-v5" if release_contract(TAG) == 5 else "historical-v4",
+              "git_commits": {"backend": ("43761e38920012c790c4941e39e1b0b2a2cefd59" if release_contract(TAG) == 5 else "b574f82b62d8e09a4213b9e83ee65ccc76b2b273"),
+                              "rade": ("9d7a950dd6139d3a054a57a98aa19fae52471f6c" if release_contract(TAG) == 5 else "28d4483acf7e4926a198b55d4efe1727d1b8dec5"),
                               "rnnoise": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387"},
               "archive_sha256": {"opus": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
                                  "wxwidgets": "e23668b201f7be4379db70006e307414657a1739300c3720f5915947533031f9"},
               "recipe_evidence": {},
               "scope": "Candidate recipe declarations; actual populated/built native dependency evidence is validated separately.",
           }
-          for recipe in ("cmake/BuildFreeDVBackend.cmake", "cmake/BuildWxWidgets.cmake"):
+          for recipe in (("cmake/BuildFreeDVBackend.cmake", "cmake/BuildWxWidgets.cmake", "cmake/BackendV1EooCallback.patch")
+                         if release_contract(TAG) == 5 else ("cmake/BuildFreeDVBackend.cmake", "cmake/BuildWxWidgets.cmake")):
               data = api(f"contents/{recipe}?ref={CANDIDATE}")
               require(data.get("encoding") == "base64", "Missing candidate dependency recipe")
               contents = base64.b64decode(data["content"])
               text = contents.decode("utf-8")
-              required = dependency_contract["git_commits"].values() if recipe.endswith("Backend.cmake") else [dependency_contract["archive_sha256"]["wxwidgets"], 'set(WXWIDGETS_VERSION "3.4.0")']
+              if recipe.endswith(".patch"):
+                  require(hashlib.sha256(contents).hexdigest() == "37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a", "Candidate EOO patch changed")
+                  dependency_contract["backend_patch_sha256"] = hashlib.sha256(contents).hexdigest()
+                  required = []
+              else:
+                  required = dependency_contract["git_commits"].values() if recipe.endswith("Backend.cmake") else [dependency_contract["archive_sha256"]["wxwidgets"], 'set(WXWIDGETS_VERSION "3.4.0")']
               require(all(value in text for value in required), "Candidate dependency contract needs separate review")
               dependency_contract["recipe_evidence"][recipe] = {"git_blob": data["sha"], "sha256": hashlib.sha256(contents).hexdigest()}
           reference = application_tree(CANDIDATE)
@@ -770,7 +808,7 @@ jobs:
           chosen = {}
           fallback_artifact = None
           required_slots = {"windows-x86_64", "windows-arm64", "linux-x86_64", "linux-arm64", "macos"}
-          release_version = TAG.removeprefix("v3.0-dev-")
+          release_version = "W2MWS." + TAG.rsplit(".", 1)[1]
           extensions = {"windows": ".exe", "linux": ".AppImage", "macos": ".dmg"}
           release_names = {
               slot: f"FreeDV-{release_version}-{slot}{extensions[slot.split('-', 1)[0]]}"
@@ -828,7 +866,7 @@ jobs:
                   "arm64_artifact_id": str(chosen[f"{platform}-arm64"]["id"])}
                   for platform, run_id, _ in specifications}
               spec = {"tag": TAG, "build_commit": build_commit, "release_commit": release_sha,
-                      "application_version": TAG.removeprefix("v").replace("3.0-dev-", "3.0.0-dev-", 1),
+                      "application_version": (TAG.removeprefix("v").replace("3.0-dev-", "3.0.0-dev-", 1) if release_contract(TAG) == 4 else TAG.removeprefix("v")),
                       "dmg": macos_payload.name, "sha256": evidence["dmg"]["sha256"],
                       "ci_artifact_references": references}
               local_manifest = validate_local_manifest(spec, manifest_path, macos_payload)
@@ -852,7 +890,7 @@ jobs:
                   folder.mkdir()
                   evidence_path = collect(artifact, run, "manifest", downloads, folder, "baseline-evidence.json")
                   record = read_json(evidence_path)
-                  contract.validate_reference(record, mode, CANDIDATE)
+                  contract.validate_reference(record, mode, CANDIDATE, "production" if release_contract(TAG) == 5 else "historical")
                   reference_evidence[platform][mode] = {"artifact_id": artifact["id"], "artifact_digest": artifact["digest"],
                                                          "payload_sha256": sha256(evidence_path), "evidence": record}
           payloads = [macos_payload] if LOCAL_MACOS else []

@@ -112,10 +112,12 @@ class Equivalence(unittest.TestCase):
         self.assertEqual(before, after)
         return after
 
+    # validate_reference now has explicit profiles; frozen historical semantic
+    # acceptance/rejection replay below remains authoritative for its old branch.
     def test_original_function_bodies_preserved(self):
         trees = [ast.parse(path.read_text()) for path in (ORIGINAL_PATH, POLICY_PATH)]
         for name in ("same_source", "validate_dual_mode_jobs", "validate_artifact", "sha256", "check_hash",
-                     "validate_installer", "require_inventory", "production_slot", "validate_reference"):
+                     "validate_installer", "require_inventory", "production_slot"):
             definitions = [next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name) for tree in trees]
             self.assertEqual(ast.dump(definitions[0]), ast.dump(definitions[1]), name)
 
@@ -413,6 +415,24 @@ class RetainedEquivalence(unittest.TestCase):
             self.same_result(lambda: self.old.validate_run(platform, str(run["id"]), f"cmake-{platform}.yml"),
                              lambda: self.new.validate_ci_run(platform, str(run["id"]), f"cmake-{platform}.yml", CANDIDATE,
                                  self.old.api, self.old.list_all)[0])
+
+
+class ProductionReferenceProfile(unittest.TestCase):
+    def test_historical_and_production_do_not_cross(self):
+        policy = load(POLICY_PATH)
+        self.assertEqual(policy.release_profile("v3.0-dev-W2MWS.26"), "historical")
+        self.assertEqual(policy.release_profile("v3.0.0-W2MWS.27"), "production")
+        for tag in ("v3.0-dev-W2MWS.27", "v3.0.0-W2MWS.26", "v3.0.0", "v3.0.0-W2MWS.27-extra"):
+            with self.assertRaises(RuntimeError): policy.release_profile(tag)
+        for mode in ("RADEV1", "RADEV2"):
+            old = reference(mode)
+            policy.validate_reference(old, mode, CANDIDATE, "historical")
+            with self.assertRaises(RuntimeError): policy.validate_reference(old, mode, CANDIDATE, "production")
+            new = dict(old, rade_c_commit="9d7a950dd6139d3a054a57a98aa19fae52471f6c")
+            policy.validate_reference(new, mode, CANDIDATE, "production")
+            with self.assertRaises(RuntimeError): policy.validate_reference(new, mode, CANDIDATE, "historical")
+            for field, value in (("rade_c_commit", "0"*40), ("source_commit", "b"*40), ("mode", "wrong")):
+                with self.assertRaises(RuntimeError): policy.validate_reference(dict(new, **{field:value}), mode, CANDIDATE, "production")
 
 
 if __name__ == "__main__":
