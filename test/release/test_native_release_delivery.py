@@ -26,16 +26,24 @@ class GitHub:
         self.revision = "c" * 40
         self.fail_upload = False
         self.dispatch_mode = "success"
+        self.ref_exists = True
+        self.ref_ambiguous = False
 
     def get(self, path):
         if path.startswith("releases?"): return [self.release] if self.release else []
         if path.startswith("releases/") and "/assets?" in path: return list(self.records.values())
+        if path.startswith("git/matching-refs/"):
+            kind = "heads" if "/heads/" in path else "tags"
+            return [{"ref": f"refs/{kind}/reviewed", "object": {"type": "commit", "sha": self.revision}}] if self.ref_exists and (kind == "heads" or self.ref_ambiguous) else []
         if path.startswith("commits/"): return {"sha": self.revision}
         if path.startswith("contents/"):
             return {"encoding": "base64", "content": base64.b64encode(native.ASSEMBLER_RUN_NAME.encode()).decode()}
         if path == "actions/workflows/w2mws-release.yml": return {"id": 77}
         if path.startswith("actions/workflows/w2mws-release.yml/runs?"): return {"workflow_runs": self.runs}
-        if path.startswith("actions/runs/"): return next(r for r in self.runs if r["id"] == int(path.rsplit("/", 1)[1]))
+        if path.startswith("actions/runs/"):
+            matches = [r for r in self.runs if r["id"] == int(path.rsplit("/", 1)[1])]
+            if not matches: raise RuntimeError("Workflow run not found")
+            return matches[0]
         raise AssertionError("Unexpected GET " + path)
 
     def upload(self, path):
@@ -55,13 +63,18 @@ class GitHub:
         if self.dispatch_mode == "fail-before": raise RuntimeError("POST outcome unknown")
         if self.dispatch_mode != "no-run":
             args = payload["inputs"]
-            run = {"id": 500 + len(self.runs), "workflow_id": 77, "event": "workflow_dispatch", "head_sha": self.revision,
-                   "display_title": f"Assemble {args['tag']} | candidate {args['candidate_commit']} | macOS {args['macos_manifest_sha256']}",
+            run = {"id": 500 + len(self.runs), "workflow_id": 77, "path": ".github/workflows/w2mws-release.yml", "event": "workflow_dispatch", "head_sha": self.revision,
+                   "head_branch": payload["ref"], "display_title": f"Assemble {args['tag']} | candidate {args['candidate_commit']} | macOS {args['macos_manifest_sha256']}",
                    "repository": {"full_name": native.contract.REPO}, "head_repository": {"full_name": native.contract.REPO},
                    "actor": {"login": "operator"}, "status": "queued", "conclusion": None, "html_url": "https://example.invalid/run"}
             self.runs.append(run)
-            if self.dispatch_mode == "duplicate": self.runs.append(dict(run, id=run["id"] + 1))
+            if self.dispatch_mode in ("duplicate", "duplicate-direct"): self.runs.append(dict(run, id=run["id"] + 1))
         if self.dispatch_mode == "fail-after": raise RuntimeError("POST response lost")
+        if self.dispatch_mode == "wrong-return": return {"workflow_run_id": 999999}
+        if self.dispatch_mode == "malformed": return {"workflow_run_id": "not-an-ID"}
+        if self.dispatch_mode in ("no-run", "legacy", "duplicate"): return None
+        return {"workflow_run_id": run["id"], "run_url": f"https://api.github.com/repos/{native.contract.REPO}/actions/runs/{run['id']}",
+                "html_url": run["html_url"]}
 
 
 class DeliveryRunner(FakeRunner):
@@ -91,7 +104,9 @@ class DeliveryRunner(FakeRunner):
                 asset = int(args[-1].rsplit("/", 1)[1]); output.write(owner.github.asset_data[asset]); return ""
             if args[-1] == "user": return json.dumps({"login": "operator"})
             if "POST" in args:
-                owner.github.post_dispatch(json.loads(Path(args[args.index("--input") + 1]).read_text())); return ""
+                self.calls.append(args)
+                response = owner.github.post_dispatch(json.loads(Path(args[args.index("--input") + 1]).read_text()))
+                return json.dumps(response) if response is not None else ""
         if args[:1] == ["git"] and "show" in args: return "Candidate release notes; preserve attribution."
         return super().run(args, capture=capture, cwd=cwd, output=output)
 
@@ -110,15 +125,27 @@ class DeliveryRelease(SandboxRelease):
         return self.fake_validator
     def manifest(self, runtime, refs):
         report = json.loads(runtime.read_text())
-        return {"schema": "freedv-local-macos-validation", "schema_version": 4, "status": "passed", "provenance_kind": "local",
-                "validation_profile": "w2mws-local-macos-release-v4", "validator": {"sha256": native.VALIDATOR_SHA256},
-                "expected_build_commit": report["build_commit"], "expected_release_commit": report["build_commit"], "release_tag": self.tag,
-                "release_spec": {"release_type": "stable", "application_version": report["application_version"], "release_number": 27},
-                "dmg": {"sha256": report["dmg_sha256"], "expected_sha256": report["dmg_sha256"], "filename": self.dmg.name, "size": self.dmg.stat().st_size},
-                "runtime_testing": dict(report, evidence_input={"sha256": native.contract.sha256(runtime)}),
-                "ci_artifact_references": {"artifacts": json.loads(refs.read_text())},
-                "final_integrity_rechecks_passed": True, "complete_application_inventories_equal": True,
-                "built_packaged_binary_hashes_equal": True}
+        root = Path(native.__file__).resolve().parents[2]
+        manifest = json.loads((root / "test/release/fixtures/native_v4_manifest.json").read_text())["manifest"]
+        candidate = report["build_commit"]
+        version = report["application_version"]
+        number = self.state["inputs"]["release_number"]
+        manifest.update(expected_build_commit=candidate, expected_release_commit=candidate, release_tag=self.tag)
+        manifest["release_spec"].update(release_number=number, application_version=version)
+        identity = manifest["release_spec"]["bundle_metadata"]
+        identity.update(CFBundleVersion=f"3.0.{number}", CFBundleLongVersionString=version, CFBundleGetInfoString=version)
+        manifest["release_spec"]["bundle_version_basis"]["source_W2MWS_RELEASE_NUMBER"] = number
+        for key in ("generated_application", "packaged_application"): manifest[key]["identity"] = copy.deepcopy(identity)
+        manifest["source"].update(build_commit=candidate, release_commit=candidate, github_release_tag_commit=candidate,
+                                  candidate_commit=candidate, release_tag=self.tag)
+        manifest["build_identity"].update(build_commit=candidate, recorded_abbreviation=candidate[:7])
+        manifest["runtime_testing"] = dict(report, evidence_input={"path": str(runtime), "size": runtime.stat().st_size,
+                                                                   "sha256": native.contract.sha256(runtime)})
+        manifest["dmg"].update(sha256=report["dmg_sha256"], expected_sha256=report["dmg_sha256"],
+                               filename=self.dmg.name, size=self.dmg.stat().st_size)
+        manifest["ci_artifact_references"]["artifacts"] = json.loads(refs.read_text())
+        manifest["ci_artifact_references"]["input"] = {"path": str(refs), "size": refs.stat().st_size, "sha256": native.contract.sha256(refs)}
+        return manifest
 
 
 @unittest.skipUnless(os.name == "posix", "Native workspace locking/symlinks require POSIX")
@@ -144,7 +171,7 @@ class DeliveryTests(unittest.TestCase):
         (f.workspace / "delivery").mkdir()
         with redirect_stdout(io.StringIO()): self.release.execute(None)
         self.args = types.SimpleNamespace(operator="Operator", report_reference="Actual manual report reference", architecture="arm64",
-                                          opus_archive=None, wxwidgets_archive=None, assembler_ref="reviewed", assembler_revision="c" * 40, reconcile=False)
+                                          opus_archive=None, wxwidgets_archive=None, assembler_ref="reviewed", assembler_revision="c" * 40, reconcile=False, confirm_run_id=None)
 
     def command(self, name, answer=None):
         if answer is None:
@@ -273,8 +300,12 @@ class DeliveryTests(unittest.TestCase):
     def test_lost_dispatch_response_is_reconciled_without_another_post(self):
         self.staged(); self.release.github.dispatch_mode = "fail-after"
         with self.assertRaisesRegex(RuntimeError, "response lost"): self.command("dispatch")
-        self.args.reconcile = True; self.command("dispatch")
-        self.assertIsNotNone(self.release.current("dispatch"))
+        self.args.reconcile = True
+        with self.assertRaisesRegex(RuntimeError, "--confirm-run-id"): self.command("dispatch")
+        self.args.confirm_run_id = self.release.github.runs[0]["id"]
+        self.command("dispatch")
+        self.assertIsNone(self.release.current("dispatch"))
+        self.assertEqual(self.release.state["stages"]["dispatch"][-1]["reconciled_run_id"], self.args.confirm_run_id)
         self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
 
     def test_failed_post_is_ambiguous_and_never_blindly_retried(self):
@@ -285,7 +316,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_multiple_matching_runs_are_not_guessed(self):
         self.staged(); self.release.github.dispatch_mode = "duplicate"
-        with self.assertRaisesRegex(RuntimeError, "one run identity"): self.command("dispatch")
+        with self.assertRaisesRegex(RuntimeError, "no run identity"): self.command("dispatch")
         self.args.reconcile = True
         with self.assertRaisesRegex(RuntimeError, "ambiguous"): self.command("dispatch")
         self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
@@ -301,7 +332,7 @@ class DeliveryTests(unittest.TestCase):
 
     def test_successful_post_without_visible_run_requires_reconciliation(self):
         self.staged(); self.release.github.dispatch_mode = "no-run"
-        with self.assertRaisesRegex(RuntimeError, "one run identity"): self.command("dispatch")
+        with self.assertRaisesRegex(RuntimeError, "no run identity"): self.command("dispatch")
         with self.assertRaisesRegex(RuntimeError, "ambiguous"): self.command("dispatch")
         self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
 
@@ -416,6 +447,174 @@ class DeliveryTests(unittest.TestCase):
         self.assertIsNone(self.release.current("validate"))
         self.assertIsNone(self.release.current("stage"))
         self.assertEqual(self.release.verify_completed(), "package")
+
+
+    def test_orphan_directory_survives_crash_before_attempt_checkpoint(self):
+        before = json.loads((self.release.root / "state.json").read_text())
+        original = Path.mkdir
+        def interrupt(path, *args, **kwargs):
+            original(path, *args, **kwargs)
+            if path.name == "attest-001":
+                (path / "preserved.txt").write_text("interrupted evidence")
+                raise KeyboardInterrupt("crash after mkdir")
+        with patch.object(Path, "mkdir", new=interrupt):
+            with self.assertRaises(KeyboardInterrupt): self.command("attest")
+        self.release.state = before  # Model a new process loading the last durable checkpoint.
+        self.command("attest")
+        self.assertEqual(self.release.current("attest")["number"], 2)
+        orphan = self.release.root / "delivery/attest-001/preserved.txt"
+        self.assertEqual(orphan.read_text(), "interrupted evidence")
+        self.assertTrue(self.release.state["orphan_attempt_paths"])
+
+    def test_incomplete_server_side_upload_is_preserved_for_manual_review(self):
+        self.staged(); gh = self.release.github
+        asset = gh.records[self.release.dmg.name]
+        asset["state"] = "starter"
+        before = copy.deepcopy(gh.records); writes = list(gh.writes)
+        with self.assertRaisesRegex(RuntimeError, "Incomplete"): self.command("stage")
+        self.assertEqual(before, gh.records)
+        self.assertEqual(writes, gh.writes)
+
+    def test_ref_must_be_an_actual_unambiguous_branch_or_tag(self):
+        self.staged(); gh = self.release.github
+        for exists, ambiguous in ((False, False), (True, True)):
+            gh.ref_exists, gh.ref_ambiguous = exists, ambiguous
+            before = list(gh.writes)
+            with self.assertRaisesRegex(RuntimeError, "actual branch or tag"): self.command("dispatch")
+            self.assertEqual(before, gh.writes)
+
+    def test_annotated_assembler_tag_is_peeled_without_modification(self):
+        gh = self.release.github
+        def api(path):
+            if path.startswith("git/matching-refs/heads/"): return []
+            if path.startswith("git/matching-refs/tags/"): return [{"ref": "refs/tags/reviewed", "object": {"type": "tag", "sha": "d" * 40}}]
+            if path == "git/tags/" + "d" * 40: return {"object": {"type": "commit", "sha": gh.revision}}
+            return gh.get(path)
+        with patch.object(self.release, "api", side_effect=api):
+            self.assertEqual(self.release.reviewed_assembler("reviewed", gh.revision), 77)
+        self.assertEqual(gh.writes, [])
+
+    def test_dispatch_uses_versioned_direct_response_and_verifies_identity(self):
+        self.staged(); self.command("dispatch")
+        attempt = self.release.current("dispatch")
+        self.assertEqual(attempt["response"]["workflow_run_id"], attempt["result"]["id"])
+        self.assertEqual(self.release.verified_intent(attempt), attempt["intent"])
+        self.assertEqual(attempt["intent"]["ref_identity"]["ref"], "refs/heads/reviewed")
+        post = next(c for c in DeliveryRunner.calls if "POST" in c)
+        self.assertIn("X-GitHub-Api-Version: 2026-03-10", post)
+
+    def test_malformed_or_wrong_direct_response_never_allows_redispatch(self):
+        self.staged(); self.release.github.dispatch_mode = "malformed"
+        with self.assertRaisesRegex(RuntimeError, "Malformed dispatch response"): self.command("dispatch")
+        with self.assertRaisesRegex(RuntimeError, "ambiguous"): self.command("dispatch")
+        self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
+
+    def test_direct_run_with_wrong_revision_is_rejected(self):
+        self.staged(); original = self.release.github.post_dispatch
+        def post(payload):
+            result = original(payload)
+            self.release.github.runs[-1]["head_sha"] = "e" * 40
+            return result
+        with patch.object(self.release.github, "post_dispatch", side_effect=post):
+            with self.assertRaisesRegex(RuntimeError, "Returned workflow run"): self.command("dispatch")
+        self.assertIsNone(self.release.current("dispatch"))
+
+    def test_historical_reconciliation_needs_no_current_build_or_ci_and_does_not_restore_eligibility(self):
+        self.staged(); self.command("dispatch")
+        attempt = self.release.current("dispatch")
+        self.release.invalidate("validate", "Expired historical delivery evidence")
+        status = attempt["status"]
+        self.release.dmg.unlink()
+        self.release.own_path(self.release.state["build_log"]).unlink()
+        self.release.state.pop("toolchain")
+        self.release.bad_validator = True
+        self.args.reconcile = True
+        with patch.object(self.release, "verify_completed", side_effect=AssertionError("must not inspect build")), \
+             patch.object(self.release, "resume_preflight", side_effect=AssertionError("must not inspect CI")), \
+             patch.object(self.release, "validator", side_effect=AssertionError("must not require external validator")):
+            self.command("dispatch")
+        self.assertEqual(attempt["status"], status)
+        self.assertIsNone(self.release.current("validate"))
+        self.assertIsNone(self.release.current("dispatch"))
+        self.assertFalse(attempt["reconciliations"][-1]["eligibility_restored"])
+        self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
+
+    def test_changed_intent_or_receipt_prevents_historical_reconciliation(self):
+        self.staged(); self.command("dispatch"); self.args.reconcile = True
+        attempt = self.release.current("dispatch")
+        intent = self.release.own_path(attempt["intent_file"]); original = intent.read_bytes()
+        intent.write_bytes(b"{}")
+        with self.assertRaisesRegex(RuntimeError, "intent file changed"): self.command("dispatch")
+        intent.write_bytes(original)
+        receipt = self.release.own_path(attempt["files"][0]["path"]); receipt.write_bytes(b"{}")
+        with self.assertRaisesRegex(RuntimeError, "receipt changed"): self.command("dispatch")
+        self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
+
+    def test_full_realistic_v4_fixture_passes_the_actual_assembler_contract(self):
+        from test_w2mws_release import assembler
+        self.validated()
+        ns = assembler(); root = Path(native.__file__).resolve().parents[2]
+        ns.update(CANDIDATE=self.release.state["inputs"]["candidate"], TAG=self.release.tag, contract=native.contract)
+        def api(path):
+            if path.startswith("contents/CMakeLists.txt?"):
+                value = (root / "CMakeLists.txt").read_text().replace("set(W2MWS_RELEASE_NUMBER 26)", "set(W2MWS_RELEASE_NUMBER 27)")
+            elif path.startswith("contents/cmake/wxWidgets-Direct2D-color-font.patch?"):
+                value = (root / "cmake/wxWidgets-Direct2D-color-font.patch").read_text()
+            else: raise AssertionError(path)
+            return {"encoding": "base64", "content": base64.b64encode(value.encode()).decode()}
+        ns["api"] = api
+        path = self.release.own_path(self.release.current("validate")["result"]["manifest"])
+        manifest = json.loads(path.read_text())
+        spec = {"tag": self.release.tag, "build_commit": ns["CANDIDATE"], "release_commit": ns["CANDIDATE"],
+                "application_version": self.release.runtime_base()["application_version"], "dmg": self.release.dmg.name,
+                "sha256": native.contract.sha256(self.release.dmg), "ci_artifact_references": manifest["ci_artifact_references"]["artifacts"]}
+        self.assertEqual(ns["validate_local_manifest"](spec, path, self.release.dmg), manifest)
+        for group in ("dependencies", "build_configuration", "source", "generated_application", "runtime_testing"):
+            malformed = copy.deepcopy(manifest); del malformed[group]
+            negative = path.parent / "SIMULATED-INCOMPLETE.json"; native.atomic_json(negative, malformed)
+            with self.assertRaises((KeyError, RuntimeError)): ns["validate_local_manifest"](spec, negative, self.release.dmg)
+
+
+    def test_direct_response_disambiguates_duplicate_looking_runs(self):
+        self.staged(); self.release.github.dispatch_mode = "duplicate-direct"
+        self.command("dispatch")
+        self.assertEqual(len(self.release.github.runs), 2)
+        self.assertEqual(self.release.current("dispatch")["result"]["id"], self.release.github.runs[0]["id"])
+
+    def test_historical_cli_does_not_require_validator_toolchain_or_build(self):
+        self.staged(); self.command("dispatch")
+        self.release.invalidate("validate", "historical evidence expired")
+        self.release.state.pop("toolchain")
+        self.release.dmg.unlink()
+        self.release.fake_validator.unlink()
+        self.release.state.update(schema="w2mws-native-build", schema_version=1, workspace=str(self.release.root))
+        self.release.save()
+        def existing(root, state):
+            self.release.state = state
+            return self.release
+        with patch.object(native, "Release", side_effect=existing), patch.object(native, "accept_automation"), \
+             patch.object(self.release, "validator", side_effect=AssertionError("must not require validator")), \
+             patch.object(self.release, "observe", side_effect=AssertionError("must not observe toolchain")), \
+             patch.object(self.release, "verify_completed", side_effect=AssertionError("must not inspect native build")), \
+             redirect_stdout(io.StringIO()):
+            native.main(["dispatch", "--workspace", str(self.release.root), "--reconcile"])
+        self.assertEqual(self.release.state["stages"]["dispatch"][-1]["status"], "invalidated")
+        self.assertTrue(self.release.state["stages"]["dispatch"][-1]["reconciliations"])
+        self.assertEqual(sum(w[0] == "dispatch" for w in self.release.github.writes), 1)
+
+
+    def test_nonidentity_manifest_change_during_approval_cannot_be_uploaded(self):
+        self.validated(); gh = self.release.github
+        path = self.release.own_path(self.release.current("validate")["result"]["manifest"])
+        def approve(_prompt):
+            manifest = json.loads(path.read_text())
+            manifest["dependencies"]["packaging_packages"] = "unexpected modified evidence"
+            native.atomic_json(path, manifest)
+            return f"APPROVE STAGE {self.release.tag}"
+        with redirect_stdout(io.StringIO()), patch("builtins.input", side_effect=approve):
+            with self.assertRaisesRegex(RuntimeError, "manifest changed"):
+                self.release.delivery_command("stage", self.args, None)
+        self.assertEqual(gh.writes, [])
 
 
 if __name__ == "__main__": unittest.main()

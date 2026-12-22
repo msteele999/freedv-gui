@@ -251,7 +251,7 @@ class NativeOrchestration(unittest.TestCase):
         def command(*args, **kwargs):
             return "cmake_minimum_required(VERSION 3.25)\nset(W2MWS_RELEASE_NUMBER 27)" if "show" in args else "https://github.com/msteele999/freedv-gui.git"
         text = io.StringIO()
-        with patch.object(release, "observe", return_value=self.state["fixture_toolchain"]), patch.object(release, "command", side_effect=command), patch.object(release, "tag_identity"), patch.object(native.contract, "preflight", side_effect=preflight), redirect_stdout(text):
+        with patch.object(release, "observe", return_value=self.state["fixture_toolchain"]), patch.object(release, "release_record", return_value=None), patch.object(release, "validator"), patch.object(release, "command", side_effect=command), patch.object(release, "tag_identity"), patch.object(native.contract, "preflight", side_effect=preflight), redirect_stdout(text):
             release.preflight()
             release.preflight()  # A failed earlier attempt's records must survive retries.
         self.assertEqual(len(list((self.workspace / "failed").glob("*-ci-preflight.json"))), 1)
@@ -291,6 +291,136 @@ class NativeOrchestration(unittest.TestCase):
         self.assertIn(b"stdout record", path.read_bytes())
         self.assertIn(b"stderr record", path.read_bytes())
         self.assertTrue(process.call_args.kwargs["start_new_session"])
+
+
+    def test_symlinked_default_and_overridden_cpp_invocation_paths_are_preserved(self):
+        real = self.base / "clang"; real.write_bytes(b"mock compiler executable")
+        alias = self.base / "clang++"; alias.symlink_to(real)
+        custom = self.base / "c++"; custom.symlink_to(real)
+        helper = self.base / "dylibbundler"; helper.write_bytes(b"helper"); helper.chmod(0o700)
+        self.state["inputs"].update(cc=None, cxx=None, objcxx=None, dylibbundler=str(helper))
+        release = native.Release(self.workspace, self.state, FakeRunner)
+        release.runner = FakeRunner(self.workspace / "logs/compiler-observation.log", {"PATH": "/mock"})
+        def command(*args, **kwargs):
+            if args[0] == "python3": return "arm64"
+            if args[0] == "xcodebuild": return "Xcode 16.4\nBuild version 16F6"
+            if "--show-sdk-path" in args: return self.state["fixture_toolchain"]["sdkroot"]
+            if "--show-sdk-version" in args: return "15.5"
+            if "--find" in args: return str(alias if args[-1] == "clang++" else real)
+            if args[0] in (str(real), str(alias), str(custom)): return "Apple clang version 17.0.0"
+            if args[0] == "lipo": return "arm64"
+            return "tool version"
+        with patch.object(native.platform, "system", return_value="Darwin"), patch.object(native.platform, "machine", return_value="arm64"), \
+             patch.object(native.shutil, "which", side_effect=lambda name, **_: "/mock/" + name), \
+             patch.object(release, "command", side_effect=command), patch.object(release, "packaging", return_value={"prepared": True}):
+            for override, expected in ((None, alias), (str(custom), custom)):
+                self.state["inputs"].update(cxx=override, objcxx=override)
+                observed = release.observe()
+                self.assertEqual(observed["CXX"], str(expected))
+                self.assertEqual(observed["OBJCXX"], str(expected))
+                self.assertEqual(observed["CXX_resolved"], str(real))
+                self.assertEqual(observed["CXX_sha256"], native.contract.sha256(real))
+                self.state["toolchain"] = observed
+                (release.build / "src").mkdir(parents=True, exist_ok=True)
+                with patch.object(native, "verify_configuration"):
+                    release.configure()
+                cmake = next(c for c in reversed(FakeRunner.calls) if c[0] == "cmake")
+                self.assertIn("-DCMAKE_CXX_COMPILER=" + str(expected), cmake)
+                self.assertIn("-DCMAKE_OBJCXX_COMPILER=" + str(expected), cmake)
+
+    def test_setup_preserves_explicit_compiler_alias_before_observation(self):
+        import types
+        source = self.base / "source"; source.mkdir()
+        executable = self.base / "compiler"; executable.write_text("mock")
+        alias = self.base / "c++"; alias.symlink_to(executable)
+        validator = self.base / "validator"; validator.mkdir(); (validator / "validate_local_macos.py").write_text("fake")
+        values = dict(self.state["inputs"], command="preflight", workspace=str(self.base / "not-created"),
+                      source=str(source), dylibbundler=str(executable), cc=str(alias), cxx=str(alias), objcxx=str(alias), historical=True,
+                      candidate="a" * 40, automation_revision="b" * 40, validator_dir=str(validator), min_free_gb=20)
+        args = types.SimpleNamespace(**values)
+        with patch.object(native.platform, "system", return_value="Darwin"), patch.object(native.platform, "machine", return_value="arm64"), \
+             patch.object(native, "automation_identity", return_value={"validator_sha256": native.VALIDATOR_SHA256}), \
+             patch.object(native.contract, "sha256", return_value=native.VALIDATOR_SHA256):
+            inputs = native.setup_inputs(args, Path(values["workspace"]))
+        self.assertEqual(inputs["cxx"], str(alias))
+        self.assertEqual(inputs["objcxx"], str(alias))
+
+    def test_actual_packaging_observation_is_stable_and_detects_file_changes(self):
+        env = Path(self.state["inputs"]["packaging_env"]); (env / "bin").mkdir()
+        for name in ("activate", "python3", "pip3", "dmgbuild"):
+            path = env / "bin" / name; path.write_text("prepared fixture"); path.chmod(0o700)
+        release = native.Release(self.workspace, self.state, FakeRunner)
+        def command(*args, **kwargs):
+            if "-c" in args: return json.dumps(["arm64", str(env), "/base-python"])
+            if "freeze" in args: return "dmgbuild==2.0.0"
+            return "prepared fixture output"
+        with patch.object(release, "command", side_effect=command):
+            before = release.packaging()
+            self.assertEqual(before, release.packaging())
+            (env / "bin/dmgbuild").write_text("unexpected replacement")
+            self.assertNotEqual(before, release.packaging())
+
+    def test_packaging_stage_detects_environment_mutation(self):
+        self.execute()
+        env = Path(self.state["inputs"]["packaging_env"]); (env / "bin").mkdir()
+        for name in ("activate", "python3", "pip3", "dmgbuild"):
+            path = env / "bin" / name; path.write_text("fixture"); path.chmod(0o700)
+        release = native.Release(self.workspace, self.state, FakeRunner)
+        release.runner = FakeRunner(self.workspace / "logs/env-package.log", {})
+        def command(*args, **kwargs):
+            if "-c" in args: return json.dumps(["arm64", str(env), "/base-python"])
+            if "freeze" in args: return "dmgbuild==2.0.0"
+            return ""
+        original = release.runner.run
+        def mutate(args, **kwargs):
+            value = original(args, **kwargs)
+            if "release" in args: (env / "bin/dmgbuild").write_text("changed during packaging")
+            return value
+        with patch.object(release, "command", side_effect=command):
+            self.state["toolchain"]["packaging_packages"] = release.packaging()
+            with patch.object(release.runner, "run", side_effect=mutate), redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(RuntimeError, "Packaging packages changed"): release.package()
+
+    def test_published_targets_fail_production_preflight_but_historical_inspection_is_explicit(self):
+        release = native.Release(self.workspace, self.state, FakeRunner)
+        self.state["inputs"].update(windows_run_id="1", linux_run_id="2")
+        published = {"id": 44, "draft": False, "prerelease": False, "tag_name": release.tag}
+        def command(*args, **kwargs):
+            if "show" in args: return "cmake_minimum_required(VERSION 3.25)\nset(W2MWS_RELEASE_NUMBER 27)"
+            return "https://github.com/msteele999/freedv-gui.git"
+        with patch.object(release, "observe", return_value=self.state["fixture_toolchain"]), patch.object(release, "validator"), \
+             patch.object(release, "tag_identity"), patch.object(release, "release_record", return_value=published), \
+             patch.object(release, "command", side_effect=command), patch.object(native.contract, "preflight", return_value={"ci_artifact_references": {}}) as ci:
+            with self.assertRaisesRegex(RuntimeError, "Published"): release.inspect_preflight()
+            ci.assert_not_called()
+            report = release.inspect_preflight(historical=True)
+        self.assertFalse(report["release_eligibility"]["production_eligible"])
+        self.assertTrue(report["release_eligibility"]["published"])
+        self.assertFalse(release.checkout.exists())
+
+    def test_standalone_preflight_cli_never_creates_workspace_or_builds(self):
+        prospective = self.base / "inspection-only"
+        arguments = ["preflight", "--historical", "--release-number", "27", "--workspace", str(prospective),
+                     "--candidate", "a" * 40, "--source", "unused", "--packaging-env", "unused", "--dylibbundler", "unused",
+                     "--validator-dir", "unused", "--automation-revision", "b" * 40, "--windows-run-id", "1", "--linux-run-id", "2"]
+        with patch.object(native, "setup_inputs", return_value=self.state["inputs"]), \
+             patch.object(native.Release, "inspect_preflight", return_value={"release_eligibility": {"production_eligible": False}}) as inspect, \
+             patch.object(native.Release, "execute", side_effect=AssertionError("must not build")), \
+             patch.object(native.Release, "save", side_effect=AssertionError("must not checkpoint")), redirect_stdout(io.StringIO()):
+            native.main(arguments)
+        inspect.assert_called_once_with(True)
+        self.assertFalse(prospective.exists())
+
+
+    def test_new_resolved_metadata_does_not_force_rebuild_of_a_valid_old_checkpoint(self):
+        old = {"CXX": "/usr/bin/c++", "CXX_sha256": "a" * 64, "sdkroot": "/approved/sdk"}
+        observed = dict(old, CXX_resolved="/approved/toolchain/clang")
+        frozen = dict(old)
+        self.assertTrue(native.compatible_toolchain(old, observed))
+        self.assertEqual(old, frozen)
+        for changed in (dict(observed, CXX="/approved/toolchain/clang"), dict(observed, CXX_sha256="b" * 64),
+                        dict(observed, sdkroot="/other/sdk"), dict(observed, unreviewed_setting=True)):
+            self.assertFalse(native.compatible_toolchain(old, changed))
 
 
 if __name__ == "__main__": unittest.main()

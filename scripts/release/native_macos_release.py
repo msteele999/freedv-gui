@@ -21,6 +21,7 @@ import signal
 import subprocess
 import sys
 import textwrap
+import tempfile
 import time
 import uuid
 from urllib.parse import quote
@@ -28,6 +29,7 @@ from urllib.parse import quote
 import verification as contract
 
 VALIDATOR_SHA256 = "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"
+DISPATCH_API_VERSION = "2026-03-10"
 DELIVERY_STAGES = ("attest", "validate", "stage", "dispatch")
 CHECKLIST = (
     "Normal application launch", "Correct About version", "Startup release notes display",
@@ -60,6 +62,11 @@ def require(value, message):
 
 def utc():
     return datetime.now(timezone.utc).isoformat()
+
+
+def invocation_path(value):
+    # Resolving clang++ to clang changes driver mode. Resolve only for evidence.
+    return Path(os.path.abspath(Path(value).expanduser()))
 
 
 def digest(value):
@@ -185,6 +192,14 @@ def cache_values(path):
             if (m := re.match(r"([^/#][^:=]*):[^=]+=(.*)", line))}
 
 
+def compatible_toolchain(recorded, observed):
+    # Older checkpoints already bind invocation, compiler bytes and every prerequisite.
+    # Additional resolved-path metadata alone does not require recompilation.
+    additions = set(observed) - set(recorded)
+    return additions <= {name + "_resolved" for name in ("C", "CXX", "OBJCXX")} and all(
+        key in observed and observed[key] == value for key, value in recorded.items())
+
+
 def verify_configuration(build, toolchain):
     cache = cache_values(build / "CMakeCache.txt")
     for key, expected in PROFILE.items():
@@ -196,7 +211,7 @@ def verify_configuration(build, toolchain):
     require(cache.get("CMAKE_GENERATOR") == "Unix Makefiles", "Expected Unix Makefiles")
     version = ".".join(cache.get(f"CMAKE_CACHE_{part}_VERSION", "") for part in ("MAJOR", "MINOR", "PATCH"))
     for language in ("C", "CXX", "OBJCXX"):
-        require(Path(cache.get(f"CMAKE_{language}_COMPILER", "")).resolve() == Path(toolchain[language]), f"Unexpected {language} compiler")
+        require(invocation_path(cache.get(f"CMAKE_{language}_COMPILER", "")) == Path(toolchain[language]), f"Unexpected {language} compiler")
         record = (build / "CMakeFiles" / version / f"CMake{language}Compiler.cmake").read_text()
         require(f'set(CMAKE_{language}_COMPILER_ID "AppleClang")' in record and
                 re.search(rf'set\(CMAKE_{language}_COMPILER_VERSION "17\.', record),
@@ -291,12 +306,14 @@ class Release:
         compiler_hashes = {}
         for language, executable, key in (("C", "clang", "cc"), ("CXX", "clang++", "cxx"), ("OBJCXX", "clang++", "objcxx")):
             compiler = self.state["inputs"][key] or self.command("xcrun", "--find", executable, capture=True)
-            compiler = str(Path(compiler).resolve())
+            compiler = str(invocation_path(compiler))
             details = self.command(compiler, "--version", capture=True)
             require("Apple clang version 17." in details, "Existing validator requires Apple Clang 17")
             result[language], result[language + "_version"] = compiler, details
-            if compiler not in compiler_hashes: compiler_hashes[compiler] = contract.sha256(Path(compiler))
-            result[language + "_sha256"] = compiler_hashes[compiler]
+            resolved = str(Path(compiler).resolve(strict=True))
+            if resolved not in compiler_hashes: compiler_hashes[resolved] = contract.sha256(Path(resolved))
+            result[language + "_resolved"] = resolved
+            result[language + "_sha256"] = compiler_hashes[resolved]
         result["commands"] = {name: {"path": str(Path(shutil.which(name)).resolve()),
                                     "version": self.command(name, "--version", capture=True)}
                               for name in ("git", "gh", "cmake", "make", "autoconf", "automake", "glibtoolize", "pkg-config")}
@@ -320,8 +337,11 @@ class Release:
             obj = self.api("git/tags/" + obj["sha"])["object"]
         raise RuntimeError("Too many nested annotated tags")
 
-    def preflight(self):
+    def inspect_preflight(self, historical=False):
         self.state["toolchain"] = self.observe()
+        self.tag_identity()
+        eligibility = self.release_eligibility(historical)
+        self.validator()
         source, candidate = self.state["inputs"]["source"], self.state["inputs"]["candidate"]
         origin = self.command("git", "-C", source, "remote", "get-url", "origin", capture=True)
         require(origin in ("https://github.com/msteele999/freedv-gui.git", "https://github.com/msteele999/freedv-gui", "git@github.com:msteele999/freedv-gui.git"), "Source origin must be the canonical repository")
@@ -338,6 +358,12 @@ class Release:
             self.runner.run(["gh", "api", "--hostname", "github.com", f"repos/{contract.REPO}/actions/artifacts/{artifact['id']}/zip"], output=stream)
         report = contract.preflight(candidate, self.state["inputs"]["windows_run_id"], self.state["inputs"]["linux_run_id"],
                                     api=self.api, list_all=self.list_all, download_payload=download)
+        report["release_eligibility"] = eligibility
+        report["prerequisites"] = self.state["toolchain"]
+        return report
+
+    def preflight(self):
+        report = self.inspect_preflight()
         for name, value in (("ci-preflight.json", report), ("ci-references.json", report["ci_artifact_references"])):
             path = self.root / name
             if path.exists() or path.is_symlink():
@@ -450,7 +476,14 @@ class Release:
         return latest[0] if latest else None
 
     def resume_preflight(self):
-        require(self.observe() == self.state["toolchain"], "Toolchain/prerequisites changed; use a new workspace")
+        self.release_eligibility()
+        observed = self.observe()
+        require(compatible_toolchain(self.state["toolchain"], observed), "Toolchain/prerequisites changed; preserve the existing build and review it before selecting a fresh workspace")
+        extra = {key: value for key, value in observed.items() if key not in self.state["toolchain"]}
+        upgrades = self.state.setdefault("toolchain_evidence_upgrades", [])
+        if extra and (not upgrades or upgrades[-1]["additional_evidence"] != extra):
+            upgrades.append({"observed_at": utc(), "additional_evidence": extra})
+            self.save()
         self.tag_identity()
         report = contract.read_json(self.ci_files()[0])
         for platform in ("windows", "linux"):
@@ -512,17 +545,23 @@ class Release:
         if DELIVERY_STAGES.index(stage) >= 1:
             runtime = self.current("attest")
             require(runtime, "Run attest with explicit operator confirmation first")
+            runtime_sha = contract.sha256(self.own_path(runtime["result"]["report"]))
+            require(runtime_sha == runtime["files"][0]["sha256"], "Runtime report changed")
             _, refs = self.ci_files()
-            value.update(runtime_sha256=runtime["files"][0]["sha256"], ci_sha256=contract.sha256(refs),
+            value.update(runtime_sha256=runtime_sha, ci_sha256=contract.sha256(refs),
                          build_log_sha256=contract.sha256(self.own_path(self.state["build_log"])),
                          validator_sha256=contract.sha256(self.validator()))
         if DELIVERY_STAGES.index(stage) >= 2:
             validation = self.current("validate")
             require(validation, "Run successful native validation first")
-            value["manifest_sha256"] = validation["result"]["manifest_sha256"]
+            manifest_sha = contract.sha256(self.own_path(validation["result"]["manifest"]))
+            require(manifest_sha == validation["result"]["manifest_sha256"], "Native manifest changed")
+            value["manifest_sha256"] = manifest_sha
         if stage == "dispatch":
             staged = self.current("stage")
             require(staged, "Stage and verify the release assets first")
+            for item in staged["files"]:
+                require(contract.sha256(self.own_path(item["path"])) == item["sha256"], "Staging receipt changed")
             value["staged"] = staged["result"]
         return digest(value)
 
@@ -542,7 +581,7 @@ class Release:
     def next_action(self):
         for stage in DELIVERY_STAGES:
             if stage == "dispatch" and any(a.get("intent", {}).get("possibly_sent") for a in self.state["stages"].get(stage, [])):
-                return "assembly_run_recorded_not_assumed_successful" if self.current(stage) else "dispatch_reconciliation_required"
+                return "assembly_run_recorded_not_assumed_successful" if self.current(stage) or any(a.get("reconciled_run_id") for a in self.state["stages"].get(stage, [])) else "dispatch_reconciliation_required"
             if not self.current(stage): return stage
         return "assembly_run_recorded_not_assumed_successful"
 
@@ -653,13 +692,25 @@ class Release:
                                     "hashes": [contract.sha256(path) for path in paths]}
         self.save()
 
-    def draft(self):
+    def release_record(self):
         matches = [item for item in self.list_all_releases() if item["tag_name"] == self.tag]
         require(len(matches) <= 1, "Multiple releases match this tag; manual review required")
-        if not matches: return None
-        require(matches[0]["draft"] is True and matches[0]["prerelease"] is False,
-                "Published releases cannot be modified; expected a stable unpublished draft")
-        return matches[0]
+        return matches[0] if matches else None
+
+    def inspect_release(self, historical=False):
+        release = self.release_record()
+        if not historical and release:
+            require(release["draft"] is True and release["prerelease"] is False,
+                    "Published releases cannot be modified; production builds require an unpublished stable target. Use preflight --historical for inspection only")
+        return release, {"mode": "historical_inspection" if historical else "production",
+                "production_eligible": not historical, "release_id": release["id"] if release else None,
+                "published": release is not None and release["draft"] is False}
+
+    def release_eligibility(self, historical=False):
+        return self.inspect_release(historical)[1]
+
+    def draft(self):
+        return self.inspect_release()[0]
 
     def list_all_releases(self):
         result, page = [], 1
@@ -681,7 +732,7 @@ class Release:
         return {a["name"]: a for a in result}
 
     def compare_remote(self, asset, path, directory):
-        require(asset["state"] == "uploaded" and asset["size"] == path.stat().st_size, "Incomplete or differing existing asset")
+        require(asset["state"] == "uploaded" and asset["size"] == path.stat().st_size, "Incomplete or differing existing asset; preserve it and request manual review. No overwrite or deletion is permitted")
         copy = directory / ("asset-" + str(asset["id"]) + "-" + uuid.uuid4().hex)
         with copy.open("xb") as stream:
             self.runner.run(["gh", "api", "--hostname", "github.com", "-H", "Accept: application/octet-stream",
@@ -749,52 +800,124 @@ class Release:
     def reviewed_assembler(self, ref, revision):
         require(isinstance(revision, str) and re.fullmatch(r"[0-9a-f]{40}", revision),
                 "Supply the explicitly reviewed full --assembler-revision and --assembler-ref")
-        require(isinstance(ref, str) and ref.strip(), "Supply an explicitly reviewed assembler ref")
-        resolved = self.api("commits/" + quote(ref, safe=""))["sha"]
-        require(resolved == revision, "Assembler ref differs from the explicitly reviewed revision")
+        require(isinstance(ref, str) and ref.strip() == ref and ref and not ref.startswith("refs/"),
+                "Supply an unambiguous branch or tag name for --assembler-ref")
+        matches = []
+        for kind in ("heads", "tags"):
+            records = self.api(f"git/matching-refs/{kind}/" + quote(ref, safe=""))
+            matches.extend(record for record in records if record["ref"] == f"refs/{kind}/{ref}")
+        require(len(matches) == 1, "Assembler ref must name exactly one actual branch or tag, not an arbitrary commit or ambiguous name")
+        record = matches[0]
+        obj = record["object"]
+        for _ in range(10):
+            if obj["type"] == "commit": break
+            require(obj["type"] == "tag", "Invalid assembler ref object")
+            obj = self.api("git/tags/" + obj["sha"])["object"]
+        require(obj["type"] == "commit" and obj["sha"] == revision, "Assembler ref differs from the explicitly reviewed revision")
+        self.reviewed_ref_identity = {"ref": record["ref"], "object": record["object"], "commit": obj["sha"]}
         data = self.api(f"contents/.github/workflows/w2mws-release.yml?ref={revision}")
         require(data.get("encoding") == "base64" and ASSEMBLER_RUN_NAME in base64.b64decode(data["content"]).decode(),
                 "Reviewed assembler lacks the Phase 4 run-correlation name; use a reviewed compatible revision")
         return self.api("actions/workflows/w2mws-release.yml")["id"]
 
+    @staticmethod
+    def run_matches_intent(run, intent):
+        return (isinstance(run, dict) and type(run.get("id")) is int and run["id"] not in intent["before_ids"] and
+                run.get("event") == "workflow_dispatch" and run.get("head_sha") == intent["revision"] and
+                run.get("workflow_id") == intent["workflow_id"] and run.get("path") == ".github/workflows/w2mws-release.yml" and
+                run.get("display_title") == intent["title"] and
+                run.get("head_branch") == intent["ref"] and
+                (run.get("repository") or {}).get("full_name") == contract.REPO and
+                (run.get("head_repository") or {}).get("full_name") == contract.REPO and
+                (run.get("actor") or {}).get("login") == intent["actor"])
+
     def matching_runs(self, intent):
         runs = self.list_all("actions/workflows/w2mws-release.yml/runs?event=workflow_dispatch", "workflow_runs")
-        return [run for run in runs if run["id"] not in intent["before_ids"] and
-                run.get("event") == "workflow_dispatch" and run.get("head_sha") == intent["revision"] and
-                run.get("workflow_id") == intent["workflow_id"] and run.get("display_title") == intent["title"] and
-                run.get("repository", {}).get("full_name") == contract.REPO and
-                run.get("head_repository", {}).get("full_name") == contract.REPO and
-                run.get("actor", {}).get("login") == intent["actor"]]
+        return [run for run in runs if self.run_matches_intent(run, intent)]
 
-    def record_dispatch(self, attempt, run):
-        receipt = {key: run.get(key) for key in ("id", "html_url", "head_sha", "workflow_id", "display_title", "event", "actor", "status", "conclusion")}
+    def verified_intent(self, attempt):
+        require(attempt.get("intent_file") and attempt.get("intent_sha256"),
+                "Legacy/unsealed dispatch intent requires manual historical review; never redispatch it")
+        path = self.own_path(attempt["intent_file"])
+        require(contract.sha256(path) == attempt["intent_sha256"], "Historical dispatch intent file changed")
+        intent = contract.read_json(path)
+        require(intent == attempt["intent"] and intent.get("possibly_sent") is True and intent["repository"] == contract.REPO and
+                intent["inputs"]["candidate_commit"] == self.state["inputs"]["candidate"] and
+                intent["inputs"]["tag"] == self.tag and intent["inputs"]["macos_source"] == "local" and
+                re.fullmatch(r"[0-9a-f]{64}", intent["inputs"]["macos_manifest_sha256"]) and
+                re.fullmatch(r"[0-9a-f]{40}", intent["revision"]) and
+                intent["approval"] == attempt["approval"] and intent["approval"]["action"] == "DISPATCH",
+                "Historical dispatch intent identity changed")
+        for item in attempt.get("files", []) + [record["file"] for record in attempt.get("reconciliations", [])]:
+            require(contract.sha256(self.own_path(item["path"])) == item["sha256"], "Historical dispatch receipt changed")
+        for record in attempt.get("reconciliations", []):
+            receipt = contract.read_json(self.own_path(record["file"]["path"]))
+            require(receipt["intent_sha256"] == attempt["intent_sha256"] and receipt["id"] == record["run_id"], "Historical reconciliation identity changed")
+        if attempt.get("result"):
+            require(len(attempt.get("files", [])) == 1 and
+                    contract.read_json(self.own_path(attempt["files"][0]["path"])) == attempt["result"], "Original dispatch receipt identity changed")
+        require(bool(attempt.get("response")) == bool(attempt.get("response_file") and attempt.get("response_sha256")), "Unsealed dispatch response")
+        if attempt.get("response_file"):
+            response = self.own_path(attempt["response_file"])
+            require(contract.sha256(response) == attempt["response_sha256"], "Dispatch response changed")
+            require(contract.read_json(response) == attempt["response"], "Dispatch response identity changed")
+        return intent
+
+    def record_dispatch(self, attempt, run, historical=False):
+        receipt = {key: run.get(key) for key in ("id", "html_url", "head_sha", "head_branch", "workflow_id", "display_title", "event", "actor", "status", "conclusion")}
         receipt["meaning"] = "Dispatch/run identity only; assembly success has not been inferred"
+        receipt["intent_sha256"] = attempt["intent_sha256"]
+        receipt["correlation"] = "server_response" if attempt.get("response") else "operator_confirmed_historical_run"
         directory = self.own_path(attempt["directory"])
         path = directory / ("dispatch-receipt-" + uuid.uuid4().hex + ".json")
         atomic_json(path, receipt)
-        attempt.update(status="complete", result=receipt, files=[{"path": str(path.relative_to(self.root)), "sha256": contract.sha256(path)}])
+        evidence = {"path": str(path.relative_to(self.root)), "sha256": contract.sha256(path)}
+        if historical:
+            attempt.setdefault("reconciliations", []).append({"observed_at": utc(), "run_id": run["id"],
+                "eligibility_restored": False, "file": evidence})
+            # Deliberately preserve complete/ambiguous/invalidated status and original result.
+            attempt["reconciled_run_id"] = run["id"]
+            self.state["next_action"] = self.next_action()
+        else:
+            attempt.update(status="complete", result=receipt, files=[evidence])
         self.save()
         print(f"Assembler run recorded: {run.get('html_url', run['id'])}. This is not an assembly success claim.")
         return receipt, [path]
 
-    def reconcile_dispatch(self, attempt):
-        require(attempt["binding"] == self.binding("dispatch"), "Dispatch inputs changed; inspect the existing intent/run manually. No duplicate dispatch will be sent")
-        if attempt.get("result", {}).get("id"):
-            run = self.api(f"actions/runs/{attempt['result']['id']}")
-            require(any(r["id"] == run["id"] for r in self.matching_runs(attempt["intent"])), "Recorded assembler run no longer matches its intent")
-            print(f"Already dispatched: {run.get('html_url', run['id'])}; current status={run.get('status')}, conclusion={run.get('conclusion')}")
-            return
-        matches = self.matching_runs(attempt["intent"])
-        attempt["observed_run_ids"] = [run["id"] for run in matches]
-        if len(matches) == 1:
-            self.record_dispatch(attempt, matches[0])
+    def reconcile_dispatch(self, attempt, confirmed_run_id=None):
+        intent = self.verified_intent(attempt)
+        known = attempt.get("response", {}).get("workflow_run_id") or attempt.get("result", {}).get("id") or attempt.get("reconciled_run_id")
+        if known is not None:
+            require(type(known) is int and known > 0 and (confirmed_run_id is None or confirmed_run_id == known),
+                    "Confirmed run differs from the retained dispatch receipt")
+            run = self.api(f"actions/runs/{known}")
+        elif confirmed_run_id is not None:
+            run = self.api(f"actions/runs/{confirmed_run_id}")
         else:
-            attempt["status"] = "ambiguous"
+            matches = self.matching_runs(intent)
+            attempt.setdefault("reconciliation_lookups", []).append({"observed_at": utc(), "candidate_run_ids": [r["id"] for r in matches]})
             self.save()
-            raise RuntimeError("Dispatch outcome is ambiguous; inspect recorded intent and run IDs, then use dispatch --reconcile. No second POST is permitted")
+            raise RuntimeError(f"Dispatch outcome is ambiguous; candidate run IDs: {[r['id'] for r in matches]}. Review GitHub, then use --reconcile --confirm-run-id ID. No second POST is permitted")
+        require(self.run_matches_intent(run, intent), "Historical run does not match the approved dispatch intent")
+        self.record_dispatch(attempt, run, historical=True)
+        print("Historical reconciliation only: delivery eligibility was not restored.")
+
+    def has_dispatch_intent(self):
+        return any(a.get("intent", {}).get("possibly_sent") for a in self.state["stages"].get("dispatch", []))
+
+    def historical_dispatch(self, args, lock_fd):
+        require(digest(self.state["inputs"]) == self.state["inputs_sha256"], "Checkpoint configuration changed")
+        self.runner = self.runner_factory(self.root / "logs/dispatch-reconciliation.log", self.environment(), lock_fd)
+        sent = [a for a in self.state["stages"].get("dispatch", []) if a.get("intent", {}).get("possibly_sent")]
+        require(sent, "No saved dispatch intent exists to reconcile")
+        attempt, intent = sent[-1], sent[-1]["intent"]
+        require(not args.assembler_ref or args.assembler_ref == intent["ref"], "Assembler ref differs from saved dispatch intent")
+        require(not args.assembler_revision or args.assembler_revision == intent["revision"], "Assembler revision differs from saved dispatch intent")
+        self.reconcile_dispatch(attempt, getattr(args, "confirm_run_id", None))
 
     def dispatch_assembler(self, directory, args):
         workflow_id = self.reviewed_assembler(args.assembler_ref, args.assembler_revision)
+        ref_identity = self.reviewed_ref_identity
         staged = self.current("stage")["result"]
         manifest = self.own_path(self.current("validate")["result"]["manifest"])
         local = {self.dmg.name: self.dmg, manifest.name: manifest}
@@ -813,43 +936,46 @@ class Release:
         require(not any(run.get("display_title") == title and run.get("head_sha") == args.assembler_revision for run in before),
                 "A matching assembler run already exists; review it manually instead of dispatching again")
         self.reviewed_assembler(args.assembler_ref, args.assembler_revision)
+        require(ref_identity == self.reviewed_ref_identity, "Assembler ref identity changed during approval")
         require(self.verify_remote_assets(staged["release_id"], local, directory) == staged, "Staged assets changed before dispatch")
         attempt = self.state["stages"]["dispatch"][-1]
         require(attempt["binding"] == self.binding("dispatch"), "Dispatch inputs changed during approval")
         self.check_manifest(manifest)
         attempt["intent"] = {"possibly_sent": True, "created_at": utc(), "before_ids": [r["id"] for r in before],
                              "revision": args.assembler_revision, "ref": args.assembler_ref,
-                             "workflow_id": workflow_id, "title": title, "actor": actor, "inputs": inputs}
+                             "repository": contract.REPO, "workflow_id": workflow_id, "title": title, "actor": actor, "inputs": inputs,
+                             "ref_identity": ref_identity, "approval": attempt["approval"]}
         payload = directory / "dispatch-inputs.json"
         atomic_json(payload, {"ref": args.assembler_ref, "inputs": inputs})
-        self.save()  # Durable intent BEFORE the single non-idempotent POST.
-        self.runner.run(["gh", "api", "--hostname", "github.com", "--method", "POST",
-                         f"repos/{contract.REPO}/actions/workflows/w2mws-release.yml/dispatches", "--input", payload])
-        for index in range(3):
-            matches = self.matching_runs(attempt["intent"])
-            if len(matches) == 1: return self.record_dispatch(attempt, matches[0])
-            if len(matches) > 1: break
-            if index < 2:
-                print("Waiting for GitHub's dispatched run record (read-only lookup)...", flush=True)
-                time.sleep(2)
-        attempt["status"] = "ambiguous"
-        raise RuntimeError("Dispatch response did not establish one run identity; use dispatch --reconcile. Do not redispatch")
+        intent_path = directory / "dispatch-intent.json"
+        atomic_json(intent_path, attempt["intent"])
+        attempt.update(intent_file=str(intent_path.relative_to(self.root)), intent_sha256=contract.sha256(intent_path))
+        self.save()  # Durable, sealed intent BEFORE the single non-idempotent POST.
+        response_text = self.runner.run(["gh", "api", "--hostname", "github.com", "--method", "POST",
+                         "-H", "Accept: application/vnd.github+json", "-H", f"X-GitHub-Api-Version: {DISPATCH_API_VERSION}",
+                         f"repos/{contract.REPO}/actions/workflows/w2mws-release.yml/dispatches", "--input", payload], capture=True)
+        if response_text.strip():
+            response = json.loads(response_text)
+            require(isinstance(response, dict) and type(response.get("workflow_run_id")) is int and response["workflow_run_id"] > 0,
+                    "Malformed dispatch response; reconcile the saved intent without redispatching")
+            response_path = directory / "dispatch-response.json"
+            atomic_json(response_path, response)
+            attempt.update(response=response, response_file=str(response_path.relative_to(self.root)), response_sha256=contract.sha256(response_path))
+            self.save()
+            run = self.api(f"actions/runs/{response['workflow_run_id']}")
+            require(self.run_matches_intent(run, attempt["intent"]), "Returned workflow run does not match the approved dispatch intent")
+            return self.record_dispatch(attempt, run)
+        raise RuntimeError("Dispatch returned no run identity (legacy/empty response); use --reconcile to inspect. Never redispatch")
 
     def delivery_command(self, action, args, lock_fd):
         require(digest(self.state["inputs"]) == self.state["inputs_sha256"], "Checkpoint configuration changed")
+        if action == "dispatch" and (args.reconcile or self.has_dispatch_intent()):
+            self.historical_dispatch(args, lock_fd)
+            return
         self.runner = self.runner_factory(self.root / "logs/delivery-checks.log", self.environment(self.state["toolchain"]["sdkroot"]), lock_fd)
         self.recheck_delivery()
         require(self.verify_completed() == "package", "Complete Phase 3 packaging first")
         self.resume_preflight()
-        if action == "dispatch":
-            sent = [a for a in self.state["stages"].get("dispatch", []) if a.get("intent", {}).get("possibly_sent")]
-            if sent:
-                intent = sent[-1]["intent"]
-                require(not args.assembler_ref or args.assembler_ref == intent["ref"], "Assembler ref differs from saved dispatch intent")
-                require(not args.assembler_revision or args.assembler_revision == intent["revision"], "Assembler revision differs from saved dispatch intent")
-                self.reconcile_dispatch(sent[-1])
-                return
-            require(not args.reconcile, "No saved dispatch intent exists to reconcile")
         parent = {"attest": None, "validate": "attest", "stage": "validate", "dispatch": "stage"}[action]
         require(parent is None or self.current(parent), f"Complete {parent} first")
         binding = self.binding(action)
@@ -857,10 +983,16 @@ class Release:
         attempts = self.state["stages"].setdefault(action, [])
         for old in attempts:
             if old["status"] == "running": old.update(status="interrupted", finished_at=utc())
-        number = len(attempts) + 1
-        directory = self.root / "delivery" / f"{action}-{number:03d}"
+        number = max((old["number"] for old in attempts), default=0) + 1
+        while True:
+            directory = self.root / "delivery" / f"{action}-{number:03d}"
+            log = self.root / "logs" / f"{action}-{number:03d}.log"
+            require(not directory.is_symlink() and not log.is_symlink(), "Unsafe orphan attempt symlink")
+            if not directory.exists() and not log.exists(): break
+            self.state.setdefault("orphan_attempt_paths", []).append({"directory": str(directory.relative_to(self.root)),
+                "log": str(log.relative_to(self.root)), "preserved_at": utc()})
+            number += 1
         directory.mkdir()
-        log = self.root / "logs" / f"{action}-{number:03d}.log"
         attempt = {"number": number, "status": "running", "started_at": utc(), "binding": binding,
                    "directory": str(directory.relative_to(self.root)), "log": str(log.relative_to(self.root))}
         attempts.append(attempt)
@@ -958,18 +1090,45 @@ def accept_automation(release, revision=None):
         release.save()
 
 
+def setup_inputs(args, workspace):
+    require(platform.system() == "Darwin" and platform.machine() == "arm64", "Use native ARM64 Python on macOS")
+    if not getattr(args, "historical", False):
+        require(not workspace.exists(), "Workspace already exists; use status/resume or choose a new path. Nothing was overwritten")
+    contract.same_source(args.candidate, args.candidate)
+    require(args.release_number >= 26 and args.jobs > 0 and args.min_free_gb > 0, "Invalid release number, job count or disk-space requirement")
+    require(shutil.which("git"), "Missing prerequisite git; install/configure Command Line Tools explicitly first")
+    identity = automation_identity(args.automation_revision)
+    validator = Path(args.validator_dir).expanduser().resolve() / "validate_local_macos.py"
+    require(validator.is_file() and contract.sha256(validator) == identity["validator_sha256"], "Provide the exact approved external native v4 validator; it will not be executed")
+    require(workspace.parent.is_dir(), "Create the workspace parent explicitly first")
+    if not getattr(args, "historical", False):
+        require(shutil.disk_usage(workspace.parent).free >= args.min_free_gb * 1024 ** 3, "Insufficient free space; free space or explicitly adjust --min-free-gb")
+    inputs = vars(args).copy()
+    del inputs["command"]
+    for key in ("source", "workspace", "packaging_env", "dylibbundler", "validator_dir", "developer_dir", "sdkroot", "cc", "cxx", "objcxx"):
+        if inputs[key]: inputs[key] = str(invocation_path(inputs[key]) if key in ("cc", "cxx", "objcxx") else Path(inputs[key]).expanduser().resolve())
+    inputs["automation"] = identity
+    source_path = Path(inputs["source"])
+    require(source_path.is_dir() and not workspace.is_relative_to(source_path) and not source_path.is_relative_to(workspace),
+            "Use a dedicated workspace outside existing source checkouts")
+    return inputs
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    prepare = commands.add_parser("prepare")
-    for name in ("candidate", "windows-run-id", "linux-run-id", "automation-revision", "source", "workspace", "packaging-env", "dylibbundler", "validator-dir"):
-        prepare.add_argument("--" + name, required=True)
-    prepare.add_argument("--release-number", type=int, required=True)
-    prepare.add_argument("--developer-dir", default="/Applications/Xcode_16.4.app/Contents/Developer")
-    prepare.add_argument("--sdkroot")
-    for name in ("cc", "cxx", "objcxx"): prepare.add_argument("--" + name)
-    prepare.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
-    prepare.add_argument("--min-free-gb", type=float, default=20)
+    for setup in ("prepare", "preflight"):
+        prepare = commands.add_parser(setup)
+        for name in ("candidate", "windows-run-id", "linux-run-id", "automation-revision", "source", "workspace", "packaging-env", "dylibbundler", "validator-dir"):
+            prepare.add_argument("--" + name, required=True)
+        prepare.add_argument("--release-number", type=int, required=True)
+        prepare.add_argument("--developer-dir", default="/Applications/Xcode_16.4.app/Contents/Developer")
+        prepare.add_argument("--sdkroot")
+        for name in ("cc", "cxx", "objcxx"): prepare.add_argument("--" + name)
+        prepare.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+        prepare.add_argument("--min-free-gb", type=float, default=20)
+        if setup == "preflight":
+            prepare.add_argument("--historical", action="store_true", help="Inspect historical evidence; never declare production eligibility")
     for name in ("status", "resume") + DELIVERY_STAGES:
         command = commands.add_parser(name)
         command.add_argument("--workspace", required=True)
@@ -988,29 +1147,32 @@ def main(argv=None):
             command.add_argument("--assembler-ref")
             command.add_argument("--assembler-revision")
             command.add_argument("--reconcile", action="store_true")
+            command.add_argument("--confirm-run-id", type=int, help="Explicitly reviewed run after a lost/legacy response; only with --reconcile")
     args = parser.parse_args(argv)
+    if args.command == "dispatch":
+        require(args.confirm_run_id is None or (args.reconcile and args.confirm_run_id > 0), "--confirm-run-id requires --reconcile and a positive run ID")
     requested = Path(args.workspace).expanduser()
     require(not requested.is_symlink(), "Workspace must not be a symlink")
     workspace = requested.resolve()
+    if args.command == "preflight":
+        inputs = setup_inputs(args, workspace)
+        started = time.monotonic()
+        # Scratch output only. No workspace, checkout, state, configuration or package is created.
+        with tempfile.TemporaryDirectory(prefix="w2mws-prerequisite-inspection-") as scratch:
+            release = Release(workspace, {"inputs": inputs})
+            log = Path(scratch) / "inspection.log"
+            release.runner = Runner(log, release.environment())
+            try:
+                report = release.inspect_preflight(args.historical)
+                print(json.dumps({"inspection": report, "elapsed_seconds": round(time.monotonic() - started, 3),
+                    "workspace_created": False, "build_started": False,
+                    "inspection_scope": "Prerequisites/source/tag/CI only; no native validation or delivery has occurred"}, indent=2))
+            except BaseException:
+                if log.exists(): print(log.read_text(errors="replace"), file=sys.stderr)
+                raise
+        return
     if args.command == "prepare":
-        require(platform.system() == "Darwin" and platform.machine() == "arm64", "Use native ARM64 Python on macOS")
-        require(not workspace.exists(), "Workspace already exists; use status/resume or choose a new path. Nothing was overwritten")
-        contract.same_source(args.candidate, args.candidate)
-        require(args.release_number >= 26 and args.jobs > 0 and args.min_free_gb > 0, "Invalid release number, job count or disk-space requirement")
-        require(shutil.which("git"), "Missing prerequisite git; install/configure Command Line Tools explicitly first")
-        identity = automation_identity(args.automation_revision)
-        validator = Path(args.validator_dir).expanduser().resolve() / "validate_local_macos.py"
-        require(validator.is_file() and contract.sha256(validator) == identity["validator_sha256"], "Provide the exact approved external native v4 validator; it will not be executed")
-        require(workspace.parent.is_dir(), "Create the workspace parent explicitly first")
-        require(shutil.disk_usage(workspace.parent).free >= args.min_free_gb * 1024 ** 3, "Insufficient free space; free space or explicitly adjust --min-free-gb")
-        inputs = vars(args).copy()
-        del inputs["command"]
-        for key in ("source", "workspace", "packaging_env", "dylibbundler", "validator_dir", "developer_dir", "sdkroot", "cc", "cxx", "objcxx"):
-            if inputs[key]: inputs[key] = str(Path(inputs[key]).expanduser().resolve())
-        inputs["automation"] = identity
-        source_path = Path(inputs["source"])
-        require(source_path.is_dir() and not workspace.is_relative_to(source_path) and not source_path.is_relative_to(workspace),
-                "Use a dedicated workspace outside existing source checkouts")
+        inputs = setup_inputs(args, workspace)
         workspace.mkdir()
         for name in ("logs", "evidence", "checkpoints", "artifacts", "failed"): (workspace / name).mkdir()
         state = {"schema": "w2mws-native-build", "schema_version": 1, "workspace": str(workspace),
@@ -1024,7 +1186,9 @@ def main(argv=None):
         require(not (workspace / "state.json").is_symlink(), "Unsafe state symlink")
         state = json.loads((workspace / "state.json").read_text())
         require(state.get("workspace") == str(workspace) and state.get("schema") == "w2mws-native-build" and state.get("schema_version") == 1, "Workspace identity changed")
-        for name in ("logs", "evidence", "checkpoints", "artifacts", "failed"):
+        historical = args.command == "dispatch" and (args.reconcile or any(
+            a.get("intent", {}).get("possibly_sent") for a in state["stages"].get("dispatch", [])))
+        for name in (("logs", "checkpoints") if historical else ("logs", "evidence", "checkpoints", "artifacts", "failed")):
             path = workspace / name
             require(path.is_dir() and not path.is_symlink(), f"Unsafe workspace directory: {path}")
         require(not (workspace / "checkout").is_symlink() and not (workspace / "checkout/build_osx").is_symlink(), "Unsafe checkout/build symlink")
@@ -1045,7 +1209,7 @@ def main(argv=None):
                               "next_action": state.get("next_action"), "stages": summary}, indent=2))
         else:
             accept_automation(release, getattr(args, "automation_revision", None))
-            release.validator()
+            if not historical: release.validator()
             if args.command in ("resume", "validate") and (args.windows_run_id or args.linux_run_id):
                 release.runner = Runner(workspace / "logs/ci-refresh.log", release.environment(state.get("toolchain", {}).get("sdkroot")), descriptor)
                 require(release.verify_completed(), "Complete build preflight before refreshing CI references")

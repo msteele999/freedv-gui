@@ -17,9 +17,9 @@ PLATFORMS = ("windows", "linux")
 RELEASE_TEST = "test/release/test_w2mws_release.py"
 RELEASE_WORKFLOW = ".github/workflows/w2mws-release.yml"
 RELEASE_FILES = (
-    "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "test/release/test_native_release_delivery.py", "scripts/release/NATIVE_MACOS.md",
+    "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "test/release/test_native_release_delivery.py", "scripts/release/NATIVE_MACOS.md", "docs/RELEASING.md",
     "scripts/release/verification.py", "test/release/test_verification_contract.py",
-    "test/release/fixtures/original_verification.py",
+    "test/release/fixtures/original_verification.py", "test/release/fixtures/native_v4_manifest.json",
     RELEASE_TEST, RELEASE_WORKFLOW, "test/release/test_ci_scope.py",
     ".github/workflows/release-infrastructure-tests.yml",
     ".github/workflows/release-radev2.yml",
@@ -204,6 +204,23 @@ class ScopeExecution(unittest.TestCase):
         for action in ("opened", "labeled"):
             self.assert_scope([changed(RELEASE_TEST)], "full", event="pull_request", action=action)
 
+    def test_embedded_notes_require_full_verification_for_all_statuses_and_renames(self):
+        for status in ("added", "modified", "removed"):
+            self.assert_scope([{"filename": "docs/RELEASE_NOTES.md", "status": status}], "full", tier="pr")
+        for new, old in (("README.md", "docs/RELEASE_NOTES.md"), ("docs/RELEASE_NOTES.md", "README.md"),
+                         (RELEASE_WORKFLOW, "docs/RELEASE_NOTES.md"), ("docs/RELEASE_NOTES.md", RELEASE_WORKFLOW)):
+            self.assert_scope([changed(new, old)], "full", tier="pr")
+        for action in ("opened", "reopened", "synchronize"):
+            self.assert_scope([changed("docs/RELEASE_NOTES.md")], "full", event="pull_request", action=action, tier="pr")
+
+    def test_new_pull_requests_keep_the_existing_tier_unless_notes_require_full(self):
+        for action in ("opened", "reopened"):
+            self.assert_scope([changed(RELEASE_TEST)], "pr", event="pull_request", action=action, tier="pr")
+
+    def test_unknown_pull_request_comparison_fails_open_to_full_verification(self):
+        self.assert_scope([], "full", event="pull_request", action="synchronize", tier="pr", payload={})
+        self.assert_scope([changed("docs/RELEASE_NOTES.md")], "full", event="pull_request", action="opened", tier="pr", compare_exit=1)
+
     def test_mixed_change_keeps_pr_tier(self):
         self.assert_scope([changed(RELEASE_TEST), changed("src/main.cpp")], "pr", tier="pr")
 
@@ -240,6 +257,15 @@ class ScopeExecution(unittest.TestCase):
 
 
 class ScopeStructure(unittest.TestCase):
+    def test_event_filters_cannot_hide_old_rename_names(self):
+        for platform in PLATFORMS:
+            text = (REPO / f".github/workflows/cmake-{platform}.yml").read_text()
+            trigger = text.split("concurrency:", 1)[0]
+            self.assertNotIn("paths-ignore:", trigger)
+            self.assertNotIn("paths:", trigger)
+            self.assertIn("workflow_dispatch:", trigger)
+            self.assertIn("docs/RELEASE_NOTES.md", scope_script(platform))
+
     def test_same_release_allowlist_and_comparison_checks_on_both_platforms(self):
         scripts = [scope_script(platform) for platform in PLATFORMS]
         lists = [re.search(r"(?m)^release_only='([^']+)'$", script)[1] for script in scripts]
@@ -257,8 +283,8 @@ class ScopeStructure(unittest.TestCase):
         for name in (RELEASE_TEST, "test/release/test_ci_scope.py", RELEASE_WORKFLOW,
                      ".github/workflows/cmake-windows.yml", ".github/workflows/cmake-linux.yml",
                      ".github/workflows/release-infrastructure-tests.yml", "scripts/release/verification.py",
-                     "test/release/test_verification_contract.py", "test/release/fixtures/original_verification.py",
-                     "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "test/release/test_native_release_delivery.py", "scripts/release/NATIVE_MACOS.md"):
+                     "test/release/test_verification_contract.py", "test/release/fixtures/original_verification.py", "test/release/fixtures/native_v4_manifest.json",
+                     "scripts/release/native_macos_release.py", "test/release/test_native_macos_release.py", "test/release/test_native_release_delivery.py", "scripts/release/NATIVE_MACOS.md", "docs/RELEASING.md"):
             self.assertEqual(text.count("- '" + name + "'"), 2)
         self.assertIn("contents: read", text)
         self.assertIn("persist-credentials: false", text)

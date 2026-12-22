@@ -1,0 +1,3017 @@
+{
+  "fixture_notice": "SYNTHETIC STRUCTURAL TEST DATA derived from the retained .26 schema. Not a native validation manifest, release asset, runtime attestation or production provenance. Bundle inventories are intentionally reduced.",
+  "manifest": {
+    "application_inventory_differences": [],
+    "build_configuration": {
+      "architecture_evidence": {
+        "cached_value": "",
+        "effective_application_flags": {
+          "languages": {
+            "C": {
+              "architectures": [
+                "x86_64",
+                "arm64"
+              ],
+              "arguments": [
+                "-Wall",
+                "-g",
+                "-fstack-protector",
+                "-O3",
+                "-DNDEBUG",
+                "-arch",
+                "x86_64",
+                "-arch",
+                "arm64",
+                "-isysroot",
+                "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+                "-mmacosx-version-min=11.0",
+                "-Xclang",
+                "-fno-pch-timestamp",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-Wno-null-pointer-subtraction"
+              ],
+              "deployment_targets": [
+                "11.0"
+              ],
+              "raw": "-Wall -g -fstack-protector -O3 -DNDEBUG -arch x86_64 -arch arm64 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=11.0 -Xclang -fno-pch-timestamp -Wall -Wextra -Werror -Wno-null-pointer-subtraction",
+              "sysroots": [
+                "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk"
+              ],
+              "variable": "C_FLAGS"
+            },
+            "CXX": {
+              "architectures": [
+                "x86_64",
+                "arm64"
+              ],
+              "arguments": [
+                "-Wall",
+                "-g",
+                "-stdlib=libc++",
+                "-std=gnu++14",
+                "-fstack-protector",
+                "-O3",
+                "-DNDEBUG",
+                "-std=c++20",
+                "-arch",
+                "x86_64",
+                "-arch",
+                "arm64",
+                "-isysroot",
+                "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+                "-mmacosx-version-min=11.0",
+                "-Xclang",
+                "-fno-pch-timestamp",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-Wno-null-pointer-subtraction"
+              ],
+              "deployment_targets": [
+                "11.0"
+              ],
+              "raw": "-Wall -g -stdlib=libc++ -std=gnu++14 -fstack-protector -O3 -DNDEBUG -std=c++20 -arch x86_64 -arch arm64 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=11.0 -Xclang -fno-pch-timestamp -Wall -Wextra -Werror -Wno-null-pointer-subtraction",
+              "sysroots": [
+                "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk"
+              ],
+              "variable": "CXX_FLAGS"
+            }
+          },
+          "path": "<build>/src/CMakeFiles/FreeDV.dir/flags.make",
+          "sha256": "6e06cf1cd55ba797b11b9d53216908b3f8189ba09c64d8afda83cfb54b5ea334"
+        },
+        "required_architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "source": "effective_flags_empty_cache"
+      },
+      "cache_path": "<build>/CMakeCache.txt",
+      "cache_sha256": "4efe9c09652b95d116371811a6d55e580bf672c2366534ce97180c409b8cb624",
+      "compiler_records": {
+        "C": {
+          "compiler_path": "/usr/bin/cc",
+          "file": "<build>/CMakeFiles/4.5.1/CMakeCCompiler.cmake",
+          "id": "AppleClang",
+          "sha256": "9a209f3e87bcd15547e9e7e7582a45d8600ffd2ecf1304c3e890c1f646537d04",
+          "version": "17.0.0.17000013"
+        },
+        "CXX": {
+          "compiler_path": "/usr/bin/c++",
+          "file": "<build>/CMakeFiles/4.5.1/CMakeCXXCompiler.cmake",
+          "id": "AppleClang",
+          "sha256": "c456d8fd2cc1885f52f2d2ce8918d82111bdbd98c91f7043cafdce409069d0bf",
+          "version": "17.0.0.17000013"
+        },
+        "OBJCXX": {
+          "compiler_path": "/usr/bin/c++",
+          "file": "<build>/CMakeFiles/4.5.1/CMakeOBJCXXCompiler.cmake",
+          "id": "AppleClang",
+          "sha256": "b1444971f493cdfbf6c1e34ce8a465f8c090e19d549a7293a22b6ff6ec0c1855",
+          "version": "17.0.0.17000013"
+        }
+      },
+      "configuration": {
+        "BOOTSTRAP_WXWIDGETS": "1",
+        "BUILD_OSX_UNIVERSAL": "1",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_GENERATOR": "Unix Makefiles",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+        "ENABLE_ASAN": "0",
+        "ENABLE_LTO": "0",
+        "ENABLE_RTSAN": "0",
+        "ENABLE_TSAN": "0",
+        "ENABLE_UBSAN": "0",
+        "MACOS_CODESIGN_IDENTITY": "-",
+        "PGO_INSTRUMENT": "0",
+        "PGO_USE_PROFILE": "",
+        "UNITTEST": "0",
+        "USE_STATIC_LIBRESSL": "1",
+        "USE_STATIC_SAMPLERATE": "1",
+        "USE_STATIC_SNDFILE": "1",
+        "W2MWS_PACKAGE": "ON"
+      },
+      "historical_provenance_limit": "Existing build records inspected; compilation was not reproduced.",
+      "sdk_evidence": [
+        "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk"
+      ]
+    },
+    "build_identity": {
+      "build_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+      "evidence_limit": "Generated records corroborate candidate HEAD; complete native bundle/DMG hashes bind the artifact. No application is executed.",
+      "generated_cpp": {
+        "path": "<build>/generated/git_version.cpp",
+        "sha256": "80d5f4ed4f7d4ae92407c334e657d0f9c4b9aef56d96f954d96375c2f20e8f4e",
+        "size": 589
+      },
+      "git_state": {
+        "path": "<build>/git-state.txt",
+        "sha256": "3464bd2812affb1c7eb18eac91e66d5cd0ddcff9264f22731536288622b0051b",
+        "size": 4
+      },
+      "recorded_abbreviation": "5331"
+    },
+    "build_log": {
+      "path": "<home>/freedv-w2mws26-rebuild.log",
+      "sha256": "c9a6002b245dd2e371f9b29d6378608926653a6bd07f1db32bc5eb1e21955f8c",
+      "size": 851252
+    },
+    "built_packaged_binary_hashes_equal": true,
+    "ci_artifact_references": {
+      "artifacts": {
+        "linux": {
+          "arm64_artifact_id": "17338267734",
+          "run_id": "50558188833",
+          "x86_64_artifact_id": "17338063449"
+        },
+        "windows": {
+          "arm64_artifact_id": "17339857999",
+          "run_id": "50558188865",
+          "x86_64_artifact_id": "17339718578"
+        }
+      },
+      "input": {
+        "path": "<home>/Dev/FreeDV-Release-Artifacts/W2MWS.26/ci-references.json",
+        "sha256": "9a3d488b4e05f1317d970536eb2156303d21e48e7b3573c9e3dcf3b202d51c43",
+        "size": 259
+      },
+      "status": "User-supplied references; CI must validate actual artifacts independently"
+    },
+    "complete_application_inventories_equal": true,
+    "dependencies": {
+      "archive_sources": {
+        "opus": {
+          "arm64": {
+            "approved_modified_members": {
+              "dnn/nnet.c": "ea9e08aa7066624c666b2ef0418f1bd846665891bc81f6147d9046970f2fa75b"
+            },
+            "archive": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/opus-download/opus-1.6.1.tar.gz",
+              "sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+              "size": 10472813
+            },
+            "member_sha256_digest": "8fcd9796e00d22cbea7a0d4b658e14e84de111a56366a399dac51cbe5ef9c671",
+            "opus_patch_applications": 1,
+            "scope": "All original archive members matched; generated build files verified separately",
+            "source": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm",
+            "status": "passed",
+            "verified_regular_members": 482,
+            "verified_symlink_members": 0
+          },
+          "x86_64": {
+            "approved_modified_members": {
+              "dnn/nnet.c": "ea9e08aa7066624c666b2ef0418f1bd846665891bc81f6147d9046970f2fa75b"
+            },
+            "archive": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/opus-download/opus-1.6.1.tar.gz",
+              "sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+              "size": 10472813
+            },
+            "member_sha256_digest": "8fcd9796e00d22cbea7a0d4b658e14e84de111a56366a399dac51cbe5ef9c671",
+            "opus_patch_applications": 1,
+            "scope": "All original archive members matched; generated build files verified separately",
+            "source": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86",
+            "status": "passed",
+            "verified_regular_members": 482,
+            "verified_symlink_members": 0
+          }
+        },
+        "wxwidgets": {
+          "approved_modified_members": {
+            "include/wx/msw/setup.h": "4df1a1b82806b533929bee0fcd4452fb1ef5c1afd572b737a27c3575741fe947",
+            "src/generic/tipwin.cpp": "4a2b5d42ef784c1097c9867fbb046456c940a670466c4c18442b4f4548936ab5",
+            "src/osx/cocoa/dataview.mm": "245b450925a27c87d6352d686ae19cd7281b2d0eaf587a399f6a83d6f12d3c3f",
+            "src/osx/cocoa/window.mm": "64023b390dec5ca45b27a0d9b92ec937a0f8479b6fed13bd7de9c59e762c6d46"
+          },
+          "archive": {
+            "path": "<build>/_deps/wxwidgets-subbuild/wxwidgets-populate-prefix/src/wxWidgets-3.4.0.tar.bz2",
+            "sha256": "e23668b201f7be4379db70006e307414657a1739300c3720f5915947533031f9",
+            "size": 34162413
+          },
+          "member_sha256_digest": "9181778347908b16d2f84ca95057caf4622982ac7291d172f1ea8f3a067f26e8",
+          "opus_patch_applications": null,
+          "patch_application": {
+            "fuzz": 0,
+            "hunks": [
+              {
+                "declared_old_line": 1538,
+                "matched_old_line": 1538,
+                "new_line_count": 7,
+                "offset": 0,
+                "old_line_count": 7,
+                "postimage_sha256": "2e50dadf21f55e6456d0509ab3151d42ac3bf320cf300b90604dfaf15776e828",
+                "preimage_sha256": "faa2e339f205fb45fb9b3dc7c36863f18d3b97f7be64a13758505d0a89e70127",
+                "target": "include/wx/msw/setup.h"
+              },
+              {
+                "declared_old_line": 32,
+                "matched_old_line": 32,
+                "new_line_count": 10,
+                "offset": 0,
+                "old_line_count": 6,
+                "postimage_sha256": "af0b390a920d8a1be644df0fcd9ed5492c97f6f8c3ea049cfaf6eb16b1e02c5e",
+                "preimage_sha256": "3b7da55eb57924f5be19915ea4694ad671fa4ae2f65c02f10debdeb258953b69",
+                "target": "src/generic/tipwin.cpp"
+              },
+              {
+                "declared_old_line": 375,
+                "matched_old_line": 377,
+                "new_line_count": 65,
+                "offset": 2,
+                "old_line_count": 22,
+                "postimage_sha256": "e8145269f8a92724127089304308c914aa018427c61abcfdd648c5001b10ad11",
+                "preimage_sha256": "4f70e35628480fd2b13cafb3b84f9fafbd6507b37eec89d05d442189205021fb",
+                "target": "src/generic/tipwin.cpp"
+              },
+              {
+                "declared_old_line": 1570,
+                "matched_old_line": 1592,
+                "new_line_count": 7,
+                "offset": 22,
+                "old_line_count": 6,
+                "postimage_sha256": "533b6a3e714a9cec1668b20e790e7c60fe0cec5493dc64b019d34276cb63780d",
+                "preimage_sha256": "013c9f798b52ac6e574498354427386a48ab2ee5ef4c4f9d9639cdf42dd1cb28",
+                "target": "src/osx/cocoa/dataview.mm"
+              },
+              {
+                "declared_old_line": 46,
+                "matched_old_line": 46,
+                "new_line_count": 10,
+                "offset": 0,
+                "old_line_count": 8,
+                "postimage_sha256": "0b92ee4945d107bbcc9b0b2f8226ba44ad4c899868f460c8e25c6881666d6004",
+                "preimage_sha256": "72e43542284ca67c7a80a112f921500d4373cd17661cb5643bac1e402cd0f0dd",
+                "target": "src/osx/cocoa/window.mm"
+              },
+              {
+                "declared_old_line": 4115,
+                "matched_old_line": 4115,
+                "new_line_count": 214,
+                "offset": 0,
+                "old_line_count": 18,
+                "postimage_sha256": "d3ff713fce5ce791b28ce14c34c4248834c61de47bf3b775f835e9d1fe09c579",
+                "preimage_sha256": "052ee7942fbb0b5a1211f9cad643248339f97fea23201dcf331c7f7699754313",
+                "target": "src/osx/cocoa/window.mm"
+              }
+            ],
+            "method": "exact_unique_full_preimage",
+            "patch_sha256": "46e36b84f0c5d1a4407cd6c23fd7b4500a85f047628daa6a1c8aa603a5360431"
+          },
+          "scope": "All original archive members matched; generated build files verified separately",
+          "source": "<build>/_deps/wxwidgets-src",
+          "status": "passed",
+          "verified_regular_members": 10239,
+          "verified_symlink_members": 0
+        }
+      },
+      "autotools_configurations": {
+        "build_opus_arm": {
+          "autotools_support": {
+            "Makefile.in": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/Makefile.in",
+              "sha256": "515b910b71302da8530338639322245a3fd8878a0a2cbc6f2148cf295f2fd3c2",
+              "size": 234973
+            },
+            "aclocal.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/aclocal.m4",
+              "sha256": "e2ce35d15ce873ff941ace5b87945836676f6e8ed1c4faa6d2702ee698aae896",
+              "size": 45008
+            },
+            "compile": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/compile",
+              "sha256": "c207b390aac6323062b982214a6c63448e53e6911107993abe96f35fe7a30a18",
+              "size": 7400
+            },
+            "config.guess": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/config.guess",
+              "sha256": "cf610daf8afdedbf2110abd79bdd4121d59080cab5ec46deaf67f97273bb6bda",
+              "size": 49482
+            },
+            "config.h.in": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/config.h.in",
+              "sha256": "356d6cb95680cf9d0b600d43809f166c9ad07a6acde832aac6bb462d2b5eb21f",
+              "size": 6563
+            },
+            "config.sub": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/config.sub",
+              "sha256": "deb02c26f43b2ea64276c9ede77ec0f53d08e6256710f3c0a12275712085c348",
+              "size": 35406
+            },
+            "configure": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/configure",
+              "sha256": "69463a90768c6214bfc73a1acd783e9f5f05e47e29ec9ec58540a0983d085921",
+              "size": 561856
+            },
+            "depcomp": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/depcomp",
+              "sha256": "e44b49f71b265788187993090027193a6cd2b4718f9aa7be34412f537bce6873",
+              "size": 23568
+            },
+            "install-sh": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/install-sh",
+              "sha256": "3d7488bebd0cfc9b5c440c55d5b44f1c6e2e3d3e19894821bae4a27f9307f1d2",
+              "size": 15358
+            },
+            "ltmain.sh": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/ltmain.sh",
+              "sha256": "579a1445e6a9a8b0809a44aa9f908387d4a43a2a440c9b84ea979f2b4f17816c",
+              "size": 333053
+            },
+            "m4/libtool.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/m4/libtool.m4",
+              "sha256": "38a99c1d5072c1e0e1f45da415d39143d529b1052b73a60477e1bd6badf7e99f",
+              "size": 308138
+            },
+            "m4/ltoptions.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/m4/ltoptions.m4",
+              "sha256": "f3d4ed0426501308028dd7690cf343cb280479d637a2ebee6c289ec2e708df3b",
+              "size": 14525
+            },
+            "m4/ltsugar.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/m4/ltsugar.m4",
+              "sha256": "0896f153a5a40546566028a4272642ae291532f3e65c25fcae950c8812b8c265",
+              "size": 4395
+            },
+            "m4/ltversion.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/m4/ltversion.m4",
+              "sha256": "2a6baf40b64f34234e0b76c7ff62b01a1f6bbf60089f4f74506b49f800ffaf9e",
+              "size": 714
+            },
+            "m4/lt~obsolete.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/m4/lt~obsolete.m4",
+              "sha256": "8533006830e1ea9625fc5e4c060e653eedf9d5464a9b2f5f494244ee272e2e2f",
+              "size": 6151
+            },
+            "missing": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/missing",
+              "sha256": "a9865db4f39574ff128c0312c367f070d20f81847817021ecce95fd70a610c9d",
+              "size": 6878
+            }
+          },
+          "cflags": "-arch arm64 -Wall -g -O3 -DNDEBUG -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=11.0 -fvisibility=hidden -D_FORTIFY_SOURCE=2 -W -Wall -Wextra -Wcast-align -Wnested-externs -Wshadow -Wstrict-prototypes",
+          "configuration_log": {
+            "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/config.log",
+            "sha256": "a0a21c499bf5807efa57a46cd3b988203e0833a319f8bef004971e7bc93541db",
+            "size": 53367
+          },
+          "generated_configuration": {
+            "config.h": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/config.h",
+              "sha256": "910b9fc36559224074320bd58e2a20c6eac6e916385649396da5184d0f46aac7",
+              "size": 7043
+            },
+            "config.status": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/config.status",
+              "sha256": "ee6fd93ef9f10a3684b1ffc2dda48076f16f65793d06818919a39d5fa93dae7d",
+              "size": 63956
+            },
+            "libtool": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/libtool",
+              "sha256": "a8caedabe2f93988f0896c40d33108153cbec735f042dede348ad762b38e3264",
+              "size": 348886
+            }
+          },
+          "generated_scope": "Generated/configuration/support files are recorded separately; original source checks still apply",
+          "makefile": {
+            "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/Makefile",
+            "sha256": "e7d490e948e3f88f9e48355ae6c8e743c1be3537b19c770514725bfdd33e6baa",
+            "size": 211627
+          },
+          "optional_generated_metadata": {
+            "celt/arm/armopts.s": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/celt/arm/armopts.s",
+              "sha256": "cab20b05273a7b8db46cec9a46be3c1fd84d6c8106b0a75f6a43fd46028ede28",
+              "size": 1642
+            },
+            "doc/Doxyfile": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/doc/Doxyfile",
+              "sha256": "76cac207acaf0e1d6e7a9ffa3cfc3bb20d2548d5fa4be4bb804be23fd4ca8e3b",
+              "size": 15254
+            },
+            "doc/Makefile": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/doc/Makefile",
+              "sha256": "26522a259237f5d5d86af279cb5dc53b6c8347b788fbddf9bb5a4aece77ff18a",
+              "size": 16133
+            },
+            "opus-uninstalled.pc": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/opus-uninstalled.pc",
+              "sha256": "f7b63394d5c8a2f56d0ae30b53d249978ab6670177727a2c11f8c4a6fea3a5c0",
+              "size": 305
+            },
+            "opus.pc": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/opus.pc",
+              "sha256": "95e8b34c09898bef2b7c03639e1e0e8f8367a72e4adedc7270e484f9372ffada",
+              "size": 354
+            },
+            "package_version": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/package_version",
+              "sha256": "7b5696b4afa770e41d6a21b7c89a2a1985c2bf31db50c532368a53e86e935ec8",
+              "size": 24
+            },
+            "stamp-h1": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/stamp-h1",
+              "sha256": "24fdde0aee1f49666fc7a5bd7f422dc0118e4db128bc1f606f7f047c9b245bb4",
+              "size": 23
+            }
+          },
+          "sdk": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+        },
+        "build_opus_x86": {
+          "autotools_support": {
+            "Makefile.in": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/Makefile.in",
+              "sha256": "515b910b71302da8530338639322245a3fd8878a0a2cbc6f2148cf295f2fd3c2",
+              "size": 234973
+            },
+            "aclocal.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/aclocal.m4",
+              "sha256": "e2ce35d15ce873ff941ace5b87945836676f6e8ed1c4faa6d2702ee698aae896",
+              "size": 45008
+            },
+            "compile": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/compile",
+              "sha256": "c207b390aac6323062b982214a6c63448e53e6911107993abe96f35fe7a30a18",
+              "size": 7400
+            },
+            "config.guess": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/config.guess",
+              "sha256": "cf610daf8afdedbf2110abd79bdd4121d59080cab5ec46deaf67f97273bb6bda",
+              "size": 49482
+            },
+            "config.h.in": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/config.h.in",
+              "sha256": "356d6cb95680cf9d0b600d43809f166c9ad07a6acde832aac6bb462d2b5eb21f",
+              "size": 6563
+            },
+            "config.sub": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/config.sub",
+              "sha256": "deb02c26f43b2ea64276c9ede77ec0f53d08e6256710f3c0a12275712085c348",
+              "size": 35406
+            },
+            "configure": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/configure",
+              "sha256": "69463a90768c6214bfc73a1acd783e9f5f05e47e29ec9ec58540a0983d085921",
+              "size": 561856
+            },
+            "depcomp": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/depcomp",
+              "sha256": "e44b49f71b265788187993090027193a6cd2b4718f9aa7be34412f537bce6873",
+              "size": 23568
+            },
+            "install-sh": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/install-sh",
+              "sha256": "3d7488bebd0cfc9b5c440c55d5b44f1c6e2e3d3e19894821bae4a27f9307f1d2",
+              "size": 15358
+            },
+            "ltmain.sh": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/ltmain.sh",
+              "sha256": "579a1445e6a9a8b0809a44aa9f908387d4a43a2a440c9b84ea979f2b4f17816c",
+              "size": 333053
+            },
+            "m4/libtool.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/m4/libtool.m4",
+              "sha256": "38a99c1d5072c1e0e1f45da415d39143d529b1052b73a60477e1bd6badf7e99f",
+              "size": 308138
+            },
+            "m4/ltoptions.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/m4/ltoptions.m4",
+              "sha256": "f3d4ed0426501308028dd7690cf343cb280479d637a2ebee6c289ec2e708df3b",
+              "size": 14525
+            },
+            "m4/ltsugar.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/m4/ltsugar.m4",
+              "sha256": "0896f153a5a40546566028a4272642ae291532f3e65c25fcae950c8812b8c265",
+              "size": 4395
+            },
+            "m4/ltversion.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/m4/ltversion.m4",
+              "sha256": "2a6baf40b64f34234e0b76c7ff62b01a1f6bbf60089f4f74506b49f800ffaf9e",
+              "size": 714
+            },
+            "m4/lt~obsolete.m4": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/m4/lt~obsolete.m4",
+              "sha256": "8533006830e1ea9625fc5e4c060e653eedf9d5464a9b2f5f494244ee272e2e2f",
+              "size": 6151
+            },
+            "missing": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/missing",
+              "sha256": "a9865db4f39574ff128c0312c367f070d20f81847817021ecce95fd70a610c9d",
+              "size": 6878
+            }
+          },
+          "cflags": "-arch x86_64 -Wall -g -O3 -DNDEBUG -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=11.0 -fvisibility=hidden -fstack-protector-strong -D_FORTIFY_SOURCE=2 -W -Wall -Wextra -Wcast-align -Wnested-externs -Wshadow -Wstrict-prototypes",
+          "configuration_log": {
+            "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/config.log",
+            "sha256": "bab6a594fd4272d642a43a771d99cdc0eb4829f586a0ff22197d95fd1ef02c63",
+            "size": 59114
+          },
+          "generated_configuration": {
+            "config.h": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/config.h",
+              "sha256": "3d4b72e8ee1b086c00e4f61efc09d8ee7084c6ca3537f8708d629a30b20d4a66",
+              "size": 7031
+            },
+            "config.status": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/config.status",
+              "sha256": "db68f70ab4f7ebb048ad1a18d529fc90e22e21bdc59f3354a78062d5c7bf7ed0",
+              "size": 64112
+            },
+            "libtool": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/libtool",
+              "sha256": "753d52f2cc12e2ef8d12da2330cce27d91b0082edcbe828373ade49a7090ab78",
+              "size": 348910
+            }
+          },
+          "generated_scope": "Generated/configuration/support files are recorded separately; original source checks still apply",
+          "makefile": {
+            "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/Makefile",
+            "sha256": "6b2b2e9485165a111a27883c122b41a6badaad77bef4dc900f2c59b83aa6a688",
+            "size": 211612
+          },
+          "optional_generated_metadata": {
+            "celt/arm/armopts.s": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/celt/arm/armopts.s",
+              "sha256": "cab20b05273a7b8db46cec9a46be3c1fd84d6c8106b0a75f6a43fd46028ede28",
+              "size": 1642
+            },
+            "doc/Doxyfile": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/doc/Doxyfile",
+              "sha256": "76cac207acaf0e1d6e7a9ffa3cfc3bb20d2548d5fa4be4bb804be23fd4ca8e3b",
+              "size": 15254
+            },
+            "doc/Makefile": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/doc/Makefile",
+              "sha256": "b1b73d22a0e11107359d756fff5ad61517eb12040430a3174dcf4c26667a88ca",
+              "size": 16173
+            },
+            "opus-uninstalled.pc": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/opus-uninstalled.pc",
+              "sha256": "f7b63394d5c8a2f56d0ae30b53d249978ab6670177727a2c11f8c4a6fea3a5c0",
+              "size": 305
+            },
+            "opus.pc": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/opus.pc",
+              "sha256": "95e8b34c09898bef2b7c03639e1e0e8f8367a72e4adedc7270e484f9372ffada",
+              "size": 354
+            },
+            "package_version": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/package_version",
+              "sha256": "7b5696b4afa770e41d6a21b7c89a2a1985c2bf31db50c532368a53e86e935ec8",
+              "size": 24
+            },
+            "stamp-h1": {
+              "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/stamp-h1",
+              "sha256": "24fdde0aee1f49666fc7a5bd7f422dc0118e4db128bc1f606f7f047c9b245bb4",
+              "size": 23
+            }
+          },
+          "sdk": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+        },
+        "build_rnnoise_arm": {
+          "autotools_support": {
+            "Makefile.in": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/Makefile.in",
+              "sha256": "98801c017314e4458c5333cb39c4fb8d48b54ca5f51fe75450511fb7154f5421",
+              "size": 73234
+            },
+            "aclocal.m4": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/aclocal.m4",
+              "sha256": "98cff7319c58f9cb6cf26d2f31f9dca64a2ac97bc036e301e64b5a306b3ca570",
+              "size": 53491
+            },
+            "compile": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/compile",
+              "sha256": "df0814d055cfa94567816dbef0c427e949f04bb2bd22aa1731ad5d8bdd7483e6",
+              "size": 8089
+            },
+            "config.guess": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/config.guess",
+              "sha256": "ac18bbd7dc3769e1646af49ebba331a391829f4a73579b735dc8d439bd1c7f07",
+              "size": 50964
+            },
+            "config.h.in": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/config.h.in",
+              "sha256": "b8e4e5cf8da09584f3d647a0c8723aaa60c6c533dc2d685a451dbd9457c1cb97",
+              "size": 6095
+            },
+            "config.sub": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/config.sub",
+              "sha256": "f9a31e9a3f5b7cbeb8d8c3f2015895a51e7222130114c9c363fcbccd78e4bf6b",
+              "size": 39972
+            },
+            "configure": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/configure",
+              "sha256": "86e3a8060a7d38f7f0166c16ad6cd8d8b00a195b596c90e0610c189703eade19",
+              "size": 518320
+            },
+            "depcomp": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/depcomp",
+              "sha256": "e5a019752038d9d2e78518135c755db157658d4da3e6d22033df2faa150effd9",
+              "size": 23720
+            },
+            "install-sh": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/install-sh",
+              "sha256": "776876b3909b096439109a4c7642eb0f9100f6ba3fb42fa93d05351e50a0a7ef",
+              "size": 15442
+            },
+            "ltmain.sh": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/libtool/build-aux/ltmain.sh",
+              "sha256": "1473fd999be7bb9a36d9d6eeac9fbfe4ed63902fc8c0a64c722559da4a46da95",
+              "size": 343548
+            },
+            "m4/libtool.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/libtool.m4",
+              "sha256": "3ab7a300db14a3aa7d1986dcec78ec21fbaaea614ca7d82c2f39a73ba0552c4a",
+              "size": 324139
+            },
+            "m4/ltoptions.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/ltoptions.m4",
+              "sha256": "2b725d300784a63d5e71aaeac011e11b5b22f6f6017c29967085447632a7e0ae",
+              "size": 17520
+            },
+            "m4/ltsugar.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/ltsugar.m4",
+              "sha256": "8a19df00dbbbb911d0e633d88e53c1bdce4b722469d43a105ed2d77e8a7b4dd8",
+              "size": 4395
+            },
+            "m4/ltversion.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/ltversion.m4",
+              "sha256": "0275a2fb0b5f0cf402a9e03bfa99722da9f603ca03d81ba911ae7573558577dc",
+              "size": 714
+            },
+            "m4/lt~obsolete.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/lt~obsolete.m4",
+              "sha256": "e35bdbd17dcd0216a2b8a6148ffb5edb941e27f8f90eba8ba7c520043821af4e",
+              "size": 6151
+            },
+            "missing": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/missing",
+              "sha256": "ec72a317307e62a0d7154dd1c02ecdde230967f5e881ae7002672f8298a051e3",
+              "size": 7725
+            }
+          },
+          "cflags": "-arch arm64 -g -O2 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=11.0 -Wall -g -O3 -DNDEBUG -pedantic -Wall -Wextra -Wno-sign-compare -Wno-parentheses -Wno-long-long -fvisibility=hidden",
+          "configuration_log": {
+            "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/config.log",
+            "sha256": "5abbb9e894b384851a54aaaa0533ef33b8f3b9e17b4c5d45184e78820b8f3528",
+            "size": 49481
+          },
+          "generated_configuration": {
+            "config.h": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/config.h",
+              "sha256": "0ec43235b817a443b86e14a8552f98394715a2fbb2e5c2c57a852a241a9825a7",
+              "size": 6434
+            },
+            "config.status": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/config.status",
+              "sha256": "05ea750e0a98e022ee01fb54c2a3a083b398ad1bb34e9aad515dc5da0b4b01c6",
+              "size": 62449
+            },
+            "libtool": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/libtool",
+              "sha256": "62472043b450520953ba25d371ee2c1649ec8c6ca9ff6c11b266f9a9c778f784",
+              "size": 359804
+            }
+          },
+          "generated_scope": "Generated/configuration/support files are recorded separately; original source checks still apply",
+          "makefile": {
+            "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/Makefile",
+            "sha256": "1c9071e77ad0b83a6b13b0fb1571aed13cab8e6c805e2677a26dd523b45206e0",
+            "size": 69456
+          },
+          "optional_generated_metadata": {
+            "doc/Doxyfile": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/doc/Doxyfile",
+              "sha256": "f61c28cafffe07404edae6c6074543c4c3fb85f96f4eec280915d8745763fbc2",
+              "size": 481
+            },
+            "doc/Makefile": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/doc/Makefile",
+              "sha256": "b83f5993f5ff1ed95b60abeba749ceb5766c66ac252324a784ad2e6007dfc165",
+              "size": 682
+            },
+            "package_version": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/package_version",
+              "sha256": "5a7b03f73f554c1049c8024c03f2e146912bcc32333f517febda99ef0e60992a",
+              "size": 397
+            },
+            "rnnoise-uninstalled.pc": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/rnnoise-uninstalled.pc",
+              "sha256": "5ac39dbe5d253102d377f660153330cb4c5b934964e041b71cfcf4280697699b",
+              "size": 287
+            },
+            "rnnoise.pc": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/rnnoise.pc",
+              "sha256": "5bc20e3eb3e34760219ed46584cae27823b48ed1fdc825a1d62ed29f24ceaec4",
+              "size": 284
+            },
+            "stamp-h1": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/stamp-h1",
+              "sha256": "24fdde0aee1f49666fc7a5bd7f422dc0118e4db128bc1f606f7f047c9b245bb4",
+              "size": 23
+            }
+          },
+          "sdk": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+        },
+        "build_rnnoise_x86": {
+          "autotools_support": {
+            "Makefile.in": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/Makefile.in",
+              "sha256": "98801c017314e4458c5333cb39c4fb8d48b54ca5f51fe75450511fb7154f5421",
+              "size": 73234
+            },
+            "aclocal.m4": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/aclocal.m4",
+              "sha256": "98cff7319c58f9cb6cf26d2f31f9dca64a2ac97bc036e301e64b5a306b3ca570",
+              "size": 53491
+            },
+            "compile": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/compile",
+              "sha256": "df0814d055cfa94567816dbef0c427e949f04bb2bd22aa1731ad5d8bdd7483e6",
+              "size": 8089
+            },
+            "config.guess": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/config.guess",
+              "sha256": "ac18bbd7dc3769e1646af49ebba331a391829f4a73579b735dc8d439bd1c7f07",
+              "size": 50964
+            },
+            "config.h.in": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/config.h.in",
+              "sha256": "b8e4e5cf8da09584f3d647a0c8723aaa60c6c533dc2d685a451dbd9457c1cb97",
+              "size": 6095
+            },
+            "config.sub": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/config.sub",
+              "sha256": "f9a31e9a3f5b7cbeb8d8c3f2015895a51e7222130114c9c363fcbccd78e4bf6b",
+              "size": 39972
+            },
+            "configure": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/configure",
+              "sha256": "86e3a8060a7d38f7f0166c16ad6cd8d8b00a195b596c90e0610c189703eade19",
+              "size": 518320
+            },
+            "depcomp": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/depcomp",
+              "sha256": "e5a019752038d9d2e78518135c755db157658d4da3e6d22033df2faa150effd9",
+              "size": 23720
+            },
+            "install-sh": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/install-sh",
+              "sha256": "776876b3909b096439109a4c7642eb0f9100f6ba3fb42fa93d05351e50a0a7ef",
+              "size": 15442
+            },
+            "ltmain.sh": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/libtool/build-aux/ltmain.sh",
+              "sha256": "1473fd999be7bb9a36d9d6eeac9fbfe4ed63902fc8c0a64c722559da4a46da95",
+              "size": 343548
+            },
+            "m4/libtool.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/libtool.m4",
+              "sha256": "3ab7a300db14a3aa7d1986dcec78ec21fbaaea614ca7d82c2f39a73ba0552c4a",
+              "size": 324139
+            },
+            "m4/ltoptions.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/ltoptions.m4",
+              "sha256": "2b725d300784a63d5e71aaeac011e11b5b22f6f6017c29967085447632a7e0ae",
+              "size": 17520
+            },
+            "m4/ltsugar.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/ltsugar.m4",
+              "sha256": "8a19df00dbbbb911d0e633d88e53c1bdce4b722469d43a105ed2d77e8a7b4dd8",
+              "size": 4395
+            },
+            "m4/ltversion.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/ltversion.m4",
+              "sha256": "0275a2fb0b5f0cf402a9e03bfa99722da9f603ca03d81ba911ae7573558577dc",
+              "size": 714
+            },
+            "m4/lt~obsolete.m4": {
+              "path": "/opt/homebrew/Cellar/libtool/2.6.2/share/aclocal/lt~obsolete.m4",
+              "sha256": "e35bdbd17dcd0216a2b8a6148ffb5edb941e27f8f90eba8ba7c520043821af4e",
+              "size": 6151
+            },
+            "missing": {
+              "path": "/opt/homebrew/Cellar/automake/1.20/share/automake-1.20/missing",
+              "sha256": "ec72a317307e62a0d7154dd1c02ecdde230967f5e881ae7002672f8298a051e3",
+              "size": 7725
+            }
+          },
+          "cflags": "-arch x86_64 -g -O2 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk -mmacosx-version-min=11.0 -Wall -g -O3 -DNDEBUG -pedantic -Wall -Wextra -Wno-sign-compare -Wno-parentheses -Wno-long-long -fvisibility=hidden",
+          "configuration_log": {
+            "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/config.log",
+            "sha256": "8938c66cd11c3159f1ad949c313ea6422822ef914be4c1fb5b8a2e146276cf32",
+            "size": 48968
+          },
+          "generated_configuration": {
+            "config.h": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/config.h",
+              "sha256": "4a8b51c42b3601e8c9cb6cb5a78aa488bc043d65dd680959b10c15475687215c",
+              "size": 6431
+            },
+            "config.status": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/config.status",
+              "sha256": "ab04f6f688b635ca63c003cb4b50aac20cfa6d871170c449d8dd461f05c81e45",
+              "size": 62466
+            },
+            "libtool": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/libtool",
+              "sha256": "91eca3c78aac82ffc17e92d30e5889cfa9f68d9d991207cd76e0da2e40f25f84",
+              "size": 359803
+            }
+          },
+          "generated_scope": "Generated/configuration/support files are recorded separately; original source checks still apply",
+          "makefile": {
+            "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/Makefile",
+            "sha256": "861cf41019da9fecbec819d8c9b1f8e0d7190f4699bdb8b7a71181691a6f52db",
+            "size": 69450
+          },
+          "optional_generated_metadata": {
+            "doc/Doxyfile": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/doc/Doxyfile",
+              "sha256": "f61c28cafffe07404edae6c6074543c4c3fb85f96f4eec280915d8745763fbc2",
+              "size": 481
+            },
+            "doc/Makefile": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/doc/Makefile",
+              "sha256": "b83f5993f5ff1ed95b60abeba749ceb5766c66ac252324a784ad2e6007dfc165",
+              "size": 682
+            },
+            "package_version": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/package_version",
+              "sha256": "5a7b03f73f554c1049c8024c03f2e146912bcc32333f517febda99ef0e60992a",
+              "size": 397
+            },
+            "rnnoise-uninstalled.pc": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/rnnoise-uninstalled.pc",
+              "sha256": "5ac39dbe5d253102d377f660153330cb4c5b934964e041b71cfcf4280697699b",
+              "size": 287
+            },
+            "rnnoise.pc": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/rnnoise.pc",
+              "sha256": "5bc20e3eb3e34760219ed46584cae27823b48ed1fdc825a1d62ed29f24ceaec4",
+              "size": 284
+            },
+            "stamp-h1": {
+              "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/stamp-h1",
+              "sha256": "24fdde0aee1f49666fc7a5bd7f422dc0118e4db128bc1f606f7f047c9b245bb4",
+              "size": 23
+            }
+          },
+          "sdk": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+        }
+      },
+      "built_libraries": {
+        "backend_0": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/src/os/libfdv_os_wrapper.a",
+          "sha256": "4c6a84db97c8b10ed8d6d6adbee0c6f3db9cb6b80621eb0f34a798ea1e83830e",
+          "size": 310440
+        },
+        "backend_1": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/src/pipeline/libfdv_audio_pipeline.a",
+          "sha256": "6b2b319a8ee79644671150de7517443e6c9268ad8f41ba7ea84f5765040e809f",
+          "size": 6300064
+        },
+        "backend_2": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/src/reporting/libfdv_reporting.a",
+          "sha256": "3b764ff6873612c502decc7a03c0079e9b7fca757508b7f56fa3c30effb384ca",
+          "size": 4614736
+        },
+        "backend_3": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/src/util/libfdv_util.a",
+          "sha256": "dc564f5d1e148b080149cb018a6abdf13f46e9a5f1e534c7df9b347f1e9388fc",
+          "size": 17218752
+        },
+        "build_opus_arm": {
+          "architectures": [
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm/.libs/libopus.a",
+          "sha256": "82f3043fd0dc1203b4f8c75f8fd9476848ee180514aeef91c3177c7e625729a2",
+          "size": 7373632
+        },
+        "build_opus_x86": {
+          "architectures": [
+            "x86_64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86/.libs/libopus.a",
+          "sha256": "a03cd0d2c942b5654856d33b2bd255d86bc341e46e6fe3cb1af39b95cf599fc0",
+          "size": 7682712
+        },
+        "build_rnnoise_arm": {
+          "architectures": [
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/.libs/librnnoise.a",
+          "sha256": "f261e29b3f5d3254e649a1580eb3be9ef38ec5e0a145e00e34f1103876a890f8",
+          "size": 3811504
+        },
+        "build_rnnoise_x86": {
+          "architectures": [
+            "x86_64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/.libs/librnnoise.a",
+          "sha256": "38ba6a04333dad2cade8f19683e78f75f79d4d704ba6b57e8c5c94cd33e7ac26",
+          "size": 3904376
+        },
+        "opus": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/rade_build/libopus.a",
+          "sha256": "39dbfd1801ec6dcc93fc85936a4a4bf544c4e5c935829f6b5cba65355fdc0b88",
+          "size": 15056392
+        },
+        "rade": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/rade_build/src/librade.2.5.dylib",
+          "sha256": "dfef63da59e1da903ab7be9b3e6a980b513188920a7dc517e659e7562133f590",
+          "size": 49735712
+        },
+        "rnnoise": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/freedv_backend-build/librnnoise.a",
+          "sha256": "f4e174ad5346cef780d2081ce03a5b37d856ec813b4078fc0175c5a9f46fab14",
+          "size": 7715928
+        }
+      },
+      "cmake_caches": {
+        "CMakeCache.txt": {
+          "sha256": "4efe9c09652b95d116371811a6d55e580bf672c2366534ce97180c409b8cb624",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_CXX_COMPILER": "/usr/bin/c++",
+            "CMAKE_C_COMPILER": "/usr/bin/cc",
+            "CMAKE_OBJCXX_COMPILER": "/usr/bin/c++",
+            "CMAKE_OSX_ARCHITECTURES": "",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": "https://freedv.org",
+            "CMAKE_PROJECT_VERSION": "3.0.0",
+            "EBUR128_URL": "",
+            "EBUR128_URL_HASH": "",
+            "FREEDV_BACKEND_GIT_TAG": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+            "RADE_C_URL": "",
+            "RADE_C_URL_HASH": "",
+            "RNNOISE_URL": "",
+            "RNNOISE_URL_HASH": "",
+            "wxUSE_URL": "ON",
+            "wxUSE_WEBREQUEST_CURL": "OFF",
+            "wxVERSION": "3.4.0"
+          }
+        },
+        "_deps/freedv_backend-build/ebur128_build/CMakeCache.txt": {
+          "sha256": "c75da5270f02ef53c7f5db5a825455db034efcf7c30710f856787f5942f3e1a6",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_C_COMPILER": "/usr/bin/cc",
+            "CMAKE_OSX_ARCHITECTURES": "x86_64;arm64",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "_deps/freedv_backend-build/rade_build/CMakeCache.txt": {
+          "sha256": "d5d5f72d21f4d68ed5243691fd5c5ad87a7e854bb4934b787abf36451a737c1f",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_CXX_COMPILER": "/usr/bin/c++",
+            "CMAKE_C_COMPILER": "/usr/bin/cc",
+            "CMAKE_OSX_ARCHITECTURES": "x86_64;arm64",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "_deps/freedv_backend-build/rade_build/src/CMakeFiles/CheckCXX/CMakeCache.txt": {
+          "sha256": "968f18366fb3e244f6eef3a26f6d195679e44811b0894628d9ecf7ae831f396e",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_CXX_COMPILER": "/usr/bin/c++",
+            "CMAKE_OSX_ARCHITECTURES": "",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "_deps/freedv_backend-subbuild/CMakeCache.txt": {
+          "sha256": "74f5b2efe12e798f3727814840cf66d0f5cb1d7771f731c21061b5e8f8ecfeb9",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_OSX_ARCHITECTURES": "",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "_deps/libressl-subbuild/CMakeCache.txt": {
+          "sha256": "3a5f292fb9946e3b7dfb9f4398211393ff1fd5ee4155599989f766091d23228c",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_OSX_ARCHITECTURES": "",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "_deps/samplerate-subbuild/CMakeCache.txt": {
+          "sha256": "59bf5d564f1b4ce5c5f6368e317c4e067a15533eb37a8e2c663d8a10cdfbec52",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_OSX_ARCHITECTURES": "",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "_deps/wxwidgets-subbuild/CMakeCache.txt": {
+          "sha256": "7f395b100ed47a9ebe2c7be20bad7b8d4d9ba84410bb125aac8a7bc2153908ab",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_OSX_ARCHITECTURES": "",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": ""
+          }
+        },
+        "sndfile-prefix/src/sndfile/CMakeCache.txt": {
+          "sha256": "09e2edcc4394dad35082520be4f9e01b5b39fdeaedcf2d9a0a44490f5ad95da7",
+          "values": {
+            "CMAKE_CACHE_MAJOR_VERSION": "4",
+            "CMAKE_CACHE_MINOR_VERSION": "5",
+            "CMAKE_CACHE_PATCH_VERSION": "1",
+            "CMAKE_CXX_COMPILER": "/usr/bin/c++",
+            "CMAKE_C_COMPILER": "/usr/bin/cc",
+            "CMAKE_OSX_ARCHITECTURES": "x86_64;arm64",
+            "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0",
+            "CMAKE_OSX_SYSROOT": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+            "CMAKE_PROJECT_COMPAT_VERSION": "",
+            "CMAKE_PROJECT_HOMEPAGE_URL": "",
+            "CMAKE_PROJECT_VERSION": "1.2.2",
+            "PC_FLAC_VERSION": "",
+            "PC_FLAC_flac_VERSION": "",
+            "PC_MPG123_VERSION": "",
+            "PC_MPG123_libmpg123_VERSION": "",
+            "PC_OGG_VERSION": "",
+            "PC_OGG_ogg_VERSION": "",
+            "PC_OPUS_VERSION": "",
+            "PC_OPUS_opus_VERSION": "",
+            "PC_SPEEX_VERSION": "",
+            "PC_SPEEX_speex_VERSION": "",
+            "PC_SQLite3_VERSION": "3.54.0",
+            "PC_SQLite3_sqlite3_VERSION": "",
+            "PC_Vorbis_Enc_VERSION": "",
+            "PC_Vorbis_Enc_vorbisenc_VERSION": "",
+            "PC_Vorbis_File_VERSION": "",
+            "PC_Vorbis_File_vorbisfile_VERSION": "",
+            "PC_Vorbis_Vorbis_VERSION": "",
+            "PC_Vorbis_Vorbis_vorbis_VERSION": ""
+          }
+        }
+      },
+      "cocoa_production_patch": {
+        "cmake_binding": {
+          "dependency_record": {
+            "path": "<build>/_deps/wxwidgets-build/libs/core/CMakeFiles/wxcore.dir/DependInfo.cmake",
+            "sha256": "b977472be23303b3195d5dadd1a97af1eb14df3c6708ccf3e080b996dff0c541",
+            "size": 335966
+          },
+          "object": "<build>/_deps/wxwidgets-build/libs/core/CMakeFiles/wxcore.dir/__/__/__/__/src/osx/cocoa/window.mm.o",
+          "source": "<build>/_deps/wxwidgets-src/src/osx/cocoa/window.mm",
+          "target": "wxcore",
+          "target_flags": {
+            "path": "<build>/_deps/wxwidgets-build/libs/core/CMakeFiles/wxcore.dir/flags.make",
+            "sha256": "fde5211d9fae198846375465a6d67ea85227b469c07baba5ab8acbdd94f43648",
+            "size": 152669
+          }
+        },
+        "compiled_object": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/wxwidgets-build/libs/core/CMakeFiles/wxcore.dir/__/__/__/__/src/osx/cocoa/window.mm.o",
+          "sha256": "9b23b355dbf1b685d36fb78a240f08de5bd5bfbf469189566567c276bcbe7702",
+          "size": 465056
+        },
+        "linked_core_archive": {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "<build>/_deps/wxwidgets-build/lib/libwx_osx_cocoau_core-3.4.a",
+          "sha256": "2bac82e90211ed7f9b74202d9c94e4070ae4b46a1edbd4454463ada0020445c6",
+          "size": 44693224
+        },
+        "patch": {
+          "path": "<checkout>/cmake/wxWidgets-Direct2D-color-font.patch",
+          "sha256": "46e36b84f0c5d1a4407cd6c23fd7b4500a85f047628daa6a1c8aa603a5360431",
+          "size": 11102
+        },
+        "patched_source": {
+          "path": "<build>/_deps/wxwidgets-src/src/osx/cocoa/window.mm",
+          "sha256": "64023b390dec5ca45b27a0d9b92ec937a0f8479b6fed13bd7de9c59e762c6d46",
+          "size": 168969
+        },
+        "scope": "Exact patched source, universal object, timestamps and linked archive; not a reproducible-build attestation",
+        "status": "passed"
+      },
+      "expected_archive_sha256": {
+        "opus": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+        "wxwidgets": "e23668b201f7be4379db70006e307414657a1739300c3720f5915947533031f9"
+      },
+      "expected_git_commits": {
+        "backend": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+        "rade": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+        "rnnoise": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387"
+      },
+      "external_project_completions": {
+        "build_opus_arm": {
+          "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_arm-prefix/src/build_opus_arm-stamp/build_opus_arm-done",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        },
+        "build_opus_x86": {
+          "path": "<build>/_deps/freedv_backend-build/rade_build/build_opus_x86-prefix/src/build_opus_x86-stamp/build_opus_x86-done",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        },
+        "build_rnnoise_arm": {
+          "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm-stamp/build_rnnoise_arm-done",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        },
+        "build_rnnoise_x86": {
+          "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86-stamp/build_rnnoise_x86-done",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        },
+        "rade": {
+          "path": "<build>/_deps/freedv_backend-build/build_rade-prefix/src/build_rade-stamp/build_rade-done",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0
+        }
+      },
+      "git_checkouts": [
+        {
+          "commit": "b574f82b62d8e09a4213b9e83ee65ccc76b2b273",
+          "path": "<build>/_deps/freedv_backend-src",
+          "tracked_clean": true,
+          "tree": "01d3847544f1b7e5d48f46dcca8207e8573c5e9d",
+          "untracked_nonignored_paths": []
+        },
+        {
+          "commit": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
+          "path": "<build>/_deps/freedv_backend-build/rade_src",
+          "tracked_clean": true,
+          "tree": "be58bb1ea60fb1d21bdf35a081ae8b3c35b9281a",
+          "untracked_nonignored_paths": []
+        },
+        {
+          "commit": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387",
+          "path": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86",
+          "tracked_clean": true,
+          "tree": "ba339d074ecee376e5abaf5a26979fcdb583c482",
+          "untracked_nonignored_paths": [
+            ".libs/librnnoise.a",
+            ".libs/librnnoise.la",
+            ".libs/librnnoise.lai",
+            "Makefile",
+            "Makefile.in",
+            "aclocal.m4",
+            "autom4te.cache/output.0",
+            "autom4te.cache/output.1",
+            "autom4te.cache/output.2",
+            "autom4te.cache/output.3",
+            "autom4te.cache/requests",
+            "autom4te.cache/traces.0",
+            "autom4te.cache/traces.1",
+            "autom4te.cache/traces.2",
+            "autom4te.cache/traces.3",
+            "compile",
+            "config.guess",
+            "config.h",
+            "config.h.in",
+            "config.log",
+            "config.status",
+            "config.sub",
+            "configure",
+            "depcomp",
+            "doc/Doxyfile",
+            "dump_features",
+            "dump_weights_blob",
+            "examples/.deps/rnnoise_demo.Po",
+            "install-sh",
+            "librnnoise.la",
+            "libtool",
+            "ltmain.sh",
+            "m4/libtool.m4",
+            "m4/ltoptions.m4",
+            "m4/ltsugar.m4",
+            "m4/ltversion.m4",
+            "m4/lt~obsolete.m4",
+            "missing",
+            "package_version",
+            "rnnoise-uninstalled.pc",
+            "rnnoise.pc",
+            "src/.deps/.dirstamp",
+            "src/.deps/celt_lpc.Plo",
+            "src/.deps/denoise.Plo",
+            "src/.deps/dump_features-celt_lpc.Po",
+            "src/.deps/dump_features-denoise.Po",
+            "src/.deps/dump_features-dump_features.Po",
+            "src/.deps/dump_features-kiss_fft.Po",
+            "src/.deps/dump_features-parse_lpcnet_weights.Po",
+            "src/.deps/dump_features-pitch.Po",
+            "src/.deps/dump_features-rnnoise_tables.Po",
+            "src/.deps/dump_weights_blob-write_weights.Po",
+            "src/.deps/kiss_fft.Plo",
+            "src/.deps/nnet.Plo",
+            "src/.deps/nnet_default.Plo",
+            "src/.deps/parse_lpcnet_weights.Plo",
+            "src/.deps/pitch.Plo",
+            "src/.deps/rnn.Plo",
+            "src/.deps/rnnoise_data.Plo",
+            "src/.deps/rnnoise_tables.Plo",
+            "src/.dirstamp",
+            "src/arm/.deps/arm_dnn_map.Plo",
+            "src/arm/.deps/armcpu.Plo",
+            "src/arm/.deps/nnet_dotprod.Plo",
+            "src/celt_lpc.lo",
+            "src/celt_lpc.o",
+            "src/denoise.lo",
+            "src/denoise.o",
+            "src/dump_features-celt_lpc.o",
+            "src/dump_features-denoise.o",
+            "src/dump_features-dump_features.o",
+            "src/dump_features-kiss_fft.o",
+            "src/dump_features-parse_lpcnet_weights.o",
+            "src/dump_features-pitch.o",
+            "src/dump_features-rnnoise_tables.o",
+            "src/dump_weights_blob-write_weights.o",
+            "src/kiss_fft.lo",
+            "src/kiss_fft.o",
+            "src/nnet.lo",
+            "src/nnet.o",
+            "src/nnet_default.lo",
+            "src/nnet_default.o",
+            "src/parse_lpcnet_weights.lo",
+            "src/parse_lpcnet_weights.o",
+            "src/pitch.lo",
+            "src/pitch.o",
+            "src/rnn.lo",
+            "src/rnn.o",
+            "src/rnnoise_data.lo",
+            "src/rnnoise_data.o",
+            "src/rnnoise_tables.lo",
+            "src/rnnoise_tables.o",
+            "src/x86/.deps/.dirstamp",
+            "src/x86/.deps/nnet_avx2.Plo",
+            "src/x86/.deps/nnet_sse4_1.Plo",
+            "src/x86/.deps/x86_dnn_map.Plo",
+            "src/x86/.deps/x86cpu.Plo",
+            "src/x86/.dirstamp",
+            "src/x86/nnet_avx2.lo",
+            "src/x86/nnet_avx2.o",
+            "src/x86/nnet_sse4_1.lo",
+            "src/x86/nnet_sse4_1.o",
+            "src/x86/x86_dnn_map.lo",
+            "src/x86/x86_dnn_map.o",
+            "src/x86/x86cpu.lo",
+            "src/x86/x86cpu.o",
+            "stamp-h1"
+          ]
+        },
+        {
+          "commit": "fc853c0d8520e7d27d3c4347cd599eb4cc0f4387",
+          "path": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm",
+          "tracked_clean": true,
+          "tree": "ba339d074ecee376e5abaf5a26979fcdb583c482",
+          "untracked_nonignored_paths": [
+            ".libs/librnnoise.a",
+            ".libs/librnnoise.la",
+            ".libs/librnnoise.lai",
+            "Makefile",
+            "Makefile.in",
+            "aclocal.m4",
+            "autom4te.cache/output.0",
+            "autom4te.cache/output.1",
+            "autom4te.cache/output.2",
+            "autom4te.cache/output.3",
+            "autom4te.cache/requests",
+            "autom4te.cache/traces.0",
+            "autom4te.cache/traces.1",
+            "autom4te.cache/traces.2",
+            "autom4te.cache/traces.3",
+            "compile",
+            "config.guess",
+            "config.h",
+            "config.h.in",
+            "config.log",
+            "config.status",
+            "config.sub",
+            "configure",
+            "depcomp",
+            "doc/Doxyfile",
+            "dump_features",
+            "dump_weights_blob",
+            "examples/.deps/rnnoise_demo.Po",
+            "install-sh",
+            "librnnoise.la",
+            "libtool",
+            "ltmain.sh",
+            "m4/libtool.m4",
+            "m4/ltoptions.m4",
+            "m4/ltsugar.m4",
+            "m4/ltversion.m4",
+            "m4/lt~obsolete.m4",
+            "missing",
+            "package_version",
+            "rnnoise-uninstalled.pc",
+            "rnnoise.pc",
+            "src/.deps/.dirstamp",
+            "src/.deps/celt_lpc.Plo",
+            "src/.deps/denoise.Plo",
+            "src/.deps/dump_features-celt_lpc.Po",
+            "src/.deps/dump_features-denoise.Po",
+            "src/.deps/dump_features-dump_features.Po",
+            "src/.deps/dump_features-kiss_fft.Po",
+            "src/.deps/dump_features-parse_lpcnet_weights.Po",
+            "src/.deps/dump_features-pitch.Po",
+            "src/.deps/dump_features-rnnoise_tables.Po",
+            "src/.deps/dump_weights_blob-write_weights.Po",
+            "src/.deps/kiss_fft.Plo",
+            "src/.deps/nnet.Plo",
+            "src/.deps/nnet_default.Plo",
+            "src/.deps/parse_lpcnet_weights.Plo",
+            "src/.deps/pitch.Plo",
+            "src/.deps/rnn.Plo",
+            "src/.deps/rnnoise_data.Plo",
+            "src/.deps/rnnoise_tables.Plo",
+            "src/.dirstamp",
+            "src/arm/.deps/.dirstamp",
+            "src/arm/.deps/arm_dnn_map.Plo",
+            "src/arm/.deps/armcpu.Plo",
+            "src/arm/.deps/nnet_dotprod.Plo",
+            "src/arm/.dirstamp",
+            "src/arm/arm_dnn_map.lo",
+            "src/arm/arm_dnn_map.o",
+            "src/arm/armcpu.lo",
+            "src/arm/armcpu.o",
+            "src/arm/nnet_dotprod.lo",
+            "src/arm/nnet_dotprod.o",
+            "src/celt_lpc.lo",
+            "src/celt_lpc.o",
+            "src/denoise.lo",
+            "src/denoise.o",
+            "src/dump_features-celt_lpc.o",
+            "src/dump_features-denoise.o",
+            "src/dump_features-dump_features.o",
+            "src/dump_features-kiss_fft.o",
+            "src/dump_features-parse_lpcnet_weights.o",
+            "src/dump_features-pitch.o",
+            "src/dump_features-rnnoise_tables.o",
+            "src/dump_weights_blob-write_weights.o",
+            "src/kiss_fft.lo",
+            "src/kiss_fft.o",
+            "src/nnet.lo",
+            "src/nnet.o",
+            "src/nnet_default.lo",
+            "src/nnet_default.o",
+            "src/parse_lpcnet_weights.lo",
+            "src/parse_lpcnet_weights.o",
+            "src/pitch.lo",
+            "src/pitch.o",
+            "src/rnn.lo",
+            "src/rnn.o",
+            "src/rnnoise_data.lo",
+            "src/rnnoise_data.o",
+            "src/rnnoise_tables.lo",
+            "src/rnnoise_tables.o",
+            "src/x86/.deps/nnet_avx2.Plo",
+            "src/x86/.deps/nnet_sse4_1.Plo",
+            "src/x86/.deps/x86_dnn_map.Plo",
+            "src/x86/.deps/x86cpu.Plo",
+            "stamp-h1"
+          ]
+        }
+      ],
+      "integrity_recheck_scope": {
+        "discovery": "Recheck archive/Git/cache membership, selected aliases, known Git states and live packaging observations",
+        "hash_bound_files": 11319,
+        "literal_symlinks": 0,
+        "method": "targeted_final_integrity",
+        "selected_path_aliases": 48,
+        "stat_bound_inputs_outputs": 396
+      },
+      "other_git_checkouts": [
+        {
+          "commit": "67b33abe1558160ed76ada1322329b0e9e058b02",
+          "path": "<build>/_deps/freedv_backend-build/ebur128_src",
+          "tracked_changes": [
+            "CMakeLists.txt",
+            "test/CMakeLists.txt"
+          ],
+          "tracked_patch_sha256": "094683d08e4404a89f6d338f2bb4f80b81d418dcf46994e21b127bcba61c99ff"
+        },
+        {
+          "commit": "0844c208f683527c08ea8a80acc13b398aa9c8bf",
+          "path": "<build>/_deps/samplerate-src",
+          "tracked_changes": [
+            "src/src_sinc.c"
+          ],
+          "tracked_patch_sha256": "c656dc01821989ac32453b8fdcfa694898e67a2eec236e026fe3299e1deef47a"
+        },
+        {
+          "commit": "782dd692d79ee247c69ae3a28a60a026e66b1f3d",
+          "path": "<checkout>/macdylibbundler",
+          "tracked_changes": [],
+          "tracked_patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "packaging_packages": "dmgbuild==2.0.0\nds_store==1.3.4\nmac_alias==2.2.4",
+      "packaging_pip": "pip 26.3 from <build>/src/dmg-venv/lib/python3.15/site-packages/pip (python 3.15)",
+      "packaging_python": "Python 3.15.3",
+      "packaging_tools": {
+        "cmake": "cmake version 4.5.1\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+        "git": "git version 2.39.5 (Apple Git-154)"
+      },
+      "provenance_limit": "Inspection of retained sources and build records cannot prove compilation causality or reconstruct overwritten caches",
+      "rade_cache": {
+        "path": "<build>/_deps/freedv_backend-build/rade_build/CMakeCache.txt",
+        "sha256": "d5d5f72d21f4d68ed5243691fd5c5ad87a7e854bb4934b787abf36451a737c1f",
+        "size": 17834
+      },
+      "recipe_declarations": {
+        "backend_rade": {
+          "path": "<build>/_deps/freedv_backend-src/cmake/BuildRADE.cmake",
+          "sha256": "f833a1cf254a7e43e43f2c8ef5717370023bb66047b25b93529c530d79fb5cc7",
+          "size": 4989
+        },
+        "backend_rnnoise": {
+          "path": "<build>/_deps/freedv_backend-src/cmake/BuildRNNoise.cmake",
+          "sha256": "2efe2b3013d6815a691964658f2b4689253a891320c35aed66b43a2101e2c42a",
+          "size": 8678
+        },
+        "gui_backend": {
+          "path": "<checkout>/cmake/BuildFreeDVBackend.cmake",
+          "sha256": "3bb7670ba0505c14d4e214aeb7b60de77fc529b72745f1c3680510af8e12061d",
+          "size": 8062
+        },
+        "gui_wxwidgets": {
+          "path": "<checkout>/cmake/BuildWxWidgets.cmake",
+          "sha256": "dbd9556d113c2a90d01ac1ff3b173952faee4c50619c81ce831eb649655831fd",
+          "size": 4676
+        },
+        "rade_opus": {
+          "path": "<build>/_deps/freedv_backend-build/rade_src/cmake/BuildOpus.cmake",
+          "sha256": "91325ef8944178b8784c8881a7710786e421be4a547c0788194900917f981e74",
+          "size": 13078
+        },
+        "rade_opus_patch": {
+          "path": "<build>/_deps/freedv_backend-build/rade_src/cmake/PatchOpus.cmake",
+          "sha256": "6cf7dbf3a1fa2b943a2a414dbaf75504291d982f59220da0e9e4a1a4919c410b",
+          "size": 968
+        }
+      },
+      "selected_link_commands_and_responses": [
+        {
+          "path": "<build>/src/CMakeFiles/FreeDV.dir/link.txt",
+          "sha256": "18762a1e747c65d60cb95a54c09c2f55fe83123dfa80959a667a360c9d724a23",
+          "size": 3528
+        },
+        {
+          "path": "<build>/_deps/freedv_backend-build/rade_build/src/CMakeFiles/rade.dir/link.txt",
+          "sha256": "9b10ab702b4b0470608b92c143e788ec41c8fcbf7fb93e8b1c17e4a1ac08f7d9",
+          "size": 1327
+        }
+      ],
+      "source_output_ordering": {
+        "backend": {
+          "latest_tracked_compilation_input_mtime_ns": 1797779387813199105,
+          "outputs": {
+            "<build>/_deps/freedv_backend-build/src/os/libfdv_os_wrapper.a": 1797779542132656942,
+            "<build>/_deps/freedv_backend-build/src/pipeline/libfdv_audio_pipeline.a": 1797779672221978570,
+            "<build>/_deps/freedv_backend-build/src/reporting/libfdv_reporting.a": 1797779663546811717,
+            "<build>/_deps/freedv_backend-build/src/util/libfdv_util.a": 1797779653430276592
+          },
+          "scope": "Staleness guard only; file times are not a build attestation",
+          "source": "<build>/_deps/freedv_backend-src"
+        },
+        "build_rnnoise_arm": {
+          "latest_tracked_compilation_input_mtime_ns": 1797779511034534574,
+          "outputs": {
+            "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm/.libs/librnnoise.a": 1797779534738930930
+          },
+          "scope": "Staleness guard only; file times are not a build attestation",
+          "source": "<build>/_deps/freedv_backend-build/build_rnnoise_arm-prefix/src/build_rnnoise_arm"
+        },
+        "build_rnnoise_x86": {
+          "latest_tracked_compilation_input_mtime_ns": 1797779510462893211,
+          "outputs": {
+            "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86/.libs/librnnoise.a": 1797779558536082257
+          },
+          "scope": "Staleness guard only; file times are not a build attestation",
+          "source": "<build>/_deps/freedv_backend-build/build_rnnoise_x86-prefix/src/build_rnnoise_x86"
+        },
+        "rade": {
+          "latest_tracked_compilation_input_mtime_ns": 1797779554505818688,
+          "outputs": {
+            "<build>/_deps/freedv_backend-build/rade_build/src/librade.2.5.dylib": 1797788016729783000
+          },
+          "scope": "Staleness guard only; file times are not a build attestation",
+          "source": "<build>/_deps/freedv_backend-build/rade_src"
+        }
+      },
+      "status": "passed"
+    },
+    "dmg": {
+      "detached": true,
+      "expected_sha256": "6443a7d2c1ff65bdd80ce1f8952fe9e54a1e95ea652cbfc3381546b679307a52",
+      "filename": "FreeDV-W2MWS.26-macos.dmg",
+      "path": "<home>/Dev/FreeDV-Release-Artifacts/FreeDV-W2MWS.26-macos.dmg",
+      "read_only_mount_validated": true,
+      "sha256": "6443a7d2c1ff65bdd80ce1f8952fe9e54a1e95ea652cbfc3381546b679307a52",
+      "size": 71872512
+    },
+    "dmg_integrity": "Checksumming Whole_Disk\u2026\n                          Whole_Disk: verified   CRC32 $E9295CA8\nverified   CRC32 $73AC9543\nhdiutil: verify: checksum of \"<home>/Dev/FreeDV-Release-Artifacts/FreeDV-W2MWS.26-macos.dmg\" is VALID",
+    "expected_build_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+    "expected_release_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+    "final_integrity_rechecks_passed": true,
+    "generated_application": {
+      "bundle_name": "FreeDV.app",
+      "dependency_edges": [
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "resolved": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "resolved": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "resolved": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "resolved": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "resolved": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "resolved": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "resolved": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "resolved": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "resolved": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "resolved": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "resolved": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "resolved": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "resolved": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libc++.1.dylib",
+          "resolved": "/usr/lib/libc++.1.dylib",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libSystem.B.dylib",
+          "resolved": "/usr/lib/libSystem.B.dylib",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "resolved": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "resolved": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "resolved": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "resolved": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libobjc.A.dylib",
+          "resolved": "/usr/lib/libobjc.A.dylib",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "resolved": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "resolved": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "resolved": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "resolved": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "resolved": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "resolved": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "resolved": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "resolved": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "resolved": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "resolved": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "resolved": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "resolved": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "resolved": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libc++.1.dylib",
+          "resolved": "/usr/lib/libc++.1.dylib",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libSystem.B.dylib",
+          "resolved": "/usr/lib/libSystem.B.dylib",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "resolved": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "resolved": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "resolved": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "resolved": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libobjc.A.dylib",
+          "resolved": "/usr/lib/libobjc.A.dylib",
+          "system": true
+        }
+      ],
+      "deployment_targets": {
+        "by_architecture": {},
+        "default": "10.11"
+      },
+      "identity": {
+        "CFBundleDisplayName": "FreeDV W2MWS",
+        "CFBundleExecutable": "FreeDV",
+        "CFBundleGetInfoString": "3.0.0-dev-W2MWS.26",
+        "CFBundleIdentifier": "org.freedv.w2mws",
+        "CFBundleLongVersionString": "3.0.0-dev-W2MWS.26",
+        "CFBundleName": "FreeDV W2MWS",
+        "CFBundleShortVersionString": "3.0.0",
+        "CFBundleVersion": "3.0.26"
+      },
+      "inventory": {
+        ".": {
+          "mode": 493,
+          "type": "directory"
+        },
+        "Contents": {
+          "mode": 493,
+          "type": "directory"
+        },
+        "Contents/Info.plist": {
+          "mode": 420,
+          "sha256": "cb3b5beb9e553af8ce3169bd8d4460c3352d61aa6cecebe8fb23f8130e7920fe",
+          "size": 1709,
+          "type": "regular"
+        },
+        "Contents/MacOS": {
+          "mode": 493,
+          "type": "directory"
+        },
+        "Contents/MacOS/FreeDV": {
+          "mode": 493,
+          "sha256": "d23d77369e24858af410da25701e5daa6041a3b8ae76ad26c981e1811dae9a0f",
+          "size": 43656592,
+          "type": "regular"
+        }
+      },
+      "inventory_scope": "Every entry; regular file hashes/sizes, literal symlink targets, directory entries and permission bits; no exclusions",
+      "mach_o_files": [
+        {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "Contents/MacOS/FreeDV",
+          "sha256": "d23d77369e24858af410da25701e5daa6041a3b8ae76ad26c981e1811dae9a0f",
+          "signature_details": "Executable=<build>/src/FreeDV.app/Contents/MacOS/FreeDV\nIdentifier=org.freedv.w2mws\nFormat=app bundle with Mach-O universal (x86_64 arm64)\nCodeDirectory v=20500 size=41969 flags=0x10002(adhoc,runtime) hashes=1301+7 location=embedded\nVersionPlatform=1\nVersionMin=720896\nVersionSDK=984320\nHash type=sha256 size=32\nCandidateCDHash sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nCandidateCDHashFull sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nHash choices=sha256\nCMSDigest=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=15843328\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nSignature=adhoc\nInfo.plist entries=23\nTeamIdentifier=not set\nRuntime Version=15.5.0\nSealed Resources version=2 rules=13 files=10\nInternal requirements count=0 size=12\nTotal signatures=1\nChosen signature=1",
+          "signature_verification": "<build>/src/FreeDV.app/Contents/MacOS/FreeDV: valid on disk\n<build>/src/FreeDV.app/Contents/MacOS/FreeDV: satisfies its Designated Requirement",
+          "slices": {
+            "arm64": {
+              "dependencies": [
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/libhamlib.4.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/librade.2.5.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libc++.1.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libSystem.B.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libobjc.A.dylib"
+                }
+              ],
+              "deployment_command": "LC_BUILD_VERSION",
+              "executable": true,
+              "minimum_macos": "11.0",
+              "rpaths": []
+            },
+            "x86_64": {
+              "dependencies": [
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/libhamlib.4.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/librade.2.5.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libc++.1.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libSystem.B.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libobjc.A.dylib"
+                }
+              ],
+              "deployment_command": "LC_BUILD_VERSION",
+              "executable": true,
+              "minimum_macos": "11.0",
+              "rpaths": []
+            }
+          }
+        }
+      ],
+      "rpath_contexts": [
+        {
+          "architecture": "arm64",
+          "executable": "Contents/MacOS/FreeDV",
+          "inherited": [],
+          "loader": "Contents/MacOS/FreeDV",
+          "own": [],
+          "search_order": []
+        },
+        {
+          "architecture": "x86_64",
+          "executable": "Contents/MacOS/FreeDV",
+          "inherited": [],
+          "loader": "Contents/MacOS/FreeDV",
+          "own": [],
+          "search_order": []
+        }
+      ],
+      "signature": {
+        "details": "Executable=<build>/src/FreeDV.app/Contents/MacOS/FreeDV\nIdentifier=org.freedv.w2mws\nFormat=app bundle with Mach-O universal (x86_64 arm64)\nCodeDirectory v=20500 size=41969 flags=0x10002(adhoc,runtime) hashes=1301+7 location=embedded\nVersionPlatform=1\nVersionMin=720896\nVersionSDK=984320\nHash type=sha256 size=32\nCandidateCDHash sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nCandidateCDHashFull sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nHash choices=sha256\nCMSDigest=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=15843328\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nSignature=adhoc\nInfo.plist entries=23\nTeamIdentifier=not set\nRuntime Version=15.5.0\nSealed Resources version=2 rules=13 files=10\nInternal requirements count=0 size=12\nTotal signatures=1\nChosen signature=1",
+        "verification": "<build>/src/FreeDV.app: valid on disk\n<build>/src/FreeDV.app: satisfies its Designated Requirement"
+      },
+      "status": "passed"
+    },
+    "native_build_environment": {
+      "cross_compiling": false,
+      "host_architecture": "arm64",
+      "path": "<build>/CMakeFiles/4.5.1/CMakeSystem.cmake",
+      "scope": "Recorded CMake host; not a CI attestation or runtime test",
+      "sha256": "fc2ede0d5ffef00b4ee67317f0103d06a95dd1bb7b24da874734f3fa1a199bf8",
+      "size": 360
+    },
+    "observed_validation_toolchain": {
+      "compilers": {
+        "clang": {
+          "path": "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+          "resolved_path": "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+          "version": "Apple clang version 17.0.0 (clang-1700.0.13.5)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+        },
+        "clang++": {
+          "path": "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++",
+          "resolved_path": "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+          "version": "Apple clang version 17.0.0 (clang-1700.0.13.5)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+        }
+      },
+      "developer_directory": "/Applications/Xcode_16.4.app/Contents/Developer",
+      "hardware_model": "Mac14,2",
+      "machine": "arm64",
+      "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2.1\nBuildVersion:\t\t26B131",
+      "observation": "Toolchain observed during validation, not a CI attestation",
+      "python": "3.15.3 (main, Dec  8 2026, 12:07:03) [Clang 21.0.0 (clang-2100.4.1.1)]",
+      "sdk": {
+        "path": "/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk",
+        "version": "15.5"
+      },
+      "tools": {
+        "lipo": "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo",
+        "otool": "/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/otool"
+      },
+      "xcode": "Xcode 16.4\nBuild version 16F6"
+    },
+    "packaged_application": {
+      "bundle_name": "FreeDV W2MWS.app",
+      "dependency_edges": [
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "resolved": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "resolved": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "resolved": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "resolved": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "resolved": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "resolved": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "resolved": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "resolved": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "resolved": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "resolved": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "resolved": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "resolved": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "resolved": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libc++.1.dylib",
+          "resolved": "/usr/lib/libc++.1.dylib",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libSystem.B.dylib",
+          "resolved": "/usr/lib/libSystem.B.dylib",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "resolved": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "resolved": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "resolved": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "resolved": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "system": true
+        },
+        {
+          "architecture": "x86_64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libobjc.A.dylib",
+          "resolved": "/usr/lib/libobjc.A.dylib",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "resolved": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "resolved": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "resolved": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "resolved": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "resolved": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "resolved": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "resolved": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "resolved": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "resolved": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "resolved": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "resolved": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "resolved": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "resolved": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libc++.1.dylib",
+          "resolved": "/usr/lib/libc++.1.dylib",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libSystem.B.dylib",
+          "resolved": "/usr/lib/libSystem.B.dylib",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "resolved": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "resolved": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "resolved": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "resolved": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "system": true
+        },
+        {
+          "architecture": "arm64",
+          "command": "LC_LOAD_DYLIB",
+          "executable": "Contents/MacOS/FreeDV",
+          "loader": "Contents/MacOS/FreeDV",
+          "name": "/usr/lib/libobjc.A.dylib",
+          "resolved": "/usr/lib/libobjc.A.dylib",
+          "system": true
+        }
+      ],
+      "deployment_targets": {
+        "by_architecture": {},
+        "default": "10.11"
+      },
+      "identity": {
+        "CFBundleDisplayName": "FreeDV W2MWS",
+        "CFBundleExecutable": "FreeDV",
+        "CFBundleGetInfoString": "3.0.0-dev-W2MWS.26",
+        "CFBundleIdentifier": "org.freedv.w2mws",
+        "CFBundleLongVersionString": "3.0.0-dev-W2MWS.26",
+        "CFBundleName": "FreeDV W2MWS",
+        "CFBundleShortVersionString": "3.0.0",
+        "CFBundleVersion": "3.0.26"
+      },
+      "inventory": {
+        ".": {
+          "mode": 493,
+          "type": "directory"
+        },
+        "Contents": {
+          "mode": 493,
+          "type": "directory"
+        },
+        "Contents/Info.plist": {
+          "mode": 420,
+          "sha256": "cb3b5beb9e553af8ce3169bd8d4460c3352d61aa6cecebe8fb23f8130e7920fe",
+          "size": 1709,
+          "type": "regular"
+        },
+        "Contents/MacOS": {
+          "mode": 493,
+          "type": "directory"
+        },
+        "Contents/MacOS/FreeDV": {
+          "mode": 493,
+          "sha256": "d23d77369e24858af410da25701e5daa6041a3b8ae76ad26c981e1811dae9a0f",
+          "size": 43656592,
+          "type": "regular"
+        }
+      },
+      "inventory_scope": "Every entry; regular file hashes/sizes, literal symlink targets, directory entries and permission bits; no exclusions",
+      "mach_o_files": [
+        {
+          "architectures": [
+            "x86_64",
+            "arm64"
+          ],
+          "path": "Contents/MacOS/FreeDV",
+          "sha256": "d23d77369e24858af410da25701e5daa6041a3b8ae76ad26c981e1811dae9a0f",
+          "signature_details": "Executable=/private/var/folders/1g/pbs698cx1td7yx4_68xqjn6w0000gn/T/freedv-local-validation-ke5v6adn/FreeDV W2MWS.app/Contents/MacOS/FreeDV\nIdentifier=org.freedv.w2mws\nFormat=app bundle with Mach-O universal (x86_64 arm64)\nCodeDirectory v=20500 size=41969 flags=0x10002(adhoc,runtime) hashes=1301+7 location=embedded\nVersionPlatform=1\nVersionMin=720896\nVersionSDK=984320\nHash type=sha256 size=32\nCandidateCDHash sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nCandidateCDHashFull sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nHash choices=sha256\nCMSDigest=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=15843328\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nSignature=adhoc\nInfo.plist entries=23\nTeamIdentifier=not set\nRuntime Version=15.5.0\nSealed Resources version=2 rules=13 files=10\nInternal requirements count=0 size=12\nTotal signatures=1\nChosen signature=1",
+          "signature_verification": "/private/var/folders/1g/pbs698cx1td7yx4_68xqjn6w0000gn/T/freedv-local-validation-ke5v6adn/FreeDV W2MWS.app/Contents/MacOS/FreeDV: valid on disk\n/private/var/folders/1g/pbs698cx1td7yx4_68xqjn6w0000gn/T/freedv-local-validation-ke5v6adn/FreeDV W2MWS.app/Contents/MacOS/FreeDV: satisfies its Designated Requirement",
+          "slices": {
+            "arm64": {
+              "dependencies": [
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/libhamlib.4.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/librade.2.5.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libc++.1.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libSystem.B.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libobjc.A.dylib"
+                }
+              ],
+              "deployment_command": "LC_BUILD_VERSION",
+              "executable": true,
+              "minimum_macos": "11.0",
+              "rpaths": []
+            },
+            "x86_64": {
+              "dependencies": [
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/libhamlib.4.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "@loader_path/../libs/librade.2.5.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libc++.1.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libSystem.B.dylib"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO"
+                },
+                {
+                  "command": "LC_LOAD_DYLIB",
+                  "name": "/usr/lib/libobjc.A.dylib"
+                }
+              ],
+              "deployment_command": "LC_BUILD_VERSION",
+              "executable": true,
+              "minimum_macos": "11.0",
+              "rpaths": []
+            }
+          }
+        }
+      ],
+      "rpath_contexts": [
+        {
+          "architecture": "arm64",
+          "executable": "Contents/MacOS/FreeDV",
+          "inherited": [],
+          "loader": "Contents/MacOS/FreeDV",
+          "own": [],
+          "search_order": []
+        },
+        {
+          "architecture": "x86_64",
+          "executable": "Contents/MacOS/FreeDV",
+          "inherited": [],
+          "loader": "Contents/MacOS/FreeDV",
+          "own": [],
+          "search_order": []
+        }
+      ],
+      "signature": {
+        "details": "Executable=/private/var/folders/1g/pbs698cx1td7yx4_68xqjn6w0000gn/T/freedv-local-validation-ke5v6adn/FreeDV W2MWS.app/Contents/MacOS/FreeDV\nIdentifier=org.freedv.w2mws\nFormat=app bundle with Mach-O universal (x86_64 arm64)\nCodeDirectory v=20500 size=41969 flags=0x10002(adhoc,runtime) hashes=1301+7 location=embedded\nVersionPlatform=1\nVersionMin=720896\nVersionSDK=984320\nHash type=sha256 size=32\nCandidateCDHash sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nCandidateCDHashFull sha256=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nHash choices=sha256\nCMSDigest=9b0cda90963f6d9f60ec105fc285e0a8be1892fb7611ca1375726a658213f6d0\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=15843328\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=9b0cda90963f6d9f60ec105fc285e0a8be1892fb\nSignature=adhoc\nInfo.plist entries=23\nTeamIdentifier=not set\nRuntime Version=15.5.0\nSealed Resources version=2 rules=13 files=10\nInternal requirements count=0 size=12\nTotal signatures=1\nChosen signature=1",
+        "verification": "/private/var/folders/1g/pbs698cx1td7yx4_68xqjn6w0000gn/T/freedv-local-validation-ke5v6adn/FreeDV W2MWS.app: valid on disk\n/private/var/folders/1g/pbs698cx1td7yx4_68xqjn6w0000gn/T/freedv-local-validation-ke5v6adn/FreeDV W2MWS.app: satisfies its Designated Requirement"
+      },
+      "status": "passed"
+    },
+    "path_redaction": "User-specific prefixes replaced after validation; evidence-file hashes retain their original byte meanings.",
+    "provenance_kind": "local",
+    "release_spec": {
+      "application_version": "3.0.0-dev-W2MWS.26",
+      "bundle_metadata": {
+        "CFBundleDisplayName": "FreeDV W2MWS",
+        "CFBundleExecutable": "FreeDV",
+        "CFBundleGetInfoString": "3.0.0-dev-W2MWS.26",
+        "CFBundleIdentifier": "org.freedv.w2mws",
+        "CFBundleLongVersionString": "3.0.0-dev-W2MWS.26",
+        "CFBundleName": "FreeDV W2MWS",
+        "CFBundleShortVersionString": "3.0.0",
+        "CFBundleVersion": "3.0.26"
+      },
+      "bundle_version_basis": {
+        "convention": "3.0.<source stable release counter>",
+        "source_W2MWS_RELEASE_NUMBER": 26
+      },
+      "release_number": 26,
+      "release_type": "stable"
+    },
+    "release_tag": "v3.0-dev-W2MWS.26",
+    "runtime_testing": {
+      "application_version": "3.0.0-dev-W2MWS.26",
+      "architecture": "arm64",
+      "build_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+      "coverage": [
+        "Normal application launch",
+        "Correct About version",
+        "Startup release notes display",
+        "Release notes acknowledgment persistence",
+        "Help menu release notes",
+        "Light and dark themes",
+        "Audio device enumeration",
+        "RADEV1 start and stop",
+        "RADEV2 start and stop",
+        "Stopped modem waveform switching",
+        "Waveform selection persistence",
+        "Normal application shutdown"
+      ],
+      "dmg_sha256": "6443a7d2c1ff65bdd80ce1f8952fe9e54a1e95ea652cbfc3381546b679307a52",
+      "evidence_input": {
+        "path": "<home>/Dev/FreeDV-Release-Artifacts/W2MWS.26/runtime-report.json",
+        "sha256": "942584f631a658af9d0fa8583dae1f4983b4151bf6b19fbc60584e726edfded0",
+        "size": 887
+      },
+      "executed_by_this_validator": false,
+      "reported_at_utc": "2026-12-20T17:40:47Z",
+      "source": "SIMULATED fixture: never an operator attestation or proof of native validation",
+      "status": "reported_passed",
+      "waveform_modes": [
+        "RADEV1",
+        "RADEV2"
+      ]
+    },
+    "schema": "freedv-local-macos-validation",
+    "schema_version": 4,
+    "scope": "Inspection of existing builds and DMGs, source/build records, complete inventories and declared dependency closure. No application execution or dynamic dlopen tracing; no CI provenance is claimed.",
+    "source": {
+      "application_tree_equal": true,
+      "build_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+      "candidate_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+      "checkout": "<checkout>",
+      "exclusion": "none",
+      "github_release_tag_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+      "origin": "https://github.com/msteele999/freedv-gui.git",
+      "release_commit": "53310c0c70c17495fe2f519e0525083051bb5668",
+      "release_tag": "v3.0-dev-W2MWS.26",
+      "repository": "msteele999/freedv-gui",
+      "tracked_checkout_clean": true,
+      "untracked_nonignored_paths": []
+    },
+    "status": "passed",
+    "validation_finished_utc": "2026-12-20T17:41:02.020460+00:00",
+    "validation_profile": "w2mws-local-macos-release-v4",
+    "validation_started_utc": "2026-12-20T17:40:47.317772+00:00",
+    "validator": {
+      "path": "<home>/Dev/FreeDV-Release-Artifacts/Native-validator-v4/validate_local_macos.py",
+      "sha256": "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"
+    }
+  }
+}

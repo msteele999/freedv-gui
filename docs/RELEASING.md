@@ -1,7 +1,7 @@
 # Unified W2MWS release preparation
 
-W2MWS.26 is **unreleased preparation** for one stable product supporting RADEV1
-and RADEV2. The dedicated experimental release stream is retired for future
+W2MWS.26 is published as one stable product supporting RADEV1 and RADEV2.
+Its frozen candidate is `53310c0c70c17495fe2f519e0525083051bb5668`. The dedicated experimental release stream is retired for future
 releases. Historical tags, download classifications, validators and evidence
 remain historical; do not rename them or reuse their manifests for a new build.
 This document describes requirements, not authorization to run or publish them.
@@ -27,6 +27,41 @@ from this source contract. Do not move a tag to fit a different build.
 The assembler execution revision is separately recorded and can be later than
 the candidate. Automated statistics updates after candidate freeze do not change
 the candidate identity or make old artifacts products of the new statistics commit.
+
+## Automation and inspection
+
+The reviewed orchestrator is documented in
+[scripts/release/NATIVE_MACOS.md](../scripts/release/NATIVE_MACOS.md). It separates
+read-only `preflight`, build/resume, human `attest`, native `validate`, approved
+`stage` and approved `dispatch`. Preflight does not start checkout/configuration/
+build/package stages. `--historical` permits inspecting a published target but
+never marks it production eligible. Production builds reject published targets.
+
+Use Xcode 16.4 and SDK 15.5 explicitly, including SDKROOT and CMAKE_OSX_SYSROOT;
+preserve compiler invocation aliases and the native Homebrew environment. The
+external v4 README's older pre-publication/build example does not supersede
+these SDK requirements. The external validator and checksum are unchanged.
+
+The automatic Windows/Linux workflows inspect filenames in scope jobs, including
+both sides of renames. `docs/RELEASE_NOTES.md` is compiled application input and
+requires full application verification. Other approved release-infrastructure
+names retain exact exclusions. Cheap scope jobs can start more often because
+event-level path filters cannot safely inspect both rename names. Unknown/mixed
+changes and incomplete comparisons remain fail-open; manual dispatch remains.
+
+Resume verifies evidence before reuse. Orphaned delivery attempt directories/logs
+are preserved and skipped rather than removed. Lost dispatch responses never
+cause automatic redispatch. Historical `dispatch --reconcile` checks sealed
+intent and receipts without requiring a current build/toolchain or CI artifact
+eligibility, and does not restore invalidated release eligibility. If no server
+run ID was retained, explicit `--confirm-run-id` follows operator review.
+
+Use historical `.26` inspection and clearly simulated delivery testing for
+rehearsals. Do not rebuild/retag `.26`, fabricate checkpoints, create dummy
+production release records, or increment the counter solely for testing. A real
+positive staging/dispatch rehearsal awaits a legitimate future release candidate.
+Native signing, packaging and GitHub write integration are not established by
+mocked regression tests.
 
 ## Verification and macOS handoff
 

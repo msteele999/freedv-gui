@@ -1,4 +1,4 @@
-# Native macOS release orchestration — Phases 3 and 4
+# Native macOS release orchestration — Phases 3–5B
 
 Build/resume stops at human runtime testing. Separate explicit commands record
 human attestation, execute the unchanged external native v4 validator, stage an
@@ -31,7 +31,50 @@ verification module being executed. An uncommitted implementation cannot pass
 this provenance check. No branch switching, tag creation or source updates are
 performed by the tool.
 
-## Commands
+## Read-only prerequisite and identity preflight
+
+W2MWS.26 is published at candidate
+`53310c0c70c17495fe2f519e0525083051bb5668`. Never move its tag, create a
+replacement draft, or combine its artifacts with CI from a newer automation
+commit. The application candidate and automation revision are separate inputs.
+
+`preflight` accepts the same explicit inputs as `prepare`. It observes native
+prerequisites and verifies the candidate counter, canonical source origin,
+existing local/remote tag, complete CI verification and artifact bytes. It does
+not create the prospective workspace or any production checkpoint, clone a
+checkout, configure dependencies, compile, package, validate a native build or
+write to GitHub. Artifact downloads and command logs use disposable scratch
+storage; redirect/tee the console if an inspection record is needed.
+
+```bash
+python3 -B scripts/release/native_macos_release.py preflight \
+  --historical --release-number 26 \
+  --candidate 53310c0c70c17495fe2f519e0525083051bb5668 \
+  --windows-run-id 50558188865 --linux-run-id 50558188833 \
+  --automation-revision FULL_REVIEWED_AUTOMATION_COMMIT \
+  --source "$HOME/Dev/FreeDV-W2MWS" \
+  --workspace "$HOME/Dev/FreeDV-Release-Artifacts/inspection-only" \
+  --packaging-env "$HOME/Dev/release-packaging-venv" \
+  --dylibbundler "$HOME/Dev/FreeDV-W2MWS/macdylibbundler/dylibbundler" \
+  --validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v4"
+```
+
+Run the reviewed script from a separate automation checkout. Keep the preserved
+`.26` source/build checkout at its original candidate; do not switch it to a new
+automation commit merely to obtain this script. `--source` points to that preserved
+checkout while the script's own Git revision supplies the trusted automation.
+
+Historical mode inspects original source/CI evidence and current prerequisites;
+it does not establish historical build causality or assert fresh native testing.
+It always reports `production_eligible=false`, even if the inspection passes.
+It does not require 20 GB of production-build free space, although temporary CI
+downloads still need space. Published targets are rejected in production
+preflight and before `prepare` can reach checkout/build stages. Omit
+`--historical` to check future production-build eligibility; this is still not a
+native-validation or release-delivery approval. There is no historical build or
+published-release bypass for `prepare`, `stage` or a new dispatch.
+
+## Build commands
 
 Example for a future reviewed release; substitute actual values and paths:
 
@@ -58,6 +101,10 @@ The destructive `build_osx.sh` entry point is not used for resume.
 
 Optional `--developer-dir`, `--sdkroot`, `--cc`, `--cxx`, `--objcxx` overrides
 are explicitly recorded and must still meet v4's Xcode/SDK/compiler contract.
+Compiler invocation paths retain `clang++`/`c++` aliases; resolved executable paths
+and SHA256 values are recorded separately. Resolving an alias before invoking it
+can change the compiler's driver mode. Dependency compilation remains delegated
+to the pinned recipes, whose populated build records v4 checks.
 `--jobs` controls parallel compilation; `--min-free-gb` defaults to 20.
 No arbitrary CMake/compiler flags are accepted. SDKROOT, CMAKE_OSX_SYSROOT,
 universal architectures and macOS 11.0 are explicit; PGO/LTO/sanitizers/ccache
@@ -78,7 +125,10 @@ orchestrator from starting. Do not delete the lock file to bypass a live holder.
 Resume verifies all completed evidence files and the latest cumulative output
 inventory, configuration, source identity, current prerequisites and CI evidence.
 Completed stages are skipped. Interrupted/failed attempts and partial DMGs are
-preserved, and incomplete stages get new attempts. Unexpected/stale inputs or
+preserved, and incomplete stages get new attempts. Delivery attempt allocation
+skips any directory or log left behind before its checkpoint was durable,
+records the orphan path and leaves its bytes in place. It never deletes orphaned
+evidence to reuse a number; an unsafe symlink stops recovery. Unexpected/stale inputs or
 outputs cause a stop, not automatic deletion or rebuilding over evidence. Input
 or build profile changes require a new workspace. CI artifact downloads are not
 repeated on resume when current metadata still binds the retained verification.
@@ -146,7 +196,10 @@ success and match the exact runtime, source, release, CI references, validator
 and DMG evidence. Its bytes and SHA256 are checkpointed. A content-addressed
 copy is used as the draft asset, preserving the validator's original output.
 Retry `validate` after resolving a validation failure; completed build/package
-stages are verified and reused, not rebuilt.
+stages are verified and reused, not rebuilt. After a staging/upload failure,
+retry `stage` rather than unnecessarily regenerating a passed manifest: a fresh
+validation changes its timestamp and checksum, and immutable assembly provenance
+correctly rejects different manifest inputs. Keep every prior attempt.
 
 ## Draft staging and supervised dispatch
 
@@ -173,7 +226,10 @@ differing or incomplete assets stop the operation. No `--clobber`, asset delete
 or release-publish operation exists. Repeating `stage` after a lost upload
 response safely discovers and reuses identical uploaded bytes.
 
-Dispatch requires a ref and its explicitly reviewed full commit SHA. It checks
+Dispatch requires an actual unambiguous branch or tag name and its explicitly
+reviewed full commit SHA. A bare commit SHA is not a substitute for the ref;
+branch/tag name ambiguity is rejected before the POST. Annotated tags are peeled
+read-only and their original object identity is retained. It checks
 the ref resolves to that revision and the workflow supports the descriptive
 run-name correlation introduced in Phase 4. The candidate and automation
 revision remain separate identities. It displays the candidate, tag, reviewed
@@ -181,27 +237,50 @@ assembler revision, Windows/Linux IDs, asset names and manifest checksum; it
 rechecks tags, draft state and downloaded staged assets immediately before
 sending the existing `w2mws-release.yml` input contract with `macos_source=local`.
 
-Intent is durably checkpointed **before** the single dispatch POST. The run is
-matched by workflow, repository, reviewed head SHA, authenticated actor and
-exact descriptive run title, excluding runs observed before dispatch. Its ID
-and URL are recorded. A recorded dispatch is not a successful assembly claim;
-inspect the run and resulting draft separately. The assembler never publishes.
+Intent and approval are sealed in a hashed file and durably checkpointed
+**before** the single dispatch POST. The POST explicitly selects GitHub API
+version `2026-03-10`, whose documented response includes `workflow_run_id`,
+`run_url` and `html_url`. The returned run is fetched from the canonical repository
+and checked against the approved actor, workflow, ref, revision and descriptive
+run title. The response and run receipt are retained and hashed. A recorded run
+is not an assembly-success claim. Inspect its outcome and the draft separately;
+there is no publication command.
 
-If a response is lost or no unique run appears in bounded read-only lookups:
+[GitHub dispatch response contract](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
+This contract was inspected during implementation, and a read-only GET confirmed
+selection of API version `2026-03-10`. No live dispatch was made.
+
+If the response is lost, empty/legacy, malformed or the returned run cannot yet
+be verified, the intent prevents another POST. Start with read-only historical
+reconciliation:
 
 ```bash
 python3 -B scripts/release/native_macos_release.py dispatch \
   --workspace /absolute/workspace --reconcile
 ```
 
-Reconciliation only queries existing runs; it never sends another dispatch.
-A prior intent blocks another POST even if the original request may not have
-reached GitHub. Zero or multiple matches require manual investigation; there
-is deliberately no automatic intent-reset or redispatch override. Avoid
-concurrent external dispatches for the same release. GitHub provides no atomic
-transaction spanning tag/ref/draft checks and writes; preserve these identities
-during the operation. Checks immediately before and after detect observed races,
-and no existing bytes are overwritten.
+A sealed returned run ID can be verified directly. Without one, the tool lists
+candidate run IDs but does not infer causality from a matching title. Inspect
+GitHub and the retained intent/logs, then explicitly confirm the correct run:
+
+```bash
+python3 -B scripts/release/native_macos_release.py dispatch \
+  --workspace /absolute/workspace --reconcile --confirm-run-id ACTUAL_REVIEWED_ID
+```
+
+This performs GET requests only, checks the run against the sealed intent and
+appends a hashed historical receipt. It does not require current toolchain,
+validator, build/DMG files, draft state or unexpired CI artifacts. It preserves
+the original attempt status and never restores invalidated delivery eligibility.
+Changed intent/receipt bytes are rejected. Old unsealed intents require manual
+historical review; the tool will not manufacture a seal or redispatch them.
+
+There is no automatic intent-reset or redispatch override. If the request never
+reached GitHub, manual review is required. Maintain one operator/workspace for a
+release operation, and freeze the reviewed ref/tag/draft during writes. GitHub
+has no atomic transaction spanning client-side checks and writes; returned run
+identity is checked, and observed inconsistencies fail closed. Concurrent human
+publication remains an operational hazard, not a guarantee solved by local locks.
 
 ## Delivery evidence, resume and automation upgrades
 
@@ -241,8 +320,52 @@ python3 -B scripts/release/native_macos_release.py resume --workspace /absolute/
 
 The current orchestrator/shared module must match that trusted Git revision;
 the original recorded source hashes are checked against historical Git objects.
+Resolved compiler-path metadata can be added separately for valid older
+checkpoints without rewriting their build evidence. Invocation paths, compiler
+bytes and all previously recorded prerequisites must still match exactly.
 The upgrade is recorded, retains the exact validator pin, and invalidates native
 validation and later delivery evidence without rebuilding. Later commands use
 the recorded active automation revision. The assembler ref is reviewed separately
 at dispatch. Uncommitted code cannot pass the trusted-source checks; Phase 5
 will perform the supervised native rehearsal after review and commit.
+
+
+## Safe Phase 5C rehearsal and remaining limitations
+
+The existing `.26` build is manual, not an orchestrator-created workspace.
+There is no import command. Do not fabricate completed checkpoints, normalize its
+cache or rebuild it to satisfy fresh-workspace expectations. In particular,
+v4 accepts its empty architecture cache using effective universal flags, while
+new orchestration supplies an explicit cache value. Both are legitimate.
+
+The external v4 package and approved checksum remain unchanged. Its older README
+contains pre-publication wording and a build example without explicit SDK setup.
+For new builds, this repository's explicit SDKROOT/CMAKE_OSX_SYSROOT profile is
+authoritative guidance; the unchanged validator still requires historical SDK
+evidence. Its sample must not be used to justify an implicit-SDK rebuild.
+
+After review and commit, a supervised rehearsal should:
+
+1. Run historical preflight with `.26`'s exact candidate and original CI IDs.
+   Artifact expiration still fails closed. Do not substitute newer-candidate CI.
+2. Optionally run the unchanged standalone validator on the preserved original
+   `.26` checkout/build/log/DMG, using a new local validation output directory.
+   Actual runtime claims must come from genuine operator testing of that DMG.
+3. Run the lightweight delivery tests with fake GitHub/validator subprocesses in
+   disposable fixture workspaces. The wrapped `native_v4_manifest.json` fixture
+   is explicitly synthetic, not a validation manifest or production provenance.
+   Tests exercise the actual assembler's v4 schema checker, but not codesign,
+   hdiutil, real CMake compilation or a live dispatch.
+4. Exercise lost responses, duplicate-looking runs, partial uploads, incomplete
+   server-side assets, orphan attempts and historical reconciliation in that
+   simulation. Incomplete server uploads stop for manual review; nothing is
+   automatically overwritten/deleted.
+5. Defer positive live staging and dispatch to the next legitimately approved
+   release candidate. Do not create dummy production tags/drafts or increment
+   the release counter solely for a rehearsal.
+
+A fully live positive end-to-end production delivery cannot be rehearsed against
+the already published `.26` release. Historical validation plus simulated
+orchestration is partial integration evidence, not proof of a fresh automated
+native build. Native compiler/linker, packaging and GitHub write integration
+still require supervised execution at the next appropriate release boundary.
