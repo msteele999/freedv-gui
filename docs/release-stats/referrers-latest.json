@@ -1,34 +1,34 @@
 {
   "data": [
     {
-      "count": 302,
+      "count": 304,
       "referrer": "jh3eca.sakura.ne.jp",
-      "self_referral": false,
-      "uniques": 34
-    },
-    {
-      "count": 233,
-      "referrer": "ja4joe.livedoor.blog",
-      "self_referral": false,
-      "uniques": 76
-    },
-    {
-      "count": 91,
-      "referrer": "Google",
       "self_referral": false,
       "uniques": 33
     },
     {
-      "count": 52,
-      "referrer": "tonaru.net",
+      "count": 205,
+      "referrer": "ja4joe.livedoor.blog",
       "self_referral": false,
-      "uniques": 6
+      "uniques": 72
     },
     {
-      "count": 47,
+      "count": 86,
+      "referrer": "Google",
+      "self_referral": false,
+      "uniques": 32
+    },
+    {
+      "count": 54,
+      "referrer": "tonaru.net",
+      "self_referral": false,
+      "uniques": 5
+    },
+    {
+      "count": 44,
       "referrer": "hamradio.my",
       "self_referral": false,
-      "uniques": 30
+      "uniques": 29
     },
     {
       "count": 21,
@@ -38,32 +38,32 @@
     },
     {
       "count": 20,
-      "referrer": "groups.io",
-      "self_referral": false,
-      "uniques": 15
-    },
-    {
-      "count": 19,
       "referrer": "cqham.ru",
       "self_referral": false,
       "uniques": 12
     },
     {
-      "count": 14,
-      "referrer": "qso.freedv.org",
+      "count": 20,
+      "referrer": "groups.io",
       "self_referral": false,
-      "uniques": 7
+      "uniques": 15
     },
     {
-      "count": 11,
+      "count": 13,
+      "referrer": "qso.freedv.org",
+      "self_referral": false,
+      "uniques": 6
+    },
+    {
+      "count": 12,
       "referrer": "reddit.com",
       "self_referral": false,
       "uniques": 11
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-22T14:18:16Z",
-  "observed_at": "2026-12-22T14:18:16Z",
+  "last_attempt_at": "2026-12-23T13:59:23Z",
+  "observed_at": "2026-12-23T13:59:23Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
