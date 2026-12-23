@@ -20,44 +20,44 @@
 <text x="707.5" y="470" font-size="11" fill="#64748b" text-anchor="middle">270</text>
 <path d="M 820.0 95 V 450" stroke="#e2e8f0"/>
 <text x="820.0" y="470" font-size="11" fill="#64748b" text-anchor="middle">360</text>
-<text x="20" y="111" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.26</text>
-<text x="20" y="125" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS.26</text>
-<rect x="370" y="102" width="180.00" height="23" rx="3" fill="#2563eb"><title>FreeDV W2MWS.26 — v3.0-dev-W2MWS.26: 144</title></rect>
-<text x="560.0" y="118" font-size="13" fill="#0f172a" text-anchor="start">144</text>
-<text x="20" y="146" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.15</text>
-<text x="20" y="160" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v.15</text>
-<rect x="370" y="137" width="186.25" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v.15 — v3.0-dev-W2MWS-radev2.15: 149</title></rect>
-<text x="566.25" y="153" font-size="13" fill="#0f172a" text-anchor="start">149</text>
-<text x="20" y="181" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.25</text>
-<text x="20" y="195" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS Enhanced Client Release 25</text>
-<rect x="370" y="172" width="95.00" height="23" rx="3" fill="#2563eb"><title>FreeDV W2MWS Enhanced Client Release 25 — v3.0-dev-W2MWS.25: 76</title></rect>
-<text x="475.0" y="188" font-size="13" fill="#0f172a" text-anchor="start">76</text>
-<text x="20" y="216" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.14</text>
-<text x="20" y="230" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v.14</text>
-<rect x="370" y="207" width="181.25" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v.14 — v3.0-dev-W2MWS-radev2.14: 145</title></rect>
-<text x="561.25" y="223" font-size="13" fill="#0f172a" text-anchor="start">145</text>
-<text x="20" y="251" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.24</text>
-<text x="20" y="265" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS Enhanced Client Release 24</text>
-<rect x="370" y="242" width="91.25" height="23" rx="3" fill="#2563eb"><title>FreeDV W2MWS Enhanced Client Release 24 — v3.0-dev-W2MWS.24: 73</title></rect>
-<text x="471.25" y="258" font-size="13" fill="#0f172a" text-anchor="start">73</text>
-<text x="20" y="286" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.13</text>
-<text x="20" y="300" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-ra...</text>
-<rect x="370" y="277" width="448.75" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-radev2.13 — v3.0-dev-W2MWS-radev2.13: 359</title></rect>
-<text x="828.75" y="293" font-size="13" fill="#0f172a" text-anchor="start">359</text>
-<text x="20" y="321" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.23</text>
-<text x="20" y="335" font-size="11" fill="#475569" text-anchor="start">FreeDV GUI v3.0-dev — W2MWS Enhanced Client Releas...</text>
-<rect x="370" y="312" width="152.50" height="23" rx="3" fill="#2563eb"><title>FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release 23 — v3.0-dev-W2MWS.23: 122</title></rect>
-<text x="532.5" y="328" font-size="13" fill="#0f172a" text-anchor="start">122</text>
-<text x="20" y="356" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.12</text>
-<text x="20" y="370" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-ra...</text>
-<rect x="370" y="347" width="390.00" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-radev2.12 — v3.0-dev-W2MWS-radev2.12: 312</title></rect>
-<text x="770.0" y="363" font-size="13" fill="#0f172a" text-anchor="start">312</text>
-<text x="20" y="391" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.21</text>
-<text x="20" y="405" font-size="11" fill="#475569" text-anchor="start">FreeDV GUI v3.0-dev — W2MWS Enhanced Client Releas...</text>
-<rect x="370" y="382" width="368.75" height="23" rx="3" fill="#2563eb"><title>FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release 21 — v3.0-dev-W2MWS.21: 295</title></rect>
-<text x="748.75" y="398" font-size="13" fill="#0f172a" text-anchor="start">295</text>
-<text x="20" y="426" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.11</text>
-<text x="20" y="440" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-ra...</text>
-<rect x="370" y="417" width="331.25" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-radev2.11 — v3.0-dev-W2MWS-radev2.11: 265</title></rect>
-<text x="711.25" y="433" font-size="13" fill="#0f172a" text-anchor="start">265</text>
+<text x="20" y="111" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.27</text>
+<text x="20" y="125" font-size="11" fill="#475569" text-anchor="start">FreeDV 3.0.0-W2MWS.27 — RADEV1 &amp; RADEV2</text>
+<rect x="370" y="102" width="33.75" height="23" rx="3" fill="#2563eb"><title>FreeDV 3.0.0-W2MWS.27 — RADEV1 &amp; RADEV2 — v3.0.0-W2MWS.27: 27</title></rect>
+<text x="413.75" y="118" font-size="13" fill="#0f172a" text-anchor="start">27</text>
+<text x="20" y="146" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.26</text>
+<text x="20" y="160" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS.26</text>
+<rect x="370" y="137" width="180.00" height="23" rx="3" fill="#2563eb"><title>FreeDV W2MWS.26 — v3.0-dev-W2MWS.26: 144</title></rect>
+<text x="560.0" y="153" font-size="13" fill="#0f172a" text-anchor="start">144</text>
+<text x="20" y="181" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.15</text>
+<text x="20" y="195" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v.15</text>
+<rect x="370" y="172" width="188.75" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v.15 — v3.0-dev-W2MWS-radev2.15: 151</title></rect>
+<text x="568.75" y="188" font-size="13" fill="#0f172a" text-anchor="start">151</text>
+<text x="20" y="216" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.25</text>
+<text x="20" y="230" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS Enhanced Client Release 25</text>
+<rect x="370" y="207" width="95.00" height="23" rx="3" fill="#2563eb"><title>FreeDV W2MWS Enhanced Client Release 25 — v3.0-dev-W2MWS.25: 76</title></rect>
+<text x="475.0" y="223" font-size="13" fill="#0f172a" text-anchor="start">76</text>
+<text x="20" y="251" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.14</text>
+<text x="20" y="265" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v.14</text>
+<rect x="370" y="242" width="181.25" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v.14 — v3.0-dev-W2MWS-radev2.14: 145</title></rect>
+<text x="561.25" y="258" font-size="13" fill="#0f172a" text-anchor="start">145</text>
+<text x="20" y="286" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.24</text>
+<text x="20" y="300" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS Enhanced Client Release 24</text>
+<rect x="370" y="277" width="91.25" height="23" rx="3" fill="#2563eb"><title>FreeDV W2MWS Enhanced Client Release 24 — v3.0-dev-W2MWS.24: 73</title></rect>
+<text x="471.25" y="293" font-size="13" fill="#0f172a" text-anchor="start">73</text>
+<text x="20" y="321" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.13</text>
+<text x="20" y="335" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-ra...</text>
+<rect x="370" y="312" width="448.75" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-radev2.13 — v3.0-dev-W2MWS-radev2.13: 359</title></rect>
+<text x="828.75" y="328" font-size="13" fill="#0f172a" text-anchor="start">359</text>
+<text x="20" y="356" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.23</text>
+<text x="20" y="370" font-size="11" fill="#475569" text-anchor="start">FreeDV GUI v3.0-dev — W2MWS Enhanced Client Releas...</text>
+<rect x="370" y="347" width="152.50" height="23" rx="3" fill="#2563eb"><title>FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release 23 — v3.0-dev-W2MWS.23: 122</title></rect>
+<text x="532.5" y="363" font-size="13" fill="#0f172a" text-anchor="start">122</text>
+<text x="20" y="391" font-size="13" fill="#0f172a" text-anchor="start">RADEV2.12</text>
+<text x="20" y="405" font-size="11" fill="#475569" text-anchor="start">FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-ra...</text>
+<rect x="370" y="382" width="390.00" height="23" rx="3" fill="#7c3aed"><title>FreeDV W2MWS RADEV2 Experimental v3.0-dev-W2MWS-radev2.12 — v3.0-dev-W2MWS-radev2.12: 312</title></rect>
+<text x="770.0" y="398" font-size="13" fill="#0f172a" text-anchor="start">312</text>
+<text x="20" y="426" font-size="13" fill="#0f172a" text-anchor="start">W2MWS.21</text>
+<text x="20" y="440" font-size="11" fill="#475569" text-anchor="start">FreeDV GUI v3.0-dev — W2MWS Enhanced Client Releas...</text>
+<rect x="370" y="417" width="368.75" height="23" rx="3" fill="#2563eb"><title>FreeDV GUI v3.0-dev — W2MWS Enhanced Client Release 21 — v3.0-dev-W2MWS.21: 295</title></rect>
+<text x="748.75" y="433" font-size="13" fill="#0f172a" text-anchor="start">295</text>
 </g></svg>
