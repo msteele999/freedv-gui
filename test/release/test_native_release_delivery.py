@@ -159,7 +159,12 @@ class DeliveryTests(unittest.TestCase):
         f.state["inputs"]["validator_dir"] = str(f.base / "validator")
         f.state["inputs"]["automation"] = {
             "automation_revision": "a" * 40, "orchestrator_sha256": hashlib.sha256(b"old script").hexdigest(),
-            "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": native.VALIDATOR_V5_SHA256}
+            "sha256": hashlib.sha256(b"old contract").hexdigest(),
+            # This case starts with the actual pre-correction trust pin before
+            # building any disposable checkpoint evidence.
+            "validator_sha256": ("c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01"
+                if self._testMethodName == "test_automation_upgrade_preserves_immutable_build_identity"
+                else native.VALIDATOR_V5_SHA256)}
         f.state["inputs_sha256"] = native.digest(f.state["inputs"])
         validator = f.base / "validator/validate_local_macos.py"; validator.parent.mkdir(); validator.write_text("FAKE, never executed")
         self.release = DeliveryRelease(f.workspace, f.state, DeliveryRunner)
@@ -436,18 +441,28 @@ class DeliveryTests(unittest.TestCase):
     def test_automation_upgrade_preserves_immutable_build_identity(self):
         self.staged()
         old = {"automation_revision": "a" * 40, "orchestrator_sha256": hashlib.sha256(b"old script").hexdigest(),
-               "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": native.VALIDATOR_V5_SHA256}
+               "sha256": hashlib.sha256(b"old contract").hexdigest(), "validator_sha256": "c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01"}
         self.release.state["inputs"]["automation"] = old
-        identity = dict(old, automation_revision="b" * 40, orchestrator_sha256="c" * 64)
+        identity = dict(old, automation_revision="b" * 40, orchestrator_sha256="c" * 64,
+                        validator_sha256=native.VALIDATOR_V5_SHA256)
         frozen = copy.deepcopy(self.release.state["inputs"])
+        self.assertEqual(native.digest(frozen), self.release.state["inputs_sha256"])
+        attestation = copy.deepcopy(self.release.current("attest"))
+        package = copy.deepcopy(self.release.current("package"))
+        sealed_log = self.release.own_path(self.release.state["build_log"]).read_bytes()
         def historical(command): return b"old script" if command[-1].endswith(native.SCRIPT) else b"old contract"
         with patch.object(native, "automation_identity", return_value=identity), patch.object(native.subprocess, "check_output", side_effect=historical):
             with self.assertRaisesRegex(RuntimeError, "explicit reviewed"): native.accept_automation(self.release)
             native.accept_automation(self.release, identity["automation_revision"])
         self.assertEqual(self.release.state["inputs"], frozen)
+        self.assertEqual(native.digest(frozen), self.release.state["inputs_sha256"])
         self.assertEqual(self.release.state["active_automation"], identity)
         self.assertEqual(len(self.release.state["automation_history"]), 1)
-        self.assertIsNotNone(self.release.current("attest"))
+        self.assertEqual(self.release.current("attest"), attestation)
+        self.assertEqual(self.release.current("package"), package)
+        self.assertEqual(self.release.own_path(self.release.state["build_log"]).read_bytes(), sealed_log)
+        self.assertIsNone(self.release.current("stage"))
+        self.assertEqual(self.release.next_action(), "validate")
         self.assertIsNone(self.release.current("validate"))
         self.assertEqual(self.release.verify_completed(), "package")
 

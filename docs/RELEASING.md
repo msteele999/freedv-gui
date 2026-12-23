@@ -4,7 +4,7 @@
 
 Production tags `v3.0.0-W2MWS.27` and application version `3.0.0-W2MWS.27`
 use Native-validator-v5, schema/profile `w2mws-local-macos-release-v5`.
-The approved validator content is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
+The approved validator content is SHA256 `8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad`.
 Install the complete separate Native-validator-v5 directory; retain v4 unchanged
 for historical `.26` development-tag evidence. The profile cannot be selected by
 renaming an old manifest. Historical examples below remain historical instructions.
@@ -125,7 +125,7 @@ human runtime-report instructions. Use that reviewed package rather than an
 archived one-release provenance tool. Its approved validator SHA256 is:
 
 ```text
-c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01
+8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad
 ```
 
 Independently check those bytes against the approved checksum before execution.

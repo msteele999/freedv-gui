@@ -92,7 +92,7 @@ jobs:
           TAG = os.environ["RELEASE_TAG"]
           CANDIDATE = os.environ["CANDIDATE_COMMIT"]
           MACOS_FALLBACK = "cmake-macos-intel-fallback.yml"
-          LOCAL_VALIDATOR_SHA256 = {4: "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01", 5: "c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01"}
+          LOCAL_VALIDATOR_SHA256 = {4: "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01", 5: "8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad"}
           ARCHES = {"x86_64", "arm64"}
           LOCAL_MACOS = os.environ["MACOS_SOURCE"] == "local"
           verification = {}

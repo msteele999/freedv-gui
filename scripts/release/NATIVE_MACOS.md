@@ -4,7 +4,7 @@
 
 Production tags `v3.0.0-W2MWS.27` and application version `3.0.0-W2MWS.27`
 use Native-validator-v5, schema/profile `w2mws-local-macos-release-v5`.
-The approved validator content is SHA256 `c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01`.
+The approved validator content is SHA256 `8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad`.
 Install the complete separate Native-validator-v5 directory; retain v4 unchanged
 for historical `.26` development-tag evidence. The profile cannot be selected by
 renaming an old manifest. Historical examples below remain historical instructions.
@@ -227,7 +227,8 @@ success never implies runtime success. A changed DMG invalidates attestation
 and every dependent stage, and also fails the retained packaging checkpoint.
 Preserve and investigate that workspace rather than replacing its artifacts.
 
-Validation requires the exact external `validate_local_macos.py` SHA256:
+Validation for production .27 requires the exact external v5 `validate_local_macos.py` SHA256:
+`8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad`. Historical .26 uses unchanged v4; its checksum is
 `daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01`.
 The tool supplies release, checkout, build, sealed log, DMG, runtime report,
 verified CI references and Xcode arguments. Each attempt gets a new output
@@ -369,7 +370,8 @@ the original recorded source hashes are checked against historical Git objects.
 Resolved compiler-path metadata can be added separately for valid older
 checkpoints without rewriting their build evidence. Invocation paths, compiler
 bytes and all previously recorded prerequisites must still match exactly.
-The upgrade is recorded, retains the exact validator pin, and invalidates native
+The upgrade is recorded, requires the validator pin of the explicitly reviewed
+active automation (preserving the original pin in immutable build inputs), and invalidates native
 validation and later delivery evidence without rebuilding. Later commands use
 the recorded active automation revision. The assembler ref is reviewed separately
 at dispatch. Uncommitted code cannot pass the trusted-source checks; Phase 5

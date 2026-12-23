@@ -29,7 +29,7 @@ from urllib.parse import quote
 import verification as contract
 
 VALIDATOR_SHA256 = "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"
-VALIDATOR_V5_SHA256 = "c6eb223285832346dd309002868cdba78caa712c5fa8bb58c95c1a40748b2f01"
+VALIDATOR_V5_SHA256 = "8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad"
 
 def validator_contract(number):
     if type(number) is not int or number < 26:
