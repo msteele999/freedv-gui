@@ -3,7 +3,7 @@
 <rect width="100%" height="100%" rx="12" fill="#ffffff"/>
 <g font-family="Segoe UI, Arial, sans-serif" fill="#0f172a">
 <text x="20" y="28" font-size="20" fill="#0f172a" text-anchor="start">Repository traffic trends</text>
-<text x="20" y="49" font-size="11" fill="#475569" text-anchor="start">Fresh · last successful collection 2026-12-24T14:02:55Z UTC</text>
+<text x="20" y="49" font-size="11" fill="#475569" text-anchor="start">Fresh · last successful collection 2026-12-25T13:59:39Z UTC</text>
 <path d="M 52 195.00 H 775" stroke="#e2e8f0"/>
 <text x="43" y="199.0" font-size="10" fill="#64748b" text-anchor="end">0</text>
 <path d="M 52 158.33 H 775" stroke="#e2e8f0"/>
@@ -12,41 +12,41 @@
 <text x="43" y="125.67" font-size="10" fill="#64748b" text-anchor="end">296</text>
 <path d="M 52 85.00 H 775" stroke="#e2e8f0"/>
 <text x="43" y="89.0" font-size="10" fill="#64748b" text-anchor="end">444</text>
-<circle cx="52.00" cy="91.69" r="2.3" fill="#2563eb"><title>2026-12-09 Views: 417</title></circle>
-<circle cx="107.62" cy="109.53" r="2.3" fill="#2563eb"><title>2026-12-10 Views: 345</title></circle>
-<circle cx="163.23" cy="120.18" r="2.3" fill="#2563eb"><title>2026-12-11 Views: 302</title></circle>
-<circle cx="218.85" cy="136.28" r="2.3" fill="#2563eb"><title>2026-12-12 Views: 237</title></circle>
-<circle cx="274.46" cy="128.60" r="2.3" fill="#2563eb"><title>2026-12-13 Views: 268</title></circle>
-<circle cx="330.08" cy="139.26" r="2.3" fill="#2563eb"><title>2026-12-14 Views: 225</title></circle>
-<circle cx="385.69" cy="85.25" r="2.3" fill="#2563eb"><title>2026-12-15 Views: 443</title></circle>
-<circle cx="441.31" cy="128.11" r="2.3" fill="#2563eb"><title>2026-12-16 Views: 270</title></circle>
-<circle cx="496.92" cy="154.12" r="2.3" fill="#2563eb"><title>2026-12-17 Views: 165</title></circle>
-<circle cx="552.54" cy="104.57" r="2.3" fill="#2563eb"><title>2026-12-18 Views: 365</title></circle>
-<circle cx="608.15" cy="125.14" r="2.3" fill="#2563eb"><title>2026-12-19 Views: 282</title></circle>
-<circle cx="663.77" cy="123.40" r="2.3" fill="#2563eb"><title>2026-12-20 Views: 289</title></circle>
-<circle cx="719.38" cy="127.61" r="2.3" fill="#2563eb"><title>2026-12-21 Views: 272</title></circle>
-<circle cx="775.00" cy="136.53" r="2.3" fill="#2563eb"><title>2026-12-22 Views: 236</title></circle>
-<path d="M 52.00 91.69 L 107.62 109.53 L 163.23 120.18 L 218.85 136.28 L 274.46 128.60 L 330.08 139.26 L 385.69 85.25 L 441.31 128.11 L 496.92 154.12 L 552.54 104.57 L 608.15 125.14 L 663.77 123.40 L 719.38 127.61 L 775.00 136.53" fill="none" stroke="#2563eb" stroke-width="2.2"/>
-<circle cx="52.00" cy="168.24" r="2.3" fill="#0891b2"><title>2026-12-09 Unique visitors: 108</title></circle>
-<circle cx="107.62" cy="175.68" r="2.3" fill="#0891b2"><title>2026-12-10 Unique visitors: 78</title></circle>
-<circle cx="163.23" cy="175.43" r="2.3" fill="#0891b2"><title>2026-12-11 Unique visitors: 79</title></circle>
-<circle cx="218.85" cy="181.13" r="2.3" fill="#0891b2"><title>2026-12-12 Unique visitors: 56</title></circle>
-<circle cx="274.46" cy="178.65" r="2.3" fill="#0891b2"><title>2026-12-13 Unique visitors: 66</title></circle>
-<circle cx="330.08" cy="178.90" r="2.3" fill="#0891b2"><title>2026-12-14 Unique visitors: 65</title></circle>
-<circle cx="385.69" cy="178.15" r="2.3" fill="#0891b2"><title>2026-12-15 Unique visitors: 68</title></circle>
-<circle cx="441.31" cy="175.18" r="2.3" fill="#0891b2"><title>2026-12-16 Unique visitors: 80</title></circle>
-<circle cx="496.92" cy="179.64" r="2.3" fill="#0891b2"><title>2026-12-17 Unique visitors: 62</title></circle>
-<circle cx="552.54" cy="177.66" r="2.3" fill="#0891b2"><title>2026-12-18 Unique visitors: 70</title></circle>
-<circle cx="608.15" cy="177.16" r="2.3" fill="#0891b2"><title>2026-12-19 Unique visitors: 72</title></circle>
-<circle cx="663.77" cy="177.66" r="2.3" fill="#0891b2"><title>2026-12-20 Unique visitors: 70</title></circle>
-<circle cx="719.38" cy="177.16" r="2.3" fill="#0891b2"><title>2026-12-21 Unique visitors: 72</title></circle>
-<circle cx="775.00" cy="177.16" r="2.3" fill="#0891b2"><title>2026-12-22 Unique visitors: 72</title></circle>
-<path d="M 52.00 168.24 L 107.62 175.68 L 163.23 175.43 L 218.85 181.13 L 274.46 178.65 L 330.08 178.90 L 385.69 178.15 L 441.31 175.18 L 496.92 179.64 L 552.54 177.66 L 608.15 177.16 L 663.77 177.66 L 719.38 177.16 L 775.00 177.16" fill="none" stroke="#0891b2" stroke-width="2.2"/>
-<text x="52.0" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 09</text>
-<text x="218.85" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 12</text>
-<text x="385.69" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 15</text>
-<text x="608.15" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 19</text>
-<text x="775.0" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 22</text>
+<circle cx="52.00" cy="120.18" r="2.3" fill="#2563eb"><title>2026-12-11 Views: 302</title></circle>
+<circle cx="107.62" cy="136.28" r="2.3" fill="#2563eb"><title>2026-12-12 Views: 237</title></circle>
+<circle cx="163.23" cy="128.60" r="2.3" fill="#2563eb"><title>2026-12-13 Views: 268</title></circle>
+<circle cx="218.85" cy="139.26" r="2.3" fill="#2563eb"><title>2026-12-14 Views: 225</title></circle>
+<circle cx="274.46" cy="85.25" r="2.3" fill="#2563eb"><title>2026-12-15 Views: 443</title></circle>
+<circle cx="330.08" cy="128.11" r="2.3" fill="#2563eb"><title>2026-12-16 Views: 270</title></circle>
+<circle cx="385.69" cy="154.12" r="2.3" fill="#2563eb"><title>2026-12-17 Views: 165</title></circle>
+<circle cx="441.31" cy="104.57" r="2.3" fill="#2563eb"><title>2026-12-18 Views: 365</title></circle>
+<circle cx="496.92" cy="125.14" r="2.3" fill="#2563eb"><title>2026-12-19 Views: 282</title></circle>
+<circle cx="552.54" cy="123.40" r="2.3" fill="#2563eb"><title>2026-12-20 Views: 289</title></circle>
+<circle cx="608.15" cy="127.61" r="2.3" fill="#2563eb"><title>2026-12-21 Views: 272</title></circle>
+<circle cx="663.77" cy="136.53" r="2.3" fill="#2563eb"><title>2026-12-22 Views: 236</title></circle>
+<circle cx="719.38" cy="122.16" r="2.3" fill="#2563eb"><title>2026-12-23 Views: 294</title></circle>
+<circle cx="775.00" cy="115.72" r="2.3" fill="#2563eb"><title>2026-12-24 Views: 320</title></circle>
+<path d="M 52.00 120.18 L 107.62 136.28 L 163.23 128.60 L 218.85 139.26 L 274.46 85.25 L 330.08 128.11 L 385.69 154.12 L 441.31 104.57 L 496.92 125.14 L 552.54 123.40 L 608.15 127.61 L 663.77 136.53 L 719.38 122.16 L 775.00 115.72" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+<circle cx="52.00" cy="175.43" r="2.3" fill="#0891b2"><title>2026-12-11 Unique visitors: 79</title></circle>
+<circle cx="107.62" cy="181.13" r="2.3" fill="#0891b2"><title>2026-12-12 Unique visitors: 56</title></circle>
+<circle cx="163.23" cy="178.65" r="2.3" fill="#0891b2"><title>2026-12-13 Unique visitors: 66</title></circle>
+<circle cx="218.85" cy="178.90" r="2.3" fill="#0891b2"><title>2026-12-14 Unique visitors: 65</title></circle>
+<circle cx="274.46" cy="178.15" r="2.3" fill="#0891b2"><title>2026-12-15 Unique visitors: 68</title></circle>
+<circle cx="330.08" cy="175.18" r="2.3" fill="#0891b2"><title>2026-12-16 Unique visitors: 80</title></circle>
+<circle cx="385.69" cy="179.64" r="2.3" fill="#0891b2"><title>2026-12-17 Unique visitors: 62</title></circle>
+<circle cx="441.31" cy="177.66" r="2.3" fill="#0891b2"><title>2026-12-18 Unique visitors: 70</title></circle>
+<circle cx="496.92" cy="177.16" r="2.3" fill="#0891b2"><title>2026-12-19 Unique visitors: 72</title></circle>
+<circle cx="552.54" cy="177.66" r="2.3" fill="#0891b2"><title>2026-12-20 Unique visitors: 70</title></circle>
+<circle cx="608.15" cy="177.16" r="2.3" fill="#0891b2"><title>2026-12-21 Unique visitors: 72</title></circle>
+<circle cx="663.77" cy="177.16" r="2.3" fill="#0891b2"><title>2026-12-22 Unique visitors: 72</title></circle>
+<circle cx="719.38" cy="176.17" r="2.3" fill="#0891b2"><title>2026-12-23 Unique visitors: 76</title></circle>
+<circle cx="775.00" cy="177.66" r="2.3" fill="#0891b2"><title>2026-12-24 Unique visitors: 70</title></circle>
+<path d="M 52.00 175.43 L 107.62 181.13 L 163.23 178.65 L 218.85 178.90 L 274.46 178.15 L 330.08 175.18 L 385.69 179.64 L 441.31 177.66 L 496.92 177.16 L 552.54 177.66 L 608.15 177.16 L 663.77 177.16 L 719.38 176.17 L 775.00 177.66" fill="none" stroke="#0891b2" stroke-width="2.2"/>
+<text x="52.0" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 11</text>
+<text x="218.85" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 14</text>
+<text x="385.69" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 17</text>
+<text x="608.15" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 21</text>
+<text x="775.0" y="218" font-size="10" fill="#64748b" text-anchor="middle">Dec 24</text>
 <text x="52" y="242" font-size="11" fill="#2563eb" text-anchor="start">UTC dates · views</text>
 <text x="200" y="242" font-size="11" fill="#0891b2" text-anchor="start">Unique visitors</text>
 </g></svg>
