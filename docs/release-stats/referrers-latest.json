@@ -1,16 +1,16 @@
 {
   "data": [
     {
-      "count": 246,
+      "count": 235,
       "referrer": "jh3eca.sakura.ne.jp",
       "self_referral": false,
-      "uniques": 36
+      "uniques": 35
     },
     {
-      "count": 124,
+      "count": 119,
       "referrer": "ja4joe.livedoor.blog",
       "self_referral": false,
-      "uniques": 57
+      "uniques": 54
     },
     {
       "count": 81,
@@ -19,16 +19,16 @@
       "uniques": 31
     },
     {
-      "count": 76,
+      "count": 79,
       "referrer": "tonaru.net",
       "self_referral": false,
       "uniques": 6
     },
     {
-      "count": 38,
+      "count": 42,
       "referrer": "hamradio.my",
       "self_referral": false,
-      "uniques": 26
+      "uniques": 29
     },
     {
       "count": 20,
@@ -43,16 +43,16 @@
       "uniques": 13
     },
     {
-      "count": 10,
-      "referrer": "cqham.ru",
-      "self_referral": false,
-      "uniques": 8
-    },
-    {
       "count": 9,
       "referrer": "blog.livedoor.jp",
       "self_referral": false,
       "uniques": 6
+    },
+    {
+      "count": 8,
+      "referrer": "mail3.spectrum.net",
+      "self_referral": false,
+      "uniques": 1
     },
     {
       "count": 8,
@@ -62,8 +62,8 @@
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-28T16:54:50Z",
-  "observed_at": "2026-12-28T16:54:50Z",
+  "last_attempt_at": "2026-12-29T15:12:02Z",
+  "observed_at": "2026-12-29T15:12:02Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
