@@ -143,7 +143,8 @@ bool radioModeLabels()
 
 // Going to a station on the sideband it's said it's on: that sideband,
 // whatever the band's usual one, in the same kind of mode (data or not) as
-// GetModeForFrequency() would use. Not known: as GetModeForFrequency().
+// GetModeForFrequency() would use. Not known, or in analog (which listens on
+// the band's usual sideband): as GetModeForFrequency().
 bool followsGivenSideband()
 {
     using Sideband = IReporter::Sideband;
@@ -155,18 +156,17 @@ bool followsGivenSideband()
             for (bool inAnalog : { false, true })
             {
                 bool analogMode = useAnalog || inAnalog;
+                auto usual = GetModeForFrequency(frequency, useAnalog, inAnalog);
                 result &= (GetModeForSideband(frequency, Sideband::LSB, useAnalog, inAnalog) ==
-                           (analogMode ? HamlibRigController::LSB : HamlibRigController::DIGL));
+                           (!inAnalog ? (analogMode ? HamlibRigController::LSB : HamlibRigController::DIGL) : usual));
                 result &= (GetModeForSideband(frequency, Sideband::USB, useAnalog, inAnalog) ==
-                           (analogMode ? HamlibRigController::USB : HamlibRigController::DIGU));
-                result &= (GetModeForSideband(frequency, Sideband::UNKNOWN, useAnalog, inAnalog) ==
-                           GetModeForFrequency(frequency, useAnalog, inAnalog));
+                           (!inAnalog ? (analogMode ? HamlibRigController::USB : HamlibRigController::DIGU) : usual));
+                result &= (GetModeForSideband(frequency, Sideband::UNKNOWN, useAnalog, inAnalog) == usual);
                 result &= (GetModeForSideband(frequency, Sideband::UNKNOWN, useAnalog, inAnalog, RadioSideband::LSB) ==
                            GetModeForFrequency(frequency, useAnalog, inAnalog, RadioSideband::LSB));
-                // Explicit digital LSB wins over a peer's USB; analog follows
-                // the peer as before and does not inherit the digital override.
+                // Forced digital LSB wins over the peer; analog uses the band.
                 result &= (GetModeForSideband(frequency, Sideband::USB, useAnalog, inAnalog, RadioSideband::LSB) ==
-                           (inAnalog ? Mode::USB : (useAnalog ? Mode::LSB : Mode::DIGL)));
+                           (inAnalog ? usual : (useAnalog ? Mode::LSB : Mode::DIGL)));
             }
         }
     }

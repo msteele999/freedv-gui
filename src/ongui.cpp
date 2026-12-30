@@ -422,6 +422,7 @@ void MainFrame::OnHelpAbout(wxCommandEvent& event)
                 "GNU Public License V2.1\n\n"
                 "Created by David Witten KD0EAG and David Rowe VK5DGR (2012).  "
                 "Currently maintained by Mooneer Salem K6AQ and David Rowe VK5DGR.\n\n"
+                "Icon by Louie & Luka from Parakeet.co\n\n"
                 "freedv-gui version: %s\n"
                 "freedv-gui git hash: %s\n"
                 "Using %s\n")
@@ -1353,7 +1354,7 @@ void MainFrame::OnTOTTimer(wxTimerEvent&)
     if (!g_tx.load(std::memory_order_acquire))
         return;
 
-    log_info("Time-Out Timer (TOT) expired — stopping transmit");
+    log_info("Time-Out Timer (TOT) expired â€” stopping transmit");
 
     if (m_totWarningTimer.IsRunning())
         m_totWarningTimer.Stop();
@@ -1503,7 +1504,7 @@ void MainFrame::OnTOTWarningTimer(wxTimerEvent&)
                     m_totTxStartTime = std::chrono::high_resolution_clock::now();
                     m_totTimer.Start(m_totCurrentDurationMs, wxTIMER_ONE_SHOT);
                     m_totLastBeepTime_ = decltype(m_totLastBeepTime_){};
-                    log_info("Time-Out Timer (TOT) extended — %d ms remaining", m_totCurrentDurationMs);
+                    log_info("Time-Out Timer (TOT) extended â€” %d ms remaining", m_totCurrentDurationMs);
                 }
             );
             m_totWarningDialog_->Show();
@@ -2030,32 +2031,35 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
         // Request mode change on the radio side
         auto currentMode = getCurrentMode_();
 
-        // The shift is for going between sidebands: digital is usually on
-        // USB, but on a station's own sideband after going to it (and then
-        // stays on it in analog too).
+        // The shift keeps the stretch of band the radio was hearing when the
+        // switch changes sideband: USB (and DIGU) hear above the dial, LSB
+        // (and DIGL) below.
         constexpr int LSB_USB_FREQ_SHIFT_HZ = 3000;
-        if (!lsbOverride && IsLowerSidebandMode(currentMode) && !IsLowerSidebandMode(oldMode) && g_analog)
+        bool wasLowerSideband = IsLowerSidebandMode(oldMode);
+        bool isLowerSideband = IsLowerSidebandMode(currentMode);
+        if (wasLowerSideband != isLowerSideband)
         {
-            // If analog is enabled, we should add +3 kHz to the frequency to 
-            // ensure we're still listening to the same passband that we were
-            // previously prior to the analog switch.
-            wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency = 
-                wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency + LSB_USB_FREQ_SHIFT_HZ;
-            rigController->setFrequency(wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency);
-        }
-        else if (!lsbOverride && IsLowerSidebandMode(oldMode) && !IsLowerSidebandMode(currentMode) && !g_analog)
-        {
-            // Revert previous mode shift.
-            wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency = 
-                wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency - LSB_USB_FREQ_SHIFT_HZ;
-            rigController->setFrequency(wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency);
+            auto& reportingFrequency = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency;
+            // Move the station-follow anchor with this intentional passband
+            // shift. Confirmed CAT readback at the shifted dial must not
+            // forget the digital sideband needed when returning from analog.
+            const auto followedSideband = wxGetApp().followedSidebandAt(reportingFrequency);
+            reportingFrequency = isLowerSideband
+                ? reportingFrequency + LSB_USB_FREQ_SHIFT_HZ
+                : reportingFrequency - LSB_USB_FREQ_SHIFT_HZ;
+            wxGetApp().followSideband(reportingFrequency, followedSideband);
+            rigController->setFrequency(reportingFrequency);
 
-            // Report analog change to registered reporters
-            for (auto& obj : wxGetApp().m_reporters)
+            if (!g_analog)
             {
-                if (obj != wxGetApp().m_sharedReporterObject || !m_reporterHidden->GetValue())
+                // FreeDV's listed again after being hidden in analog, so tell
+                // the server where the radio actually is.
+                for (auto& obj : wxGetApp().m_reporters)
                 {
-                    obj->freqChange(wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency);
+                    if (obj != wxGetApp().m_sharedReporterObject || !m_reporterHidden->GetValue())
+                    {
+                        obj->freqChange(reportingFrequency);
+                    }
                 }
             }
         }
@@ -2116,7 +2120,7 @@ void MainFrame::OnLogQSO(wxCommandEvent&)
 
         if (wxGetApp().appConfiguration.reportingConfiguration.useUTCForReporting)
         {
-            // String was stored in UTC; ParseDateTime assumes local — reinterpret as UTC.
+            // String was stored in UTC; ParseDateTime assumes local â€” reinterpret as UTC.
             logTimeObj.MakeFromTimezone(wxDateTime::UTC);
         }
         

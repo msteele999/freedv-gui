@@ -72,6 +72,11 @@ if(UNITTEST AND WIN32 AND NATIVE_AUDIO_AVAILABLE)
     DefineFreeDVUnitTest(audio WASAPIRealtimeWaitTest winmm)
     DefineFreeDVUnitTest(audio WASAPIEnumerationTest fdv_audio ${FREEDV_LINK_LIBS})
     FreeDVUnitTestUsesWxWidgets(WASAPIEnumerationTest)
+
+    # Asking for the default device on a PC with none (PR #1728), with a
+    # stand-in for Windows' list of devices.
+    DefineFreeDVUnitTest(audio WASAPIEngineNoDefaultDeviceTest fdv_audio FreeDVBackend::fdv_util ${FREEDV_LINK_LIBS})
+    FreeDVUnitTestUsesWxWidgets(WASAPIEngineNoDefaultDeviceTest)
 endif()
 
 # ComPtr (Win32COMPointer.h, used by the WASAPI code) doesn't depend on

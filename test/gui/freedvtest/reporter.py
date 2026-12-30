@@ -31,8 +31,8 @@ import threading
 import time
 
 SERVER_REPOSITORY = "https://bitbucket.org/tmiw/freedv-reporter.git"
-# Test-only protocol fixture: supports both RADE modes, sideband and QSY.
-SERVER_COMMIT = "f10e13099a2d5bf451d579c77c8dfe0519cfe3f9"
+# Test-only protocol fixture: both RADE modes, sideband, QSY and containing_mode.
+SERVER_COMMIT = "0eeae81543087b135435117e21f3e64e7727a950"
 PROTOCOL_VERSION = 2
 
 
@@ -371,8 +371,13 @@ class Station:
             data["sideband"] = sideband
         self._run(self._client.emit("freq_change", data))
 
-    def transmit(self, mode, transmitting):
-        self._run(self._client.emit("tx_report", {"mode": mode, "transmitting": transmitting}))
+    def transmit(self, mode, transmitting, containing_mode=None):
+        """Reports transmitting in the given mode, optionally carried in
+        another one (e.g. "NBeeTV"). Not given is how a station clears one."""
+        data = {"mode": mode, "transmitting": transmitting}
+        if containing_mode is not None:
+            data["containing_mode"] = containing_mode
+        self._run(self._client.emit("tx_report", data))
 
     def receive(self, callsign, mode, snr):
         """Reports having received the given callsign."""

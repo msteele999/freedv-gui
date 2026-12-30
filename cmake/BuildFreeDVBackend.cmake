@@ -7,11 +7,11 @@
 option(FREEDV_USE_SYSTEM_BACKEND
     "Use an installed freedv-backend (find_package(freedv-backend)) rather than building its source"
     OFF)
-set(FREEDV_BACKEND_GIT_TAG "43761e38920012c790c4941e39e1b0b2a2cefd59" CACHE STRING
+set(FREEDV_BACKEND_GIT_TAG "01468cc4dc58e8a07af1451ae51c0504f085f27b" CACHE STRING
     "freedv-backend branch, tag or commit to build, when not using an installed one")
 
-if(NOT FREEDV_BACKEND_GIT_TAG STREQUAL "43761e38920012c790c4941e39e1b0b2a2cefd59")
-    message(FATAL_ERROR "W2MWS requires the approved freedv-backend commit 43761e38920012c790c4941e39e1b0b2a2cefd59; refresh the stale cache.")
+if(NOT FREEDV_BACKEND_GIT_TAG STREQUAL "01468cc4dc58e8a07af1451ae51c0504f085f27b")
+    message(FATAL_ERROR "W2MWS requires the approved freedv-backend commit 01468cc4dc58e8a07af1451ae51c0504f085f27b; refresh the stale cache.")
 endif()
 
 # Immutable RADE source identity, also consumed by the reference producer.

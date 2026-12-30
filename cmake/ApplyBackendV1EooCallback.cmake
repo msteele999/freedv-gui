@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 # Exact backend base + EOO patch verification. Also run for populated caches.
 find_package(Git REQUIRED)
-set(_expected_head "43761e38920012c790c4941e39e1b0b2a2cefd59")
+set(_expected_head "01468cc4dc58e8a07af1451ae51c0504f085f27b")
 execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${SOURCE_DIR}" rev-parse HEAD
     OUTPUT_VARIABLE _head OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _result)
 if(NOT _result EQUAL 0 OR NOT _head STREQUAL _expected_head)
