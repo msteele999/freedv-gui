@@ -1,8 +1,9 @@
 # Unified W2MWS RADEV1/RADEV2 integration
 
 The original experimental integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`.
-These notes describe the implementation now consolidated into `w2mws` for the
-W2MWS.27 source preparation, version `3.0.0-W2MWS.27`. Both waveforms use the stable product identity;
+These notes describe the unified implementation and Phase 28 backend/Reporter
+source integration on `w2mws`. The application identity remains
+`3.0.0-W2MWS.27` until the separately approved versioning phase. Both waveforms use the stable product identity;
 the dedicated experimental release stream is retired. The single release counter
 is in the root `CMakeLists.txt`, with display identity derived in
 `cmake/BuildIdentity.cmake`. This document is source guidance, not evidence of
@@ -17,9 +18,10 @@ choose the same mode, with no automatic on-air mode detection.
 - Historical W2MWS Phase 1 baseline: `832af6e7`, originally using backend
   `9922bba3aed07c4b3d13ef7a4b003f917f253ded`.
 - The current common backend is pinned at
-  `43761e38920012c790c4941e39e1b0b2a2cefd59` (2.0.0) in
+  `01468cc4dc58e8a07af1451ae51c0504f085f27b` (2.0.0 plus containing-mode support) in
   `cmake/BuildFreeDVBackend.cmake`. Reporter refusal, sideband and QSY APIs
-  are supplied natively and checked; obsolete backports are not applied.
+  and extended containing-mode TX callback APIs are supplied natively and
+  checked; obsolete backports are not applied.
 - RADEV2 GUI reference: `drowe67/freedv-gui`, `ms-rade-v2`, inspected at
   `4a3d37ba95ebf3f18c375b4966ff78e269e3f0fb`.
 - RADEV2 pipeline/text reference: `freedv/freedv-backend`, `radev2-dev`,
@@ -44,10 +46,12 @@ observer. Source/patched-file hashes and the exact patch identity are checked on
 fresh and repeated configuration. RADE uses an immutable Git source override,
 not the backend recipe's mutable tag or an archive missing required WAV fixtures.
 
-Production versioning and the separate v5 release contract are now implemented.
-This source state is **not release eligible** until regression, build, runtime
-and artifact validation gates pass; their implementation is not validation evidence.
-See [Phase 27C record](integration/W2MWS27-backend-compatibility.md).
+The published .27 identity and its v5 release contract remain unchanged. That
+contract intentionally does not accept the Phase 28 backend revision; the approved
+v6/schema 6 coordination belongs to Phase 28E. This intermediate source state is
+**not release eligible**. See the current [Phase 28 backend/Reporter record](integration/W2MWS28-backend-reporter.md)
+and the historical [Phase 27C record](integration/W2MWS27-backend-compatibility.md).
+Source inspection is not evidence of completed build or runtime validation.
 
 ## Selection and active session
 

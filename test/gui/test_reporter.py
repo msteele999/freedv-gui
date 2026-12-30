@@ -352,33 +352,128 @@ def test_stations():
 
 
 def test_containing_mode():
-    """A station's mode is shown along with the mode it's carried in when it
-    reports one ("RADEV2 (NBeeTV)"), and as just the mode otherwise."""
-    with ReporterServer() as server:
-        k1abc = server.station("K1ABC", "FN42")
-        k1abc.set_frequency(14236000)
-        # Reporting one before FreeDV connects: it arrives with the list of
-        # who's already on, not as an update.
-        k1abc.transmit("RADEV2", True, containing_mode="NBeeTV")
-        vk5dgr = server.station("VK5DGR", "PF95")
-        vk5dgr.set_frequency(14236000)
+    """Both waveforms retain optional carrier metadata through updates,
+    sorting, filtering, reconnects and session replacement. The carrier is
+    display metadata, not a third waveform or a Watchlist disconnect."""
+    for selected_mode, mode in ((1, "RADEV1"), (2, "RADEV2")):
+        with ReporterServer() as server:
+            k1abc = server.station("K1ABC", "FN42")
+            k1abc.set_frequency(14236000)
+            # Initial metadata is replayed with the station list.
+            k1abc.transmit(mode, True, containing_mode="NBeeTV")
+            vk5dgr = server.station("VK5DGR", "PF95")
+            vk5dgr.set_frequency(14236000)
+            records_key = "/Reporting/FreeDV/Watchlist/Records"
+            settings = reporter_settings(server.hostname, **{
+                "/Reporting/FreeDV/RADEV2/Hostname": server.hostname,
+                "/Modem/SelectedRadeMode": selected_mode,
+                records_key: "K1ABC|0|0",
+            })
 
-        with freedvtest.start(settings=reporter_settings(server.hostname)) as app:
-            open_reporter(app)
-            wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
-            wait_for_cell(app, "K1ABC", TX_MODE, "RADEV2 (NBeeTV)")
+            with freedvtest.start(settings=settings) as app:
+                open_reporter(app)
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (NBeeTV)")
+                vk5dgr.transmit(mode, True)
+                wait_for_cell(app, "VK5DGR", TX_MODE, mode)
 
-            # Someone who doesn't report one is shown as before.
-            vk5dgr.transmit("RADEV2", True)
-            wait_for_cell(app, "VK5DGR", TX_MODE, "RADEV2")
+                app.menu("Watchlist/Open Callsign Watchlist", window="reporter")
+                app.wait_for_window("watchlist")
 
-            # A report without one clears it (the server takes its absence to
-            # mean the mode isn't carried in another one any more).
-            k1abc.transmit("RADEV2", False)
-            wait_for_cell(app, "K1ABC", STATUS, "RX")
-            wait_for_cell(app, "K1ABC", TX_MODE, "RADEV2")
+                def watchlist_listed():
+                    entries = app.get("watchlist.entries")["items"]
+                    return any(item["columns"][:2] == ["K1ABC", "Listed"] for item in entries)
 
-            quit_and_check_log(app)
+                app.wait_until(watchlist_listed, description="K1ABC listed in Watchlist")
+                app.activate("reporter")
+
+                # Metadata arriving after connection changes an existing row.
+                vk5dgr.transmit(mode, False, containing_mode="Zulu")
+                wait_for_cell(app, "VK5DGR", TX_MODE, mode + " (Zulu)")
+                app.click_column(LIST, TX_MODE)
+                check_equal(sort_order(app), (TX_MODE, True), "Mode sort order")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+
+                # The approved server broadcasts only when TX state or mode
+                # changes, so use TX edges for real wire updates. Carrier-only
+                # broadcasts need a separately approved server correction.
+                k1abc.transmit(mode, False, containing_mode="Zulu")
+                vk5dgr.transmit(mode, True, containing_mode="Alpha")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (Zulu)")
+                wait_for_cell(app, "VK5DGR", TX_MODE, mode + " (Alpha)")
+                wait_for_callsigns(app, ["VK5DGR", "K1ABC"])
+                vk5dgr.transmit(mode, True, containing_mode="Alpha")
+                vk5dgr.set_message("Duplicate containing mode processed")
+                wait_for_cell(app, "VK5DGR", MESSAGE, "Duplicate containing mode processed")
+                wait_for_callsigns(app, ["VK5DGR", "K1ABC"])
+                wait_for_cell(app, "VK5DGR", STATUS, "TX")
+
+                # Missing metadata clears the suffix and updates sorting.
+                k1abc.transmit(mode, True, containing_mode="Zulu")
+                wait_for_cell(app, "K1ABC", STATUS, "TX")
+                k1abc.transmit(mode, False)
+                wait_for_cell(app, "K1ABC", STATUS, "RX")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode)
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+
+                app.column_context_menu(LIST, TX_MODE, choose="=  (Equal to)")
+                app.wait_for_window("@Set Column Filter")
+                app.set_value("@Set Column Filter/wxTextCtrl", mode + " (Alpha)")
+                app.click("@Set Column Filter/OK")
+                app.wait_for_window_closed("@Set Column Filter")
+                app.activate("reporter")
+                wait_for_callsigns(app, ["VK5DGR"])
+                # Hidden stations can re-enter on a new carrier report; ones
+                # that stop matching must disappear without a false disconnect.
+                k1abc.transmit(mode, True, containing_mode="Alpha")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                vk5dgr.transmit(mode, False, containing_mode="Zulu")
+                wait_for_callsigns(app, ["K1ABC"])
+                k1abc.transmit(mode, False)
+                wait_for_callsigns(app, [])
+                check(watchlist_listed(), "Mode filtering disconnected a watched station")
+                app.column_context_menu(LIST, TX_MODE, choose="Clear Column Filter")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                wait_for_cell(app, "K1ABC", TX_MODE, mode)
+                wait_for_cell(app, "VK5DGR", TX_MODE, mode + " (Zulu)")
+
+                # A replacement TCP connection is observable even if the
+                # disconnect/replay happens between GUI polling intervals.
+                k1abc.transmit(mode, True, containing_mode="NBeeTV")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (NBeeTV)")
+                generation = server.freedv_connection_generation
+                server.interrupt_freedv()
+                app.wait_until(lambda: server.freedv_connection_generation > generation and
+                               server.freedv_connection_count == 1, timeout=30,
+                               description="one replacement Reporter connection")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (NBeeTV)")
+                k1abc.transmit(mode, False)
+                wait_for_cell(app, "K1ABC", STATUS, "RX")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode)
+
+                # A server restart creates new station SIDs. Old containing
+                # metadata must not leak into fresh rows for the same callsign.
+                generation = server.freedv_connection_generation
+                server.restart()
+                wait_for_callsigns(app, [], timeout=30)
+                k1abc = server.station("K1ABC", "FN42")
+                k1abc.set_frequency(14236000)
+                k1abc.transmit(mode, True)
+                vk5dgr = server.station("VK5DGR", "PF95")
+                vk5dgr.set_frequency(14236000)
+                vk5dgr.transmit(mode, True, containing_mode="Restart")
+                app.wait_until(lambda: server.freedv_connection_generation > generation and
+                               server.freedv_connection_count == 1, timeout=30,
+                               description="one Reporter connection after server restart")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                wait_for_cell(app, "K1ABC", TX_MODE, mode)
+                wait_for_cell(app, "VK5DGR", TX_MODE, mode + " (Restart)")
+                app.wait_until(watchlist_listed, description="Watchlist membership after reconnect")
+                records = freedvtest.read_config(app.config_path)[records_key].split(",")
+                check(any(record.startswith("K1ABC|") and int(record.split("|")[1]) > 0
+                          for record in records), "Watchlist history was not persisted")
+                quit_and_check_log(app)
 
 
 def test_sorting():
@@ -3005,9 +3100,12 @@ def test_mode_specific_servers():
     """Both startup modes and repeated switches isolate the window and socket."""
     with ReporterServer() as v1, ReporterServer() as v2:
         stations = [v1.station("K1ABC", "FN42"), v2.station("VK5DGR", "PF95")]
-        for station in stations:
+        for index, station in enumerate(stations):
             station.set_frequency(FREQUENCY_OF_FREEDV)
+            station.transmit("RADEV%d" % (index + 1), True, containing_mode="Carrier%d" % (index + 1))
         for initial in (0, 1):
+            stations[initial].transmit("RADEV%d" % (initial + 1), True,
+                                      containing_mode="Carrier%d" % (initial + 1))
             settings = reporter_settings(v1.hostname, **{
                 "/Reporting/FreeDV/RADEV2/Hostname": v2.hostname,
                 "/Modem/SelectedRadeMode": initial + 1,
@@ -3018,6 +3116,9 @@ def test_mode_specific_servers():
                 for index in (1 - initial, initial, 1 - initial):
                     previous_callsign = stations[1 - index].callsign
                     stations[1 - index].set_message("Old server update before switching")
+                    stations[1 - index].transmit("RADEV%d" % (2 - index), False, containing_mode="Obsolete")
+                    stations[index].transmit("RADEV%d" % (index + 1), True,
+                                             containing_mode="Carrier%d" % (index + 1))
                     app.set_value("main.choiceRadeMode", index=index)
                     check(previous_callsign not in callsigns(app), "Old server's row survived the switch")
                     wait_for_callsigns(app, [stations[index].callsign])
@@ -3025,8 +3126,11 @@ def test_mode_specific_servers():
                     app.wait_until(lambda: (v1.freedv_connection_count, v2.freedv_connection_count) == expected_counts,
                                    timeout=15, description="one connection to only the selected server")
                     stations[1 - index].set_message("Old server update after switching")
+                    stations[1 - index].transmit("RADEV%d" % (2 - index), True, containing_mode="Still obsolete")
                     stations[index].set_message("Selected server update")
                     wait_for_cell(app, stations[index].callsign, MESSAGE, "Selected server update")
+                    wait_for_cell(app, stations[index].callsign, TX_MODE,
+                                  "RADEV%d (Carrier%d)" % (index + 1, index + 1))
                     check_equal(callsigns(app), [stations[index].callsign], "Window data sources mixed")
                     saved = freedvtest.read_config(app.config_path)
                     check_equal(saved["/Reporting/FreeDV/Hostname"], v1.hostname, "V1 hostname changed")

@@ -87,6 +87,7 @@ class _Relay:
         self._server_port = server_port
         self._lock = threading.Lock()
         self._sockets = []
+        self._connection_generation = 0
         self._listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._listener.bind(("127.0.0.1", 0))
         self._listener.listen(8)
@@ -107,6 +108,7 @@ class _Relay:
                 continue
             with self._lock:
                 self._sockets += [client, upstream]
+                self._connection_generation += 1
             for source, destination in ((client, upstream), (upstream, client)):
                 threading.Thread(target=self._forward, args=(source, destination), daemon=True).start()
 
@@ -136,6 +138,11 @@ class _Relay:
     def connection_count(self):
         with self._lock:
             return len(self._sockets) // 2
+
+    @property
+    def connection_generation(self):
+        with self._lock:
+            return self._connection_generation
 
     def cut(self):
         with self._lock:
@@ -172,6 +179,12 @@ class ReporterServer:
     def freedv_connection_count(self):
         """Active app connections through the relay, excluding test stations."""
         return self._relay.connection_count
+
+    @property
+    def freedv_connection_generation(self):
+        """Successful relay TCP connections, including replacements. Test
+        stations bypass the relay, so they cannot advance this counter."""
+        return self._relay.connection_generation
 
     def interrupt_freedv(self):
         """Cuts FreeDV's connection to the server, as a network problem

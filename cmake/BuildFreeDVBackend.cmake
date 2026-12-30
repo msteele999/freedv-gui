@@ -173,7 +173,9 @@ function(freedv_require_backend_sideband_api)
         if(header STREQUAL "IReporter.h")
             set(required_api "enum class Sideband" "sidebandChange(")
         else()
-            set(required_api "using SidebandChangeFn" "setOnSidebandChangeFn(" "setOnQSYRequestWithSidebandFn(" "using ReportingRefusedFn" "setReportingRefusedFn(")
+            set(required_api "using SidebandChangeFn" "setOnSidebandChangeFn(" "setOnQSYRequestWithSidebandFn("
+                "using ReportingRefusedFn" "setReportingRefusedFn("
+                "using TxUpdateWithContainingModeFn" "setOnTransmitUpdateWithContainingModeFn(")
         endif()
         foreach(api IN LISTS required_api)
             string(FIND "${content}" "${api}" position)
