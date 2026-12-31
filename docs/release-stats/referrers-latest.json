@@ -1,69 +1,69 @@
 {
   "data": [
     {
-      "count": 304,
+      "count": 210,
       "referrer": "jh3eca.sakura.ne.jp",
-      "self_referral": false,
-      "uniques": 33
-    },
-    {
-      "count": 205,
-      "referrer": "ja4joe.livedoor.blog",
-      "self_referral": false,
-      "uniques": 72
-    },
-    {
-      "count": 86,
-      "referrer": "Google",
       "self_referral": false,
       "uniques": 32
     },
     {
-      "count": 54,
+      "count": 109,
+      "referrer": "ja4joe.livedoor.blog",
+      "self_referral": false,
+      "uniques": 50
+    },
+    {
+      "count": 72,
+      "referrer": "Google",
+      "self_referral": false,
+      "uniques": 28
+    },
+    {
+      "count": 72,
       "referrer": "tonaru.net",
+      "self_referral": false,
+      "uniques": 4
+    },
+    {
+      "count": 41,
+      "referrer": "hamradio.my",
+      "self_referral": false,
+      "uniques": 25
+    },
+    {
+      "count": 18,
+      "referrer": "github.com",
+      "self_referral": true,
+      "uniques": 11
+    },
+    {
+      "count": 13,
+      "referrer": "groups.io",
+      "self_referral": false,
+      "uniques": 11
+    },
+    {
+      "count": 8,
+      "referrer": "blog.livedoor.jp",
       "self_referral": false,
       "uniques": 5
     },
     {
-      "count": 44,
-      "referrer": "hamradio.my",
+      "count": 8,
+      "referrer": "mail3.spectrum.net",
       "self_referral": false,
-      "uniques": 29
+      "uniques": 1
     },
     {
-      "count": 21,
-      "referrer": "github.com",
-      "self_referral": true,
-      "uniques": 15
-    },
-    {
-      "count": 20,
-      "referrer": "cqham.ru",
-      "self_referral": false,
-      "uniques": 12
-    },
-    {
-      "count": 20,
-      "referrer": "groups.io",
-      "self_referral": false,
-      "uniques": 15
-    },
-    {
-      "count": 13,
-      "referrer": "qso.freedv.org",
-      "self_referral": false,
-      "uniques": 6
-    },
-    {
-      "count": 12,
+      "count": 7,
       "referrer": "reddit.com",
       "self_referral": false,
-      "uniques": 11
+      "uniques": 6
     }
   ],
   "error": null,
-  "last_attempt_at": "2026-12-23T13:59:23Z",
-  "observed_at": "2026-12-23T13:59:23Z",
+  "last_attempt_at": "2026-12-31T14:42:15Z",
+  "observed_at": "2026-12-31T14:42:15Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",
