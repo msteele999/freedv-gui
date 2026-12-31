@@ -1,11 +1,11 @@
 {
-  "last_attempt_at": "2026-12-30T14:30:25Z",
-  "last_successful_collection_at": "2026-12-30T14:30:25Z",
-  "observed_at": "2026-12-30T14:30:25Z",
+  "last_attempt_at": "2026-12-31T14:42:15Z",
+  "last_successful_collection_at": "2026-12-31T14:42:15Z",
+  "observed_at": "2026-12-31T14:42:15Z",
   "release_collection": {
     "error": null,
-    "last_attempt_at": "2026-12-30T14:30:25Z",
-    "observed_at": "2026-12-30T14:30:25Z",
+    "last_attempt_at": "2026-12-31T14:42:15Z",
+    "observed_at": "2026-12-31T14:42:15Z",
     "status": "fresh"
   },
   "releases": [
@@ -2001,7 +2001,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 45,
+          "download_count": 49,
           "filename": "FreeDV-W2MWS.27-linux-x86_64.AppImage",
           "id": 928560892,
           "is_zip": false,
@@ -2025,7 +2025,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 316,
+          "download_count": 328,
           "filename": "FreeDV-W2MWS.27-windows-x86_64.exe",
           "id": 928561672,
           "is_zip": false,
@@ -2057,7 +2057,7 @@
         }
       ],
       "classification": "stable",
-      "download_count": 429,
+      "download_count": 445,
       "id": 494725136,
       "is_w2mws": true,
       "name": "FreeDV 3.0.0-W2MWS.27 — RADEV1 & RADEV2",
@@ -2074,8 +2074,8 @@
       "subscribers": 0
     },
     "error": null,
-    "last_attempt_at": "2026-12-30T14:30:25Z",
-    "observed_at": "2026-12-30T14:30:25Z",
+    "last_attempt_at": "2026-12-31T14:42:15Z",
+    "observed_at": "2026-12-31T14:42:15Z",
     "status": "fresh"
   },
   "schema_version": 2,
@@ -2084,36 +2084,31 @@
     "assets": 197,
     "by_asset_type": {
       "archive": 285,
-      "installer": 3750,
+      "installer": 3766,
       "other": 47
     },
     "by_classification": {
       "experimental": 2313,
       "other": 0,
-      "stable": 1769
+      "stable": 1785
     },
     "by_platform": {
       "Linux ARM64": 152,
-      "Linux x64": 557,
+      "Linux x64": 561,
       "Other / Unknown": 81,
       "Windows ARM64": 223,
-      "Windows x64": 2832,
+      "Windows x64": 2844,
       "macOS": 237
     },
-    "downloads": 4082,
+    "downloads": 4098,
     "releases": 40,
     "zip_downloads": 285
   },
   "traffic": {
     "data": {
       "clones": {
-        "count": 1864,
+        "count": 1847,
         "days": [
-          {
-            "count": 30,
-            "date": "2026-12-16",
-            "uniques": 12
-          },
           {
             "count": 144,
             "date": "2026-12-17",
@@ -2178,46 +2173,45 @@
             "count": 3,
             "date": "2026-12-29",
             "uniques": 2
+          },
+          {
+            "count": 13,
+            "date": "2026-12-30",
+            "uniques": 8
           }
         ],
-        "uniques": 134
+        "uniques": 130
       },
       "popular_pages": [
         {
-          "count": 1427,
+          "count": 1369,
           "path": "/msteele999/freedv-gui/releases",
           "title": "/releases",
           "uniques": 224
         },
         {
-          "count": 238,
-          "path": "/msteele999/freedv-gui",
-          "title": "Overview",
+          "count": 235,
+          "path": "/msteele999/freedv-gui/releases/tag/v3.0.0-W2MWS.27",
+          "title": "/releases/tag/v3.0.0-W2MWS.27",
           "uniques": 84
         },
         {
-          "count": 200,
-          "path": "/msteele999/freedv-gui/releases/tag/v3.0.0-W2MWS.27",
-          "title": "/releases/tag/v3.0.0-W2MWS.27",
-          "uniques": 78
+          "count": 232,
+          "path": "/msteele999/freedv-gui",
+          "title": "Overview",
+          "uniques": 82
         },
         {
-          "count": 151,
+          "count": 156,
           "path": "/msteele999/freedv-gui/actions",
           "title": "/actions",
-          "uniques": 12
+          "uniques": 13
         },
         {
-          "count": 119,
+          "count": 124,
           "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.15",
           "title": "/releases/tag/v3.0-dev-W2MWS-radev2.15",
-          "uniques": 62
-        },
-        {
-          "count": 111,
-          "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.14",
-          "title": "/releases/tag/v3.0-dev-W2MWS-radev2.14",
-          "uniques": 52
+          "uniques": 63
         },
         {
           "count": 76,
@@ -2226,42 +2220,48 @@
           "uniques": 36
         },
         {
-          "count": 59,
+          "count": 68,
+          "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.14",
+          "title": "/releases/tag/v3.0-dev-W2MWS-radev2.14",
+          "uniques": 28
+        },
+        {
+          "count": 56,
           "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.9",
           "title": "/releases/tag/v3.0-dev-W2MWS-radev2.9",
           "uniques": 20
         },
         {
-          "count": 49,
+          "count": 44,
           "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.12",
           "title": "/releases/tag/v3.0-dev-W2MWS-radev2.12",
-          "uniques": 28
+          "uniques": 27
         },
         {
-          "count": 42,
-          "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS-radev2.13",
-          "title": "/releases/tag/v3.0-dev-W2MWS-radev2.13",
-          "uniques": 24
+          "count": 39,
+          "path": "/msteele999/freedv-gui/releases/tag/v3.0-dev-W2MWS.25",
+          "title": "/releases/tag/v3.0-dev-W2MWS.25",
+          "uniques": 22
         }
       ],
       "referrers": [
         {
-          "count": 227,
+          "count": 210,
           "referrer": "jh3eca.sakura.ne.jp",
           "self_referral": false,
-          "uniques": 35
+          "uniques": 32
         },
         {
-          "count": 114,
+          "count": 109,
           "referrer": "ja4joe.livedoor.blog",
           "self_referral": false,
-          "uniques": 53
+          "uniques": 50
         },
         {
-          "count": 76,
+          "count": 72,
           "referrer": "Google",
           "self_referral": false,
-          "uniques": 29
+          "uniques": 28
         },
         {
           "count": 72,
@@ -2270,22 +2270,22 @@
           "uniques": 4
         },
         {
-          "count": 43,
+          "count": 41,
           "referrer": "hamradio.my",
           "self_referral": false,
-          "uniques": 28
+          "uniques": 25
         },
         {
-          "count": 17,
+          "count": 18,
           "referrer": "github.com",
           "self_referral": true,
           "uniques": 11
         },
         {
-          "count": 16,
+          "count": 13,
           "referrer": "groups.io",
           "self_referral": false,
-          "uniques": 13
+          "uniques": 11
         },
         {
           "count": 8,
@@ -2300,20 +2300,15 @@
           "uniques": 1
         },
         {
-          "count": 8,
+          "count": 7,
           "referrer": "reddit.com",
           "self_referral": false,
-          "uniques": 7
+          "uniques": 6
         }
       ],
       "views": {
-        "count": 3221,
+        "count": 3103,
         "days": [
-          {
-            "count": 270,
-            "date": "2026-12-16",
-            "uniques": 80
-          },
           {
             "count": 165,
             "date": "2026-12-17",
@@ -2378,15 +2373,20 @@
             "count": 133,
             "date": "2026-12-29",
             "uniques": 51
+          },
+          {
+            "count": 152,
+            "date": "2026-12-30",
+            "uniques": 48
           }
         ],
-        "uniques": 349
+        "uniques": 346
       },
       "window_days": 14
     },
     "error": null,
-    "last_attempt_at": "2026-12-30T14:30:25Z",
-    "observed_at": "2026-12-30T14:30:25Z",
+    "last_attempt_at": "2026-12-31T14:42:15Z",
+    "observed_at": "2026-12-31T14:42:15Z",
     "status": "fresh"
   }
 }
