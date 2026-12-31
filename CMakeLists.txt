@@ -999,6 +999,14 @@ freedv_add_output_checked_test(rade_verification_report "rade_verification_repor
     python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/test_rade_verification_report.py)
 endif(NOT WIN32)
 
+# Linux packaging helper regressions: no GUI/audio, requires the native C
+# compiler for a standalone detector and a tiny synthetic GTK shared library.
+if(UNIX AND NOT APPLE)
+freedv_add_output_checked_test(appimage_gtk_helpers "OK"
+    python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/appimage/test_gtk_integration.py)
+set_tests_properties(appimage_gtk_helpers PROPERTIES LABELS packaging TIMEOUT 120)
+endif()
+
 # The icon that macOS shows for FreeDV.app (in the Finder, the Dock and so on)
 # on the version of macOS it's run on. CI also runs this on older versions of
 # macOS than it builds on (see .github/workflows/cmake-macos.yml).
@@ -1032,7 +1040,7 @@ foreach(scenario management history reconnect_and_filters geometry_and_theme ind
     freedv_set_test_pass_criteria(gui_watchlist_${scenario})
 endforeach()
 
-foreach(scenario live_view stations sorting sorted_updates updates_while_sorted display_options damaged_layout sort_every_column band_filter column_filters numeric_filters idle_filter columns status_message status_message_flags text_filters saved_filters selection qsy qsy_with_radio row_actions row_actions_lsb turn_off off_at_start new_callsign window connection_burst frequency_in_khz mode_specific_servers mode_specific_reporting containing_mode sideband_follow_analog tied_and_missing_times selected_row_then_removed settings_while_running sideband sideband_follow sideband_manual window_position sideband_analog refused_callsign force_receive_only)
+foreach(scenario live_view stations sorting sorted_updates updates_while_sorted display_options damaged_layout sort_every_column band_filter column_filters numeric_filters idle_filter columns status_message status_message_flags text_filters saved_filters selection qsy qsy_with_radio row_actions row_actions_lsb turn_off off_at_start new_callsign window connection_burst frequency_in_khz mode_specific_servers mode_specific_reporting containing_mode sideband_follow_analog sideband_boundary_analog tied_and_missing_times selected_row_then_removed settings_while_running sideband sideband_follow sideband_manual window_position sideband_analog refused_callsign force_receive_only)
     add_test(NAME gui_reporter_${scenario}
              COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test/gui/test_reporter.py ${scenario})
     set_tests_properties(gui_reporter_${scenario} PROPERTIES LABELS gui SKIP_RETURN_CODE 77)

@@ -88,8 +88,10 @@ int main(int argc, char** argv)
     // rather than when first used, so that anything missing shows here.
     FILE* f = openIn(dir, "host-libs.txt");
     if (f == NULL) return 1;
+    int entries = 0;
     while (readLine(f, line, sizeof(line)))
     {
+        entries++;
         if (dlopen(line, RTLD_NOW | RTLD_GLOBAL) == NULL)
         {
             printf("%s\n", dlerror());
@@ -97,14 +99,22 @@ int main(int argc, char** argv)
             return 1;
         }
     }
+    if (ferror(f) || entries == 0)
+    {
+        printf("invalid or empty host-libs.txt\n");
+        fclose(f);
+        return 1;
+    }
     fclose(f);
 
     // And every symbol FreeDV uses from them (e.g. one added to a library
     // after the version a system has).
     f = openIn(dir, "host-symbols.txt");
     if (f == NULL) return 1;
+    entries = 0;
     while (readLine(f, line, sizeof(line)))
     {
+        entries++;
         if (dlsym(RTLD_DEFAULT, line) == NULL)
         {
             printf("%s isn't in the system's libraries\n", line);
@@ -112,23 +122,46 @@ int main(int argc, char** argv)
             return 1;
         }
     }
+    if (ferror(f) || entries == 0)
+    {
+        printf("invalid or empty host-symbols.txt\n");
+        fclose(f);
+        return 1;
+    }
     fclose(f);
 
     unsigned wantGtk[3] = {0, 0, 0};
     unsigned wantGlib[3] = {0, 0, 0};
     f = openIn(dir, "min-versions.txt");
     if (f == NULL) return 1;
+    int haveGtk = 0;
+    int haveGlib = 0;
     while (readLine(f, line, sizeof(line)))
     {
         unsigned v[3];
-        if (sscanf(line, "gtk %u.%u.%u", &v[0], &v[1], &v[2]) == 3)
+        char extra;
+        if (sscanf(line, "gtk %u.%u.%u%c", &v[0], &v[1], &v[2], &extra) == 3 && !haveGtk)
         {
             memcpy(wantGtk, v, sizeof(v));
+            haveGtk = 1;
         }
-        else if (sscanf(line, "glib %u.%u.%u", &v[0], &v[1], &v[2]) == 3)
+        else if (sscanf(line, "glib %u.%u.%u%c", &v[0], &v[1], &v[2], &extra) == 3 && !haveGlib)
         {
             memcpy(wantGlib, v, sizeof(v));
+            haveGlib = 1;
         }
+        else
+        {
+            printf("invalid min-versions.txt: %s\n", line);
+            fclose(f);
+            return 1;
+        }
+    }
+    if (ferror(f) || !haveGtk || !haveGlib)
+    {
+        printf("min-versions.txt must contain one GTK and one GLib version\n");
+        fclose(f);
+        return 1;
     }
     fclose(f);
 

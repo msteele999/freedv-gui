@@ -11,9 +11,12 @@ export SSL_CERT_DIR="$APPDIR/etc/ssl/certs"
 # bundled chooses one regardless.
 FREEDV_APPIMAGE_GTK="${FREEDV_APPIMAGE_GTK:-auto}"
 GTK_INFO=""
+# Use only this AppImage's owned libraries until a GTK stack is selected.
+# Inheriting a previous AppImage's fallback path can silently mix GTK/GLib.
+export LD_LIBRARY_PATH="$APPDIR/usr/lib"
 case "$FREEDV_APPIMAGE_GTK" in
     auto)
-        if GTK_INFO="$("$APPDIR/usr/bin/host-gtk-check" "$APPDIR/usr/share/freedv-appimage" 2>&1)"; then
+        if GTK_INFO="$(env -u LD_LIBRARY_PATH -u LD_PRELOAD "$APPDIR/usr/bin/host-gtk-check" "$APPDIR/usr/share/freedv-appimage" 2>&1)"; then
             FREEDV_APPIMAGE_GTK=system
         else
             FREEDV_APPIMAGE_GTK=bundled
@@ -34,7 +37,7 @@ else
     echo "Using the bundled GTK ($GTK_INFO)"
     # (usr/lib too: GTK's modules there are loaded by name, e.g. the image
     # loaders listed in gdk-pixbuf's loaders.cache.)
-    export LD_LIBRARY_PATH="$APPDIR/usr/lib/fallback:$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="$APPDIR/usr/lib/fallback:$APPDIR/usr/lib"
     . "$APPDIR/usr/share/freedv-appimage/gtk-hook.sh"
 fi
 

@@ -165,6 +165,7 @@ void OmniRigController::connectImpl_()
             omniRig_->Release();
             omniRig_ = nullptr;
             CoUninitialize();
+            noteControlFailure_();
             onRigError(this, "OmniRig rig ID must be 1 or 2.");
             return;
         }
@@ -208,12 +209,14 @@ void OmniRigController::connectImpl_()
     {
         omniRig_ = nullptr;
         CoUninitialize();
+        noteControlFailure_();
         onRigError(this, "Could not create COM object for OmniRig.");
     }
 }
 
 void OmniRigController::disconnectImpl_()
 {
+    noteControlFailure_();
     noteModeReadback_(UNKNOWN);
     diglUnsupported_ = false;
     diglFallbackRequested_ = false;
@@ -358,6 +361,7 @@ void OmniRigController::setFrequencyImpl_(uint64_t frequencyHz)
             std::stringstream errMsg;
             log_error("Could not change frequency to %llu Hz (HRESULT = %ld)", (unsigned long long)frequencyHz, result);
             errMsg << "Could not change frequency to " << frequencyHz << " Hz (HRESULT = " << result << ")";
+            noteControlFailure_();
             onRigError(this, errMsg.str());
         }
     }
@@ -369,7 +373,12 @@ void OmniRigController::setFrequencyImpl_(uint64_t frequencyHz)
 
 void OmniRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool receiveOnly)
 {
-    if (freqOnly_ || (receiveOnly && (pttSet_ || isTransmitActive()))) return;
+    if (freqOnly_) return;
+    if (receiveOnly && (pttSet_ || isTransmitActive()))
+    {
+        noteControlFailure_(); // canceled request cannot confirm a transition
+        return;
+    }
     IRigX* rig = rig_.load(std::memory_order_acquire);
     if (receiveOnly && mode == DIGL && diglUnsupported_) mode = LSB;
     if (mode == currMode_)
@@ -401,6 +410,7 @@ void OmniRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool re
             omniRigMode = PM_AM;
             break;
         default:
+            noteControlFailure_();
             onRigError(this, "Unknown mode passed into OmniRig.");
             return;
     }
@@ -415,6 +425,7 @@ void OmniRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool re
             if (!readFrequency || rig->get_Status(&status) != S_OK || status != ST_ONLINE)
             {
                 noteModeReadback_(UNKNOWN);
+                noteControlFailure_();
                 onRigError(this, "Cannot change sideband while OmniRig is offline");
                 return;
             }
@@ -424,6 +435,7 @@ void OmniRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool re
             if (!(writableParams_ & PM_SSB_L))
             {
                 noteModeReadback_(UNKNOWN);
+                noteControlFailure_();
                 onRigError(this, "OmniRig supports neither DIG-L nor LSB");
                 return;
             }
@@ -456,6 +468,7 @@ void OmniRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool re
             diglFallbackRequested_ = false;
             std::stringstream errMsg;
             errMsg << "Could not change mode to " << omniRigMode << " (HRESULT = " << result << ")";
+            noteControlFailure_();
             onRigError(this, errMsg.str());
         }
     }
@@ -520,6 +533,7 @@ bool OmniRigController::requestCurrentFrequencyModeImpl_()
 
         if (result != S_OK || freq <= 0)
         {
+            noteControlFailure_();
             noteModeReadback_(UNKNOWN);
             return false;
         }
@@ -565,6 +579,7 @@ bool OmniRigController::requestCurrentFrequencyModeImpl_()
         // Publish frequency/mode to subscribers
         currFreq_ = freq;
         currMode_ = mode;
+        if (!confirmed) noteControlFailure_();
         noteModeReadback_(confirmed ? mode : UNKNOWN);
         if (confirmed && mode == LSB && diglFallbackRequested_)
         {
@@ -581,6 +596,7 @@ bool OmniRigController::requestCurrentFrequencyModeImpl_()
         }
         return true;
     }
+    noteControlFailure_();
     noteModeReadback_(UNKNOWN);
     return false;
 }

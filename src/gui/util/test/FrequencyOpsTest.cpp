@@ -1,3 +1,4 @@
+#include "../AnalogSidebandTransition.h"
 #include "../FrequencyOps.h"
 #include "../../../test/UnitTestCommon.h"
 
@@ -114,7 +115,7 @@ bool upperSidebandJustOutside60MetersDigital()
 
 bool radioSidebandOverride()
 {
-    for (const uint64_t frequency : {1997000ULL, 5250000ULL, 5450000ULL, 7177000ULL,
+    for (const uint64_t frequency : {1997000ULL, 5250000ULL, 5450000ULL, 5451000ULL, 7177000ULL,
                                    9999999ULL, 10000000ULL, 14236000ULL, 144200000ULL})
     {
         for (const bool analogModes : {false, true})
@@ -173,6 +174,85 @@ bool followsGivenSideband()
     return result;
 }
 
+class TransitionRig : public IRigFrequencyController
+{
+public:
+    void connect() override { connected = true; }
+    void disconnect() override { connected = false; noteControlFailure_(); }
+    bool isConnected() override { return connected; }
+    void setFrequency(uint64_t, bool = false) override {}
+    void setMode(Mode, bool = false) override {}
+    void requestCurrentFrequencyMode() override {}
+    void fail() { noteControlFailure_(); }
+    void readback(Mode mode) { noteModeReadback_(mode); }
+    bool connected = true;
+};
+
+bool analogBoundaryRoundTrips()
+{
+    using Transition = AnalogSidebandTransition;
+    for (auto dial : {9999000ULL, 10000000ULL, 5249000ULL, 5250000ULL, 5450000ULL, 5451000ULL})
+        for (auto digital : {Mode::DIGU, Mode::DIGL})
+        {
+            auto rig = std::make_shared<TransitionRig>();
+            Transition state;
+            auto analog = GetModeForFrequency(dial, false, true);
+            for (int cycle = 0; cycle < 3; ++cycle)
+            {
+                uint64_t shifted = 0, restored = 0;
+                if (!Transition::compensate(dial, digital, analog, shifted)) return false;
+                state.begin(rig, shifted, analog);
+                state.observe(rig, shifted, analog, false);
+                if (!Transition::compensate(shifted, state.mode(rig, shifted), digital, restored) || restored != dial)
+                    return false;
+            }
+        }
+    uint64_t out = 0;
+    return !Transition::compensate(0, Mode::USB, Mode::LSB, out) &&
+        !Transition::compensate(3000, Mode::LSB, Mode::USB, out) &&
+        !Transition::compensate(std::numeric_limits<uint64_t>::max(), Mode::USB, Mode::LSB, out) &&
+        !Transition::compensate(10000, Mode::UNKNOWN, Mode::LSB, out);
+}
+
+bool analogTransitionInvalidation()
+{
+    using Transition = AnalogSidebandTransition;
+    auto rig = std::make_shared<TransitionRig>();
+    auto replacement = std::make_shared<TransitionRig>();
+    Transition state;
+    state.begin(rig, 5247000, Mode::USB);
+    state.observe(rig, 5250000, Mode::DIGL, true); // old in-flight readback
+    if (state.mode(rig, 5247000) != Mode::USB) return false;
+    state.observe(rig, 5247000, Mode::USB, false);
+    rig->fail(); // independent of notification suppression and later recovery
+    rig->readback(Mode::USB); // recovery cannot resurrect the old transaction
+    if (state.mode(rig, 5247000) != Mode::UNKNOWN) return false;
+    state.begin(rig, 5247000, Mode::USB);
+    if (state.mode(replacement, 5247000) != Mode::UNKNOWN) return false;
+    state.begin(rig, 5247000, Mode::USB);
+    state.retainAt(14000000);
+    if (state.mode(rig, 5247000) != Mode::UNKNOWN) return false;
+    state.begin(rig, 5247000, Mode::USB);
+    state.observe(rig, 5247000, Mode::USB, false);
+    state.observe(rig, 5247000, Mode::LSB, false);
+    if (state.mode(rig, 5247000) != Mode::UNKNOWN) return false;
+    state.begin(rig, 5247000, Mode::USB);
+    rig->disconnect();
+    rig->connect(); // same object, different connection episode
+    if (state.mode(rig, 5247000) != Mode::UNKNOWN) return false;
+    rig->connect();
+    state.begin(rig, 5247000, Mode::USB);
+    state.clear(); // same-frequency peer QSY / explicit cancellation
+    if (state.mode(rig, 5247000) != Mode::UNKNOWN) return false;
+    state.begin(rig, 5247000, Mode::USB);
+    rig.reset();
+    if (state.mode(replacement, 5247000) != Mode::UNKNOWN) return false;
+    rig = replacement;
+    auto now = Transition::Clock::now();
+    state.begin(rig, 5247000, Mode::USB, now);
+    return state.mode(rig, 5247000, now + std::chrono::seconds(6)) == Mode::UNKNOWN;
+}
+
 bool lowerSidebandModes()
 {
     return IsLowerSidebandMode(HamlibRigController::LSB) && IsLowerSidebandMode(HamlibRigController::DIGL) &&
@@ -196,5 +276,7 @@ int main()
     executeTestCase("upperSidebandJustOutside60MetersDigital", upperSidebandJustOutside60MetersDigital);
     executeTestCase("followsGivenSideband", followsGivenSideband);
     executeTestCase("lowerSidebandModes", lowerSidebandModes);
+    executeTestCase("analogBoundaryRoundTrips", analogBoundaryRoundTrips);
+    executeTestCase("analogTransitionInvalidation", analogTransitionInvalidation);
     return testResult();
 }

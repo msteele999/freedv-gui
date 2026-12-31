@@ -84,6 +84,7 @@
 #include "sox_biquad.h"
 #include "comp_prim.h"
 #include "rig_control/HamlibRigController.h"
+#include "gui/util/AnalogSidebandTransition.h"
 #include "rig_control/SerialPortOutRigController.h"
 #include "rig_control/SerialPortInRigController.h"
 #include "rig_control/CallbackGate.h"
@@ -253,8 +254,11 @@ class MainApp : public wxApp
         // Once FreeDV's somewhere else, it's forgotten
         // (see forgetFollowedSidebandUnlessAt()), so coming back later to the
         // same frequency is on the usual sideband again.
+        AnalogSidebandTransition analogSidebandTransition;
+
         void followSideband(uint64_t frequencyHz, IReporter::Sideband sideband)
         {
+            analogSidebandTransition.clear();
             m_followedSidebandFrequency = roundToFrequencyStep_(frequencyHz);
             m_followedSideband = sideband;
         }
@@ -264,6 +268,7 @@ class MainApp : public wxApp
         // its frequency.
         void forgetFollowedSidebandUnlessAt(uint64_t frequencyHz)
         {
+            analogSidebandTransition.retainAt(frequencyHz);
             if (m_followedSidebandFrequency != 0 && roundToFrequencyStep_(frequencyHz) != m_followedSidebandFrequency)
             {
                 m_followedSidebandFrequency = 0;

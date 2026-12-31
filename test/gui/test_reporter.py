@@ -3558,63 +3558,85 @@ def test_sideband_analog():
 
 
 def test_sideband_follow_analog():
-    """Going to a station on the sideband it's on, then switching to analog on
-    a band where analog is on the other one (a USB station on 40 m): the radio
-    goes to the sideband usual for analog there, 3 kHz up to stay on the
-    stretch of band it was hearing, and back to the station's sideband and
-    frequency when digital comes back."""
-    with ReporterServer() as server:
-        # USB on 40 m, where analog is on LSB.
-        k1abc = server.station("K1ABC", "FN42")
-        k1abc.set_frequency(7177000, "USB")
-        viewer = server.viewer()
-        require_sidebands(viewer, "K1ABC")
+    """Both waveforms preserve a followed station through analog shifts in
+    both directions, including forced digital LSB on a USB voice band."""
+    cases = (
+        # dial, peer sideband, preference, digital CAT mode, analog dial/mode
+        (7177000, "USB", 0, "PKTUSB", 7180000, "LSB"),
+        (14250000, "LSB", 0, "PKTLSB", 14247000, "USB"),
+        (14250000, "USB", 1, "PKTLSB", 14247000, "USB"),
+    )
+    _check_sideband_analog_cases(cases)
 
-        radio = start_radio()
-        try:
-            radio.set_frequency(14236000)
-            settings = radio_settings(server, radio)
-            settings["/Reporting/Frequency"] = 7177000
-            with audio_devices(), freedvtest.start(settings=settings) as app:
-                open_reporter(app)
-                start_modem(app)
-                app.wait_until(lambda: app.get("main.textModeStatus")["label"] != "unk",
-                               description="FreeDV to connect to the radio")
-                wait_for_callsigns(app, ["K1ABC", CALLSIGN_OF_FREEDV])
 
-                def wait_for_radio(frequency, mode, what):
-                    try:
-                        app.wait_until(lambda: (radio.frequency(), radio.mode()) == (frequency, mode), timeout=15)
-                    except freedvtest.FreeDVError:
-                        check_equal((radio.frequency(), radio.mode()), (frequency, mode), what)
+def test_sideband_boundary_analog():
+    """Compensated dial crosses a band-policy boundary, not actual polarity."""
+    _check_sideband_analog_cases((
+        (9999000, "USB", 0, "PKTUSB", 10002000, "LSB"),
+        (10000000, "USB", 1, "PKTLSB", 9997000, "USB"),
+        (5250000, "USB", 1, "PKTLSB", 5247000, "USB"),
+        (5249000, "USB", 0, "PKTUSB", 5252000, "LSB"),
+    ))
 
-                # Their sideband, in the radio's data mode, and the tip over
-                # their frequency says so.
-                app.activate_row(LIST, (CALLSIGN, "K1ABC"))
-                wait_for_radio(7177000, "PKTUSB", "Radio after double-clicking K1ABC (USB on 40 m)")
-                app.wait_until(lambda: app.get("main.textModeStatus")["label"] == "USB-D", timeout=15,
-                               description="the mode shown to be USB-D")
 
-                # Analog: LSB, as everywhere on 40 m, 3 kHz up from where the
-                # digital signal was. FreeDV isn't listed while in analog.
-                app.click("main.btnAnalog")
-                wait_for_radio(7180000, "LSB", "Radio after switching to analog on a USB station on 40 m")
-                app.wait_until(lambda: CALLSIGN_OF_FREEDV not in viewer.callsigns(), timeout=20,
-                               description="FreeDV to be hidden from the server")
+def _check_sideband_analog_cases(cases):
+    for protocol in (1, 2):
+        for frequency, peer_sideband, preference, digital, analog_frequency, analog in cases:
+            with ReporterServer() as server:
+                k1abc = server.station("K1ABC", "FN42")
+                k1abc.set_frequency(frequency, peer_sideband)
+                viewer = server.viewer()
+                require_sidebands(viewer, "K1ABC")
+                radio = start_radio()
+                try:
+                    radio.set_frequency(14236000)
+                    settings = radio_settings(server, radio)
+                    settings.update({"/Reporting/Frequency": frequency,
+                                     "/Reporting/FreeDV/RADEV2/Hostname": server.hostname,
+                                     "/Modem/SelectedRadeMode": protocol,
+                                     "/Modem/RadioSideband": preference})
+                    with audio_devices(), freedvtest.start(settings=settings) as app:
+                        open_reporter(app)
+                        start_modem(app)
+                        app.wait_until(lambda: app.get("main.textModeStatus")["label"] != "unk",
+                                       description="FreeDV to connect to the radio")
+                        wait_for_callsigns(app, ["K1ABC", CALLSIGN_OF_FREEDV])
 
-                # Back to digital: the shift's undone and their sideband
-                # comes back, which is what the server's told too.
-                app.click("main.btnAnalog")
-                wait_for_radio(7177000, "PKTUSB", "Radio after switching back to digital")
-                app.wait_until(lambda: CALLSIGN_OF_FREEDV in viewer.callsigns(), timeout=20,
-                               description="FreeDV to be listed again")
-                viewer.wait_for_event("freq_change", CALLSIGN_OF_FREEDV, timeout=20,
-                                      where=lambda data: (data["freq"], data.get("sideband")) == (7177000, "USB"))
+                        def wait_for_radio(dial, mode, what):
+                            try:
+                                app.wait_until(lambda: (radio.frequency(), radio.mode()) == (dial, mode), timeout=15)
+                            except freedvtest.FreeDVError:
+                                check_equal((radio.frequency(), radio.mode()), (dial, mode), what)
+                            displayed = "%.4f" % (dial / 1000000)
+                            app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == displayed,
+                                           timeout=15, description="confirmed CAT frequency " + displayed)
 
-                stop_modem(app)
-                quit_and_check_log(app, with_hamlib=True)
-        finally:
-            radio.__exit__(None, None, None)
+                        app.activate_row(LIST, (CALLSIGN, "K1ABC"))
+                        wait_for_radio(frequency, digital, "Radio after following K1ABC")
+                        # Confirmed analog readback must not discard the
+                        # station anchor; a second full round trip proves it.
+                        for cycle in range(2):
+                            app.click("main.btnAnalog")
+                            wait_for_radio(analog_frequency, analog, "Radio in analog")
+                            app.wait_until(lambda: CALLSIGN_OF_FREEDV not in viewer.callsigns(), timeout=20,
+                                           description="FreeDV hidden while analog")
+                            app.click("main.btnAnalog")
+                            wait_for_radio(frequency, digital, "Radio restored to digital")
+                            app.wait_until(lambda: CALLSIGN_OF_FREEDV in viewer.callsigns(), timeout=20,
+                                           description="FreeDV listed again")
+                            expected_sideband = "LSB" if digital == "PKTLSB" else "USB"
+                            viewer.wait_for_event("freq_change", CALLSIGN_OF_FREEDV, timeout=20,
+                                                  where=lambda data: (data["freq"], data.get("sideband")) ==
+                                                  (frequency, expected_sideband))
+
+                        # A deliberate new QSY still forgets the station anchor;
+                        # an explicit digital preference remains authoritative.
+                        app.set_value("main.cboReportFrequency", "14.2400")
+                        wait_for_radio(14240000, "PKTLSB" if preference else "PKTUSB", "Radio after manual QSY")
+                        stop_modem(app)
+                        quit_and_check_log(app, with_hamlib=True)
+                finally:
+                    radio.__exit__(None, None, None)
 
 
 SCENARIOS = {
@@ -3663,6 +3685,7 @@ SCENARIOS = {
     "sideband_manual": test_sideband_manual,
     "sideband_analog": test_sideband_analog,
     "sideband_follow_analog": test_sideband_follow_analog,
+    "sideband_boundary_analog": test_sideband_boundary_analog,
 }
 
 

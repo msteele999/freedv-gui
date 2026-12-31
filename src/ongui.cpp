@@ -523,6 +523,11 @@ void MainFrame::onFrequencyModeChange_(IRigFrequencyController* source, uint64_t
             newFreq, wxGetApp().followedSidebandAt(newFreq),
             wxGetApp().appConfiguration.rigControlConfiguration.hamlibUseAnalogModes, g_analog,
             wxGetApp().appConfiguration.getRadioSideband());
+        if (g_analog && newFreq == wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency.get())
+        {
+            auto retained = wxGetApp().analogSidebandTransition.mode(activeRig, newFreq);
+            if (retained != IRigFrequencyController::UNKNOWN) expectedMode = retained;
+        }
         bool isSidebandMode =
             mode == IRigFrequencyController::USB || mode == IRigFrequencyController::DIGU ||
             mode == IRigFrequencyController::LSB || mode == IRigFrequencyController::DIGL;
@@ -546,6 +551,7 @@ void MainFrame::onFrequencyModeChange_(IRigFrequencyController* source, uint64_t
         auto rigController = snapshotRigFrequencyController();
         bool staleFrequency = rigController != nullptr &&
             rigController->isFrequencyChangePending(freq);
+        wxGetApp().analogSidebandTransition.observe(activeRig, newFreq, mode, staleFrequency);
         if (!suppressFreqModeUpdates_ && !staleFrequency && (
             !wxGetApp().appConfiguration.reportingConfiguration.reportingEnabled ||
             !wxGetApp().appConfiguration.reportingConfiguration.manualFrequencyReporting))
@@ -1998,6 +2004,31 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
     if (lsbOverride && (g_tx.load(std::memory_order_acquire) || txChangeoverOccurring_ || m_btnTogTune->GetValue()))
         return;
     auto oldMode = getCurrentMode_();
+    auto rigController = snapshotRigFrequencyController();
+    const bool enteringAnalog = !g_analog.load(std::memory_order_relaxed);
+    auto& reportingFrequency = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency;
+    auto currentMode = GetModeForSideband(reportingFrequency,
+        wxGetApp().followedSidebandAt(reportingFrequency),
+        wxGetApp().appConfiguration.rigControlConfiguration.hamlibUseAnalogModes,
+        enteringAnalog, wxGetApp().appConfiguration.getRadioSideband());
+    const bool controlMode = rigController != nullptr && reportingFrequency > 0 &&
+        wxGetApp().appConfiguration.rigControlConfiguration.hamlibEnableFreqModeChanges;
+    // If an old transition was invalidated, use only fresh real readback,
+    // never infer the old analog polarity from a potentially shifted dial.
+    if (!enteringAnalog && controlMode)
+    {
+        oldMode = wxGetApp().analogSidebandTransition.mode(rigController, reportingFrequency);
+        if (oldMode == IRigFrequencyController::UNKNOWN) oldMode = rigController->getConfirmedMode();
+    }
+    uint64_t compensated = reportingFrequency;
+    if (controlMode && !AnalogSidebandTransition::compensate(reportingFrequency, oldMode, currentMode, compensated))
+    {
+        wxGetApp().analogSidebandTransition.clear();
+        wxMessageBox(_("Cannot switch sideband: confirm the radio mode and a valid compensated frequency first."),
+                     _("Radio control"), wxOK | wxICON_ERROR, this);
+        return;
+    }
+    wxGetApp().analogSidebandTransition.clear();
 
     if (g_analog.load(std::memory_order_relaxed) == 0) {
         g_analog.store(1, std::memory_order_relaxed);
@@ -2023,32 +2054,17 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
         }
     }
     
-    auto rigController = snapshotRigFrequencyController();
-    if (rigController != nullptr &&
-        wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency > 0 &&
-        wxGetApp().appConfiguration.rigControlConfiguration.hamlibEnableFreqModeChanges)
+    if (controlMode)
     {
-        // Request mode change on the radio side
-        auto currentMode = getCurrentMode_();
-
-        // The shift keeps the stretch of band the radio was hearing when the
-        // switch changes sideband: USB (and DIGU) hear above the dial, LSB
-        // (and DIGL) below.
-        constexpr int LSB_USB_FREQ_SHIFT_HZ = 3000;
-        bool wasLowerSideband = IsLowerSidebandMode(oldMode);
-        bool isLowerSideband = IsLowerSidebandMode(currentMode);
-        if (wasLowerSideband != isLowerSideband)
+        const bool frequencyChanges = compensated != reportingFrequency.get();
+        if (frequencyChanges)
         {
-            auto& reportingFrequency = wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency;
             // Move the station-follow anchor with this intentional passband
             // shift. Confirmed CAT readback at the shifted dial must not
             // forget the digital sideband needed when returning from analog.
             const auto followedSideband = wxGetApp().followedSidebandAt(reportingFrequency);
-            reportingFrequency = isLowerSideband
-                ? reportingFrequency + LSB_USB_FREQ_SHIFT_HZ
-                : reportingFrequency - LSB_USB_FREQ_SHIFT_HZ;
+            reportingFrequency = compensated;
             wxGetApp().followSideband(reportingFrequency, followedSideband);
-            rigController->setFrequency(reportingFrequency);
 
             if (!g_analog)
             {
@@ -2064,6 +2080,9 @@ void MainFrame::OnTogBtnAnalogClick (wxCommandEvent& event)
             }
         }
 
+        if (enteringAnalog)
+            wxGetApp().analogSidebandTransition.begin(rigController, reportingFrequency, currentMode);
+        if (frequencyChanges) rigController->setFrequency(reportingFrequency);
         rigController->setMode(currentMode, lsbOverride || IsLowerRadioSideband(currentMode));
     }
 
@@ -2281,6 +2300,7 @@ void MainFrame::OnChangeReportFrequency( wxCommandEvent& )
 
     if (entryUsable && freqStr != oldFreqString)
     {
+        wxGetApp().analogSidebandTransition.clear();
         log_info("Request frequency change to %" PRIu64 " Hz", wxGetApp().appConfiguration.reportingConfiguration.reportingFrequency.get());
 
         // Somewhere other than the station whose sideband FreeDV went to:

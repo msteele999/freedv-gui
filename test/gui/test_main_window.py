@@ -3432,14 +3432,23 @@ def test_radio_sideband_session_lock():
                         else:
                             raise AssertionError("Sideband selection allowed during session")
                         check(app.get("main.radioSidebandLsb")["value"], "Locked preference changed")
+                    def analog_locked():
+                        before = label(app, "main.btnAnalog")
+                        try:
+                            app.click("main.btnAnalog")
+                        except freedvtest.FreeDVError as error:
+                            check("disabled" in str(error), "Unexpected analog guard error")
+                        check_equal(label(app, "main.btnAnalog"), before, "Analog switched during TX/Tune")
                     locked()
                     app.click("main.btnPTT")
                     wait_for_transmit(app)
                     locked()
+                    analog_locked()
                     app.click("main.btnPTT")
                     wait_for_transmit(app, False)
                     app.click("main.btnTune")
                     locked()
+                    analog_locked()
                     app.click("main.btnTune")
                     stop_modem(app)
                     app.wait_until(lambda: app.get("main.radioSidebandDefault")["enabled"],
@@ -3474,18 +3483,19 @@ def test_radio_sideband_cat():
                         mode_is(digital)
                         app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == "7.1770",
                                        description="restored digital dial")
-                        # At 20m the override changes sidebands for analog voice,
-                        # but the operator alone chooses the dial frequency.
+                        # Forced digital LSB becomes analog USB on 20m: move
+                        # down 3 kHz, then back up on return to digital.
                         app.set_value("main.cboReportFrequency", "14.2360")
                         mode_is(digital)
                         app.click("main.btnAnalog")
                         mode_is("USB")
                         app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] ==
-                                       "14.2360", description="20m analog dial unchanged")
+                                       ("14.2330" if sideband else "14.2360"),
+                                       description="20m polarity compensation")
                         app.click("main.btnAnalog")
                         mode_is(digital)
                         app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == "14.2360",
-                                       description="20m digital dial unchanged")
+                                       description="20m digital dial restored")
                         stop_modem(app)
                         app.wait_until(lambda: label(app, "main.textRadioSidebandMode") == "Unknown",
                                        description="disconnected CAT status")

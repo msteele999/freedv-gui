@@ -686,6 +686,13 @@ def test_sideband_frequency_only():
                 else:
                     check_equal(radio.frequency(), 14236000, "Disabled CAT frequency changed")
                 check_equal(radio.mode(), "USB", "Sideband preference changed mode")
+                # Analog transitions cannot acquire mode-control authority or
+                # apply passband offsets in frequency-only/disabled CAT mode.
+                before = radio.frequency()
+                for unused in range(2):
+                    app.click("main.btnAnalog")
+                    check_equal(radio.mode(), "USB", "Analog changed frequency-only radio mode")
+                    check_equal(radio.frequency(), before, "Analog shifted a frequency-only dial")
                 stop_modem(app)
                 quit_and_check_log(app)
 

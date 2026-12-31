@@ -69,6 +69,10 @@ public:
         return transmitActive_.load(std::memory_order_acquire);
     }
 
+    // Separate from notification latches: even a suppressed repeated CAT
+    // failure invalidates a GUI transition that depended on successful commands.
+    uint64_t controlFailureGeneration() const { return controlFailures_.load(std::memory_order_acquire); }
+
     Mode getConfirmedMode() const
     {
         // A previously successful poll is not indefinite confirmation after
@@ -103,6 +107,11 @@ public:
 
 protected:
     IRigFrequencyController() = default;
+    void noteControlFailure_()
+    {
+        noteModeReadback_(UNKNOWN);
+        controlFailures_.fetch_add(1, std::memory_order_acq_rel);
+    }
 
     void noteModeReadback_(Mode mode)
     {
@@ -126,6 +135,7 @@ private:
             std::chrono::steady_clock::now().time_since_epoch()).count();
     }
 
+    std::atomic<uint64_t> controlFailures_{0};
     std::atomic<uint64_t> requestedFrequency_{0};
     std::atomic<int64_t> requestedAtMs_{0};
     std::atomic<bool> transmitActive_{false};

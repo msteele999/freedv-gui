@@ -28,9 +28,12 @@ echo "Bundle dependencies..."
 if test -f linuxdeploy-${MACH_ARCH}.AppImage; then
   echo "linuxdeploy exists"
 else
-    wget -c "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
     wget https://github.com/linuxdeploy/linuxdeploy/releases/latest/download/linuxdeploy-${MACH_ARCH}.AppImage
-    chmod +x linuxdeploy-${MACH_ARCH}.AppImage linuxdeploy-plugin-gtk.sh
+    chmod +x linuxdeploy-${MACH_ARCH}.AppImage
+fi
+if [ ! -f linuxdeploy-plugin-gtk.sh ]; then
+    wget -c "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
+    chmod +x linuxdeploy-plugin-gtk.sh
 fi
 # The AppImage is made with appimagetool itself rather than linuxdeploy's
 # --output appimage, as that would bundle again the libraries split-gtk.sh
@@ -101,7 +104,24 @@ fi
 # find it usable: if not, the check's gone wrong, and would never choose the
 # system's GTK anywhere.
 echo "Checking the build machine's GTK as the AppImage would:"
-"$APPDIR/usr/bin/host-gtk-check" "$APPDIR/usr/share/freedv-appimage"
+env -u LD_LIBRARY_PATH -u LD_PRELOAD "$APPDIR/usr/bin/host-gtk-check" "$APPDIR/usr/share/freedv-appimage"
+
+# Verify linked dependencies after the split, with the same isolated library
+# roots as AppRun. Dynamically loaded GTK modules still need runtime tests.
+for gtk in system bundled; do
+    GTK_CLOSURE_LIBRARY_PATH="$(realpath "$APPDIR")/usr/lib"
+    if [ "$gtk" = bundled ]; then
+        GTK_CLOSURE_LIBRARY_PATH="$(realpath "$APPDIR")/usr/lib/fallback:$GTK_CLOSURE_LIBRARY_PATH"
+    fi
+    if ! GTK_CLOSURE="$(env -u LD_PRELOAD LD_LIBRARY_PATH="$GTK_CLOSURE_LIBRARY_PATH" ldd "$APPDIR/usr/bin/freedv" 2>&1)"; then
+        echo "Failed to inspect $gtk GTK dependency closure: $GTK_CLOSURE"
+        exit 1
+    fi
+    if grep -q 'not found' <<< "$GTK_CLOSURE"; then
+        echo "Incomplete $gtk GTK dependency closure: $GTK_CLOSURE"
+        exit 1
+    fi
+done
 
 # The icon shown for the AppImage itself.
 if [ ! -e "$APPDIR/.DirIcon" ]; then

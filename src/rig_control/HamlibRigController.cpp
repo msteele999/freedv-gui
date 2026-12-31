@@ -701,6 +701,7 @@ void HamlibRigController::connectImpl_()
 
 void HamlibRigController::disconnectImpl_()
 {
+    noteControlFailure_();
     noteModeReadback_(UNKNOWN);
     diglUnsupported_ = false;
     diglFallbackRequested_ = false;
@@ -773,6 +774,7 @@ void HamlibRigController::pttImpl_(bool state)
     {
         log_debug("rig_set_ptt: error = %s ", rigerror(result));
         
+        noteControlFailure_();
         if (!errorEncountered_)
         {
             std::string errMsg = "Cannot set PTT: " + std::string(HAMLIB_FRIENDLY_ERROR_FN(result));
@@ -824,6 +826,7 @@ void HamlibRigController::setFrequencyImpl_(uint64_t frequencyHz)
             // as it'll fail on some radios.
             log_debug("rig_set_ptt: error = %s ", rigerror(result));
 
+            noteControlFailure_();
             if (!errorEncountered_)
             {
                 std::string errMsg = std::string("Could not disable PTT prior to frequency change: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
@@ -848,6 +851,7 @@ void HamlibRigController::setFrequencyImpl_(uint64_t frequencyHz)
             // as it'll fail on some radios.
             log_debug("rig_set_ptt: error = %s ", rigerror(result));
             
+            noteControlFailure_();
             if (!errorEncountered_)
             {
                 std::string errMsg = std::string("Could not enable PTT after frequency change: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
@@ -860,7 +864,12 @@ void HamlibRigController::setFrequencyImpl_(uint64_t frequencyHz)
 
 void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool receiveOnly)
 {
-    if (freqOnly_ || (receiveOnly && (pttSet_ || isTransmitActive()))) return;
+    if (freqOnly_) return;
+    if (receiveOnly && (pttSet_ || isTransmitActive()))
+    {
+        noteControlFailure_(); // canceled request cannot confirm a transition
+        return;
+    }
     rmode_t hamlibMode;
     
     switch (mode)
@@ -887,6 +896,7 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool 
             hamlibMode = RIG_MODE_AM;
             break;
         default:
+            noteControlFailure_();
             onRigError(this, "Cannot set mode: mode not recognized");
             return;
     }
@@ -910,6 +920,7 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool 
             // as it'll fail on some radios.
             log_debug("rig_set_ptt: error = %s ", rigerror(result));
             
+            noteControlFailure_();
             if (!errorEncountered_)
             {
                 std::string errMsg = std::string("Could not disable PTT prior to mode change: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
@@ -934,6 +945,7 @@ void HamlibRigController::setModeImpl_(IRigFrequencyController::Mode mode, bool 
             // as it'll fail on some radios.
             log_debug("rig_set_ptt: error = %s ", rigerror(result));
             
+            noteControlFailure_();
             if (!errorEncountered_)
             {
                 std::string errMsg = std::string("Could not enable PTT after mode change: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
@@ -973,6 +985,7 @@ modeAttempt:
     rig_set_cache_timeout_ms(tmpRig, HAMLIB_CACHE_MODE, cacheTimeout);
     if (result != RIG_OK && currVfo == RIG_VFO_CURR)
     {
+        noteControlFailure_();
         noteModeReadback_(UNKNOWN);
         log_debug("rig_get_mode: error = %s ", rigerror(result));
         getFreqModeErrorCount_++;
@@ -998,6 +1011,7 @@ freqAttempt:
         result = rig_get_freq(tmpRig, currVfo, &freq);
         if (result != RIG_OK && currVfo == RIG_VFO_CURR)
         {
+            noteControlFailure_();
             noteModeReadback_(UNKNOWN);
             log_debug("rig_get_freq: error = %s ", rigerror(result));
             
@@ -1156,6 +1170,7 @@ freqAttempt:
     {
         log_debug("rig_set_freq: error = %s ", rigerror(result));
         
+        noteControlFailure_();
         if (!errorEncountered_)
         {
             std::string errMsg = std::string("Could not set current frequency: ") + HAMLIB_FRIENDLY_ERROR_FN(result);
@@ -1232,6 +1247,7 @@ modeAttempt:
         log_debug("rig_set_mode: error = %s ", rigerror(result));
         diglFallbackRequested_ = false;
         
+        noteControlFailure_();
         if (!errorEncountered_)
         {
             std::string errMsg = std::string("Could not set mode frequency: ") + HAMLIB_FRIENDLY_ERROR_FN(result);

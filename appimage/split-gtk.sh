@@ -20,6 +20,8 @@
 # libraries will do (the libraries and symbols FreeDV needs from them, and
 # the GTK and GLib versions FreeDV was built with), and builds it.
 
+set -eo pipefail
+
 APPDIR="$(realpath "$1")"
 SCRIPTDIR="$(dirname "$(realpath "$0")")"
 LIBDIR="$APPDIR/usr/lib"
@@ -59,6 +61,20 @@ for path in "$LIBDIR"/lib*.so*; do
     fi
     mv "$path" "$FALLBACK/"
 done
+
+# Moving a relative library chain together preserves it; absolute or
+# directory-relative links must not silently become broken or escape AppDir.
+find "$LIBDIR" -type l -print0 > "$SHAREDIR/symlinks.tmp"
+while IFS= read -r -d '' link; do
+    resolved="$(realpath -e "$link")" || {
+        echo "split-gtk.sh: broken library symlink: $link"; exit 1;
+    }
+    case "$resolved" in
+        "$APPDIR"/*) ;;
+        *) echo "split-gtk.sh: external library symlink: $link -> $resolved"; exit 1;;
+    esac
+done < "$SHAREDIR/symlinks.tmp"
+rm "$SHAREDIR/symlinks.tmp"
 
 # The hook: run by AppRun.sh, when the bundled GTK is used, rather than by
 # linuxdeploy's AppRun every time.
@@ -104,10 +120,13 @@ grep -qx "libgtk-3.so.0" "$SHAREDIR/host-libs.txt" || { echo "split-gtk.sh: Free
 mv "$SHAREDIR/host-libs.tmp" "$SHAREDIR/host-libs.txt"
 grep -q "^gtk_" "$SHAREDIR/host-symbols.txt" || { echo "split-gtk.sh: no GTK symbols found that FreeDV uses"; exit 1; }
 
+# Assign separately so a failed pkg-config command cannot be hidden by echo.
 # The versions it was built with (the system's mustn't be older).
+GTK_VERSION="$(pkg-config --modversion gtk+-3.0)"
+GLIB_VERSION="$(pkg-config --modversion glib-2.0)"
 {
-    echo "gtk $(pkg-config --modversion gtk+-3.0)"
-    echo "glib $(pkg-config --modversion glib-2.0)"
+    echo "gtk $GTK_VERSION"
+    echo "glib $GLIB_VERSION"
 } > "$SHAREDIR/min-versions.txt"
 
 ${CC:-cc} -O2 -Wall -o "$APPDIR/usr/bin/host-gtk-check" "$SCRIPTDIR/host-gtk-check.c" -ldl
