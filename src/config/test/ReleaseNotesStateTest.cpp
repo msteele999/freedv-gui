@@ -26,7 +26,7 @@ bool embeddedNotesNeedNoExternalFiles()
     const std::string content(reinterpret_cast<const char*>(resource.data), resource.size);
     const std::string title = "# What's New in FreeDV W2MWS." + std::to_string(FREEDV_W2MWS_RELEASE_NUMBER) + "\n";
     return content.compare(0, title.size(), title) == 0 &&
-        content.find("FreeDV 3.0.0, with Both RADE Modes") != std::string::npos &&
+        content.find("FreeDV 3.0.1, with Both RADE Modes") != std::string::npos &&
         content.find("Back up your configuration") != std::string::npos;
 }
 bool startupPolicy()

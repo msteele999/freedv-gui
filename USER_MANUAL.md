@@ -5,10 +5,29 @@ macOS for running FreeDV on a desktop PC or laptop.
 
 This is a live document.  Notes on new FreeDV features are being added as they are developed. 
 
-## W2MWS.27 production-versioned client (unreleased)
+## Current .28 operating changes
 
-This manual describes preparation of `3.0.0-W2MWS.27`, following the published
-unified W2MWS.26 client with both RADEV1 and RADEV2. It is not a published .27 release
+Analog/Digital switching compensates the 3 kHz USB/LSB offset using the actual
+analog polarity, including forced digital LSB. Saved frequencies are not
+migrated. Existing CAT readback, QSY, sideband and TX/Tune safeguards still apply.
+
+Reporter can display server-supplied containing-mode information alongside the
+station waveform; this does not make the waveforms interoperable. Sorting and
+filters use the displayed mode, while hiding a row preserves Watchlist membership.
+
+Linux AppImages automatically select compatible system GTK or fall back to their
+bundled GTK. To request the bundled stack, launch with
+`FREEDV_APPIMAGE_GTK=bundled ./FreeDV-W2MWS.28-linux-x86_64.AppImage`
+(substitute the arm64 filename on ARM64). Do not add global library-path overrides.
+
+Upstream audio-device corrections include handling an absent default device;
+they are not a claim of recovery from USB endpoint invalidation. See the .28
+changelog for dependency and release validation changes.
+
+## W2MWS.28 production-versioned client (unreleased)
+
+This manual describes preparation of `3.0.1-W2MWS.28`, following the published
+unified W2MWS.27 client with both RADEV1 and RADEV2. It is not a published .28 release
 or evidence of completed installer, runtime or interoperability validation.
 RADEV1 is the default for fresh configurations and missing or invalid selections;
 valid saved RADEV1 or RADEV2 selections are preserved. Choose the waveform in
@@ -19,8 +38,8 @@ The separate experimental release stream is retired for future releases; its
 published notes below remain historical. See [Multiple Configurations](#multiple-configurations)
 before upgrading or running more than one installation.
 
-W2MWS.27 follows FreeDV 3.0.0 production versioning, with tag
-`v3.0.0-W2MWS.27` and no development suffix. W2MWS remains an independent fork.
+W2MWS.28 follows FreeDV production versioning, with tag
+`v3.0.1-W2MWS.28` and no development suffix. W2MWS remains an independent fork.
 Official FreeDV removed RADEV1; W2MWS retains both waveforms. Product,
 installation and configuration identities are unchanged. Backend and RADE
 2.0.0 provide the voice pipelines and official V2 text processing; a licensed
@@ -1157,7 +1176,7 @@ commands retain the Pandoc/LaTeX rendering options in
 ```sh
 git_hash=$(git rev-parse --short HEAD)
 manual_date=$(date "+%b %d %Y")
-manual_title="FreeDV User Manual 3.0.0-W2MWS.27 (Unreleased)"
+manual_title="FreeDV User Manual 3.0.1-W2MWS.28 (Unreleased)"
 pandoc USER_MANUAL.md -o USER_MANUAL.pdf -fmarkdown-implicit_figures \
   --from=markdown -V geometry:margin=1in --toc --highlight-style=espresso \
   --number-sections \
@@ -1183,7 +1202,48 @@ LDPC | Low Density Parity Check Codes - a family of powerful FEC codes
 
 # Release Notes
 
-## W2MWS .27 (Unreleased)
+## W2MWS .28 (Unreleased)
+
+Target tag: `v3.0.1-W2MWS.28`. Application version: `3.0.1-W2MWS.28`.
+Upstream master is integrated through `f97e5c2340f5d611c02c179487ec73ef27a4f8fb`.
+This fork's production identity does not imply an official upstream 3.0.1 release.
+
+- Analog/Digital switching compensates the 3 kHz offset in both directions using
+  actual analog USB/LSB polarity, including forced digital LSB. Transition state
+  preserves reversible switching across band-policy boundaries and is invalidated
+  after manual QSY, controller replacement or failed CAT operations. Existing
+  TX/Tune guards, followed-station anchors, frequency-only QSY and DIG-L fallback
+  remain. This is not automatic migration of saved frequencies or a new frequency
+  display convention.
+- Reporter displays containing-mode metadata alongside the station's RADE waveform
+  when supplied by the server. Carrier-only arrival, replacement and clearing are
+  handled without changing the modem identity. Sorting and filtering use the
+  displayed mode; Watchlist membership is retained when a filter hides a row.
+- Linux AppImages choose compatible host GTK automatically, with bundled GTK as
+  fallback. Set `FREEDV_APPIMAGE_GTK=bundled` to request the bundled stack explicitly.
+  Both architectures require verification of automatic host selection, forced
+  bundled selection and automatic fallback on a system without GTK.
+- Integrate upstream audio-device handling corrections, including handling an
+  absent default audio device. This does not establish USB endpoint recovery or
+  resolution of reported hardware-specific audio failures.
+- Update the pinned backend to `01468cc4dc58e8a07af1451ae51c0504f085f27b` while
+  retaining the RADE pin, exact RADEV1 EOO patch and legacy callsign codec.
+  Reporter test-server provenance now binds the upstream carrier-update correction.
+- Use separate Native-validator-v6 and schema 6 provenance for .28. Retain the
+  immutable .26/v4 and .27/v5 authorities and historical evidence.
+
+RADEV1 remains the default; saved RADEV1/RADEV2 selections and independent Reporter
+settings remain compatible. Both modes default to `qso.freedv.org`. The waveforms
+are not interoperable over the air. V1 retains eight-character end-of-over callsigns;
+V2 retains official text processing and compound callsigns up to 32 characters.
+Product, installation and configuration identities, themes, HiDPI, workspaces,
+Watchlist, recording, playback, voice keyer and existing CAT/TX safeguards remain.
+Decoded Speech transcription remains permanently discontinued.
+
+These are source changes, not completed .28 runtime or CI qualification. No new
+performance gain, hardware fix or platform compatibility result is claimed.
+
+## W2MWS .27 (Historical source-preparation notes)
 
 Target tag: `v3.0.0-W2MWS.27`. Application version: `3.0.0-W2MWS.27`.
 Upstream source integration includes `1911b978` and the FreeDV 3.0.0 release.

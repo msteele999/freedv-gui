@@ -1,11 +1,11 @@
 # FreeDV GUI — Enhanced Client
 
-This repository is a personal development fork of the [FreeDV GUI](https://github.com/drowe67/freedv-gui) project, focused on modernizing the user interface and exploring additional capabilities for digital voice operation.
+This repository is a personal development fork of the [FreeDV GUI](https://github.com/freedv/freedv-gui) project, focused on modernizing the user interface and exploring additional capabilities for digital voice operation.
 
-It tracks official FreeDV 3.0.0, with upstream source integrated through
-`1911b978`, while retaining W2MWS enhancements and both RADE waveforms.
+It tracks upstream FreeDV master, with source integrated through
+`f97e5c23`, while retaining W2MWS enhancements and both RADE waveforms.
 
-> **Important:** This is an independent fork and is not an official FreeDV release. For official FreeDV software, documentation, downloads, and support, visit [freedv.org](https://freedv.org/) and the [official FreeDV GUI repository](https://github.com/drowe67/freedv-gui).
+> **Important:** This is an independent fork and is not an official FreeDV release. For official FreeDV software, documentation, downloads, and support, visit [freedv.org](https://freedv.org/) and the [official FreeDV GUI repository](https://github.com/freedv/freedv-gui).
 
 ## Community & Support
 
@@ -18,8 +18,8 @@ View [release download statistics](RELEASE-STATISTICS.md).
 ## What's Different in This Fork?
 
 The primary `w2mws` branch supports RADEV1 and RADEV2 in one W2MWS client, with
-its modernized user interface, FreeDV Reporter and Callsign Watchlist. W2MWS.27
-is in **unreleased preparation**, following published W2MWS.26; build, installer
+its modernized user interface, FreeDV Reporter and Callsign Watchlist. W2MWS.28
+is in **unreleased preparation**, following published W2MWS.27; build, installer
 and runtime validation remain release gates. The dedicated experimental release stream is retired for future
 W2MWS releases. RADEV2 names a waveform, not a separate product identity.
 
@@ -83,7 +83,48 @@ The goal is to make FreeDV more comfortable to use on modern desktops without fu
 
 The `wav` directory contains test files of modulated audio that you can use to test FreeDV (see the [USER_MANUAL](USER_MANUAL.md)).
 
-## W2MWS.27 — FreeDV 3.0.0 (Unreleased)
+## W2MWS .28 (Unreleased)
+
+Target tag: `v3.0.1-W2MWS.28`. Application version: `3.0.1-W2MWS.28`.
+Upstream master is integrated through `f97e5c2340f5d611c02c179487ec73ef27a4f8fb`.
+This fork's production identity does not imply an official upstream 3.0.1 release.
+
+- Analog/Digital switching compensates the 3 kHz offset in both directions using
+  actual analog USB/LSB polarity, including forced digital LSB. Transition state
+  preserves reversible switching across band-policy boundaries and is invalidated
+  after manual QSY, controller replacement or failed CAT operations. Existing
+  TX/Tune guards, followed-station anchors, frequency-only QSY and DIG-L fallback
+  remain. This is not automatic migration of saved frequencies or a new frequency
+  display convention.
+- Reporter displays containing-mode metadata alongside the station's RADE waveform
+  when supplied by the server. Carrier-only arrival, replacement and clearing are
+  handled without changing the modem identity. Sorting and filtering use the
+  displayed mode; Watchlist membership is retained when a filter hides a row.
+- Linux AppImages choose compatible host GTK automatically, with bundled GTK as
+  fallback. Set `FREEDV_APPIMAGE_GTK=bundled` to request the bundled stack explicitly.
+  Both architectures require verification of automatic host selection, forced
+  bundled selection and automatic fallback on a system without GTK.
+- Integrate upstream audio-device handling corrections, including handling an
+  absent default audio device. This does not establish USB endpoint recovery or
+  resolution of reported hardware-specific audio failures.
+- Update the pinned backend to `01468cc4dc58e8a07af1451ae51c0504f085f27b` while
+  retaining the RADE pin, exact RADEV1 EOO patch and legacy callsign codec.
+  Reporter test-server provenance now binds the upstream carrier-update correction.
+- Use separate Native-validator-v6 and schema 6 provenance for .28. Retain the
+  immutable .26/v4 and .27/v5 authorities and historical evidence.
+
+RADEV1 remains the default; saved RADEV1/RADEV2 selections and independent Reporter
+settings remain compatible. Both modes default to `qso.freedv.org`. The waveforms
+are not interoperable over the air. V1 retains eight-character end-of-over callsigns;
+V2 retains official text processing and compound callsigns up to 32 characters.
+Product, installation and configuration identities, themes, HiDPI, workspaces,
+Watchlist, recording, playback, voice keyer and existing CAT/TX safeguards remain.
+Decoded Speech transcription remains permanently discontinued.
+
+These are source changes, not completed .28 runtime or CI qualification. No new
+performance gain, hardware fix or platform compatibility result is claimed.
+
+## W2MWS.27 — FreeDV 3.0.0 (Historical release notes)
 
 Target tag: `v3.0.0-W2MWS.27`; application version: `3.0.0-W2MWS.27`.
 This preparation does not assert a published release or completed validation.
@@ -197,7 +238,7 @@ Where practical, generally useful fixes and improvements may be suitable for con
 ### Official FreeDV Resources
 
 - [FreeDV Website](https://freedv.org/)
-- [Official FreeDV GUI Repository](https://github.com/drowe67/freedv-gui)
+- [Official FreeDV GUI Repository](https://github.com/freedv/freedv-gui)
 - [FreeDV GUI User Manual](USER_MANUAL.md)
 
 ## Building
@@ -258,7 +299,7 @@ This fork is under active development. The primary `w2mws` branch is preparing
 production-versioned, dual-mode `.27` following published `.26`. Historical
 releases and their evidence remain available; no completed validation of this
 new integration is claimed. Release production retains automatic dual-mode
-Windows/Linux CI, local universal macOS builds with Native-validator-v5,
+Windows/Linux CI, local universal macOS builds with Native-validator-v6 for .28 (historical .27 uses v5),
 approval-gated automation and draft-only assembly followed by manual publication.
 
 ## License and Attribution
