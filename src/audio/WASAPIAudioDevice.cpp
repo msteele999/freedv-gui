@@ -24,6 +24,7 @@
 #include "WASAPIRealtimeWait.h"
 
 #include <cassert>
+#include <algorithm>
 #include <sstream>
 #include <chrono>
 #include <thread>
@@ -507,6 +508,9 @@ void WASAPIAudioDevice::start()
 
         // Start render/capture thread.
         isRenderCaptureRunning_ = true;
+        captureDiagnostics_ = {};
+        log_info("AUDIO_DIAG stream=%p start direction=%d rate=%d channels=%d buffer_frames=%u",
+            static_cast<void*>(this), static_cast<int>(direction_), sampleRate_, numChannels_, bufferFrameCount_);
         renderCaptureThread_ = std::thread([this]() {
             log_info("Starting render/capture thread");
             
@@ -603,6 +607,25 @@ void WASAPIAudioDevice::stop()
             }
         }
         
+        // The producer has joined: these plain counters need no atomics or RT I/O.
+        const auto& diag = captureDiagnostics_;
+        if (diag.packets != 0)
+        {
+            log_info("AUDIO_DIAG capture stream=%p direction=%d rate=%d channels=%d buffer_frames=%u packets=%llu frames=%llu discontinuities=%llu timestamp_errors=%llu position_gaps=%llu max_qpc_delta_hns=%llu retained=%u limit=64",
+                static_cast<void*>(this), static_cast<int>(direction_), sampleRate_, numChannels_, bufferFrameCount_,
+                static_cast<unsigned long long>(diag.packets), static_cast<unsigned long long>(diag.frames),
+                static_cast<unsigned long long>(diag.discontinuities), static_cast<unsigned long long>(diag.timestampErrors),
+                static_cast<unsigned long long>(diag.positionGaps), static_cast<unsigned long long>(diag.maxQpcDeltaHns), diag.sampleCount);
+            for (unsigned int i = 0; i < diag.sampleCount; ++i)
+            {
+                const auto& packet = diag.samples[i];
+                log_info("AUDIO_DIAG packet stream=%p sequence=%llu device_frame=%llu qpc_hns=%llu frames=%u flags=0x%lx",
+                    static_cast<void*>(this), static_cast<unsigned long long>(packet.sequence), static_cast<unsigned long long>(packet.devicePosition),
+                    static_cast<unsigned long long>(packet.qpcHns), packet.frames, static_cast<unsigned long>(packet.flags));
+            }
+            captureDiagnostics_ = {}; // Destructor stop() must not emit the same stream twice.
+        }
+
         renderClient_ = nullptr;
         captureClient_ = nullptr;
 
@@ -827,13 +850,14 @@ void WASAPIAudioDevice::captureAudio_(ComPtr<IAudioCaptureClient> captureClient)
         BYTE* data = nullptr;
         UINT32 numFramesAvailable = 0;
         DWORD flags = 0;
+        UINT64 devicePosition = 0, qpcHns = 0;
 
         hr = captureClient->GetBuffer(
             &data,
             &numFramesAvailable,
             &flags,
-            nullptr,
-            nullptr);
+            &devicePosition,
+            &qpcHns);
         if (FAILED(hr))
         {
             // Note: don't call to event handler to avoid annoying the user
@@ -843,6 +867,27 @@ void WASAPIAudioDevice::captureAudio_(ComPtr<IAudioCaptureClient> captureClient)
             log_error("%s", ss.str().c_str());
             return;
         }
+
+        // Fixed-size observations only; WASAPI supplies positions without another clock call.
+        auto& diag = captureDiagnostics_;
+        ++diag.packets;
+        diag.frames += numFramesAvailable;
+        const bool timestampError = (flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) != 0;
+        const bool discontinuity = (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) != 0;
+        const bool positionGap = !timestampError && diag.previousValid &&
+            (devicePosition < diag.previousPosition || devicePosition - diag.previousPosition != diag.previousFrames);
+        if (discontinuity) ++diag.discontinuities;
+        if (timestampError) ++diag.timestampErrors;
+        if (positionGap) ++diag.positionGaps;
+        if (!timestampError && diag.previousValid && qpcHns >= diag.previousQpc)
+            diag.maxQpcDeltaHns = std::max(diag.maxQpcDeltaHns, qpcHns - diag.previousQpc);
+        if (diag.sampleCount < diag.samples.size() &&
+            (diag.packets == 1 || discontinuity || timestampError || positionGap))
+            diag.samples[diag.sampleCount++] = {diag.packets, devicePosition, qpcHns, numFramesAvailable, flags};
+        diag.previousValid = !timestampError;
+        diag.previousPosition = devicePosition;
+        diag.previousQpc = qpcHns;
+        diag.previousFrames = numFramesAvailable;
 
         if (numFramesAvailable > 0 && data != nullptr)
         {

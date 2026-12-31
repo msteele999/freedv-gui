@@ -30,6 +30,7 @@
 #include <thread>
 #include <initguid.h>
 #include <atomic>
+#include <array>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include "IAudioEngine.h"
@@ -106,6 +107,25 @@ private:
     // rather than inferring it from this. See stopRealTimeWork() for why.
     int64_t waitOvershootHns_;
     std::chrono::time_point<std::chrono::steady_clock> startTime_;
+
+    // Single capture-thread writer; reset before launch, read only after join.
+    // Never log, allocate or acquire a lock from packet instrumentation.
+    struct CaptureDiagnostics
+    {
+        struct Packet
+        {
+            UINT64 sequence, devicePosition, qpcHns;
+            UINT32 frames;
+            DWORD flags;
+        };
+        std::array<Packet, 64> samples{};
+        unsigned int sampleCount = 0;
+        UINT64 packets = 0, frames = 0, discontinuities = 0, timestampErrors = 0;
+        UINT64 positionGaps = 0, previousPosition = 0, previousQpc = 0, maxQpcDeltaHns = 0;
+        UINT32 previousFrames = 0;
+        bool previousValid = false;
+    };
+    CaptureDiagnostics captureDiagnostics_{};
 
     void renderAudio_(ComPtr<IAudioRenderClient> renderClient);
     void captureAudio_(ComPtr<IAudioCaptureClient> captureClient);

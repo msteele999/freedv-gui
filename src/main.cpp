@@ -750,6 +750,12 @@ void MainApp::UnitTest_()
         g_outfifo1_emptyWhileTransmitting.load(std::memory_order_relaxed), g_infifo1_full.load(std::memory_order_relaxed),
         g_infifo2_full.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed));
 
+    // Bounded stop-time correlation with the per-device post-join AUDIO_DIAG records.
+    log_info("AUDIO_DIAG fifo_snapshot radio_in_empty=%d mic_in_empty=%d radio_tx_out_empty=%d radio_in_full=%d mic_in_full=%d speaker_out_empty=%d",
+        g_infifo1_empty.load(std::memory_order_relaxed), g_infifo2_empty.load(std::memory_order_relaxed),
+        g_outfifo1_emptyWhileTransmitting.load(std::memory_order_relaxed), g_infifo1_full.load(std::memory_order_relaxed),
+        g_infifo2_full.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed));
+
     // Fire event to stop FreeDV
     log_info("Firing stop");
     CallAfter([this]() {

@@ -9,6 +9,8 @@
 """
 
 import os
+import hashlib
+from collections import deque
 import shutil
 import socket
 import subprocess
@@ -46,6 +48,10 @@ class Rigctld:
         self.port = None
         self._log_file = None
         self._diagnostics = []
+        self._chronology = deque(maxlen=256)
+        self._identity = "not started"
+        self._epoch = time.monotonic()
+        self._sequence = 0
 
     @property
     def address(self):
@@ -83,12 +89,25 @@ class Rigctld:
         except OSError as error:
             self._diagnostics.append("output capture unavailable: %s" % error)
             self._log_file = None
+        executable = os.path.abspath(program or find_rigctld())
+        try:
+            digest = hashlib.sha256()
+            with open(executable, "rb") as binary:
+                for block in iter(lambda: binary.read(1024 * 1024), b""):
+                    digest.update(block)
+            identity_hash = digest.hexdigest()
+        except OSError as error:
+            identity_hash = "unavailable: %s" % str(error)[:256]
+        self._identity = "executable=%r resolved=%r sha256=%s" % (
+            executable[:512], os.path.realpath(executable)[:512], identity_hash)
+        self.mark("start " + self._identity)
         self._process = subprocess.Popen(
             # (Some versions don't answer whether the radio's transmitting
             # unless told how it's keyed.)
-            [program or find_rigctld(), "-m", "1", "-P", "RIG", "-T", "127.0.0.1", "-t", str(self.port)],
+            [executable, "-m", "1", "-P", "RIG", "-T", "127.0.0.1", "-t", str(self.port)],
             stdout=self._log_file if self._log_file is not None else subprocess.DEVNULL,
             stderr=subprocess.STDOUT)
+        self.mark("started pid=%s utc=%s" % (self._process.pid, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
         deadline = time.monotonic() + 15
         while True:
             try:
@@ -132,9 +151,15 @@ class Rigctld:
                 self._log_file = None
         self._diagnostics = self._diagnostics[-8:]
 
+    def mark(self, description):
+        """Bounded test-thread chronology; no child pipe or extra CAT requests."""
+        self._sequence += 1
+        self._chronology.append("seq=%d monotonic_ms=%d %s" % (
+            self._sequence, int((time.monotonic() - self._epoch) * 1000), description[:512]))
+
     def _print_diagnostics(self):
         print("----- rigctld failure diagnostics -----\n%s\n-------------------------" %
-              "\n".join(self._diagnostics), file=sys.stderr, flush=True)
+              "\n".join([self._identity] + self._diagnostics + list(self._chronology)), file=sys.stderr, flush=True)
 
     def __exit__(self, exc_type, exc_value, traceback):
         try:
@@ -157,11 +182,19 @@ class Rigctld:
         # stand-in radio takes its time over each question).
         for attempt in range(5):
             try:
-                return self._command(text)
-            except (OSError, _NoReply):
+                self.mark("command attempt=%d request=%r" % (attempt + 1, text[:128]))
+                reply = self._command(text)
+                self.mark("reply %r" % str(reply)[:256])
+                return reply
+            except (OSError, _NoReply) as error:
+                self.mark("command error=%r child_exit=%r" % (str(error)[:256],
+                          self._process.poll() if self._process is not None else None))
                 if attempt == 4:
                     raise
                 time.sleep(0.3)
+            except RigctldError as error:
+                self.mark("protocol error=%r" % str(error)[:256])
+                raise  # No new retry for deterministic protocol errors.
 
     def _command(self, text):
         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as connection:

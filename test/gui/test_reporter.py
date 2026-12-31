@@ -3636,6 +3636,8 @@ def _check_sideband_analog_cases(cases):
                 require_sidebands(viewer, "K1ABC")
                 radio = start_radio()
                 try:
+                    radio.mark("case protocol=%s frequency=%s preference=%s digital=%s analog=%s/%s" % (
+                        protocol, frequency, preference, digital, analog_frequency, analog))
                     radio.set_frequency(14236000)
                     settings = radio_settings(server, radio)
                     settings.update({"/Reporting/Frequency": frequency,
@@ -3654,6 +3656,7 @@ def _check_sideband_analog_cases(cases):
                                 app.wait_until(lambda: (radio.frequency(), radio.mode()) == (dial, mode), timeout=15)
                             except freedvtest.FreeDVError:
                                 check_equal((radio.frequency(), radio.mode()), (dial, mode), what)
+                            radio.mark("confirmed dial=%s mode=%s" % (dial, mode))
                             displayed = "%.4f" % (dial / 1000000)
                             app.wait_until(lambda: app.get("main.cboReportFrequency")["value"] == displayed,
                                            timeout=15, description="confirmed CAT frequency " + displayed)
@@ -3663,10 +3666,12 @@ def _check_sideband_analog_cases(cases):
                         # Confirmed analog readback must not discard the
                         # station anchor; a second full round trip proves it.
                         for cycle in range(2):
+                            radio.mark("cycle=%s before Analog click" % cycle)
                             app.click("main.btnAnalog")
                             wait_for_radio(analog_frequency, analog, "Radio in analog")
                             app.wait_until(lambda: CALLSIGN_OF_FREEDV not in viewer.callsigns(), timeout=20,
                                            description="FreeDV hidden while analog")
+                            radio.mark("cycle=%s before Digital click" % cycle)
                             app.click("main.btnAnalog")
                             wait_for_radio(frequency, digital, "Radio restored to digital")
                             app.wait_until(lambda: CALLSIGN_OF_FREEDV in viewer.callsigns(), timeout=20,
@@ -3683,7 +3688,7 @@ def _check_sideband_analog_cases(cases):
                         stop_modem(app)
                         quit_and_check_log(app, with_hamlib=True)
                 finally:
-                    radio.__exit__(None, None, None)
+                    radio.__exit__(*sys.exc_info())
 
 
 SCENARIOS = {
