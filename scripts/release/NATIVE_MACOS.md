@@ -1,42 +1,67 @@
 # Native macOS release orchestration
 
-## Production .27 contract (Phase 27E)
+## Production .28 contract (Phase 28E)
 
-Production tags `v3.0.0-W2MWS.27` and application version `3.0.0-W2MWS.27`
-use Native-validator-v5, schema/profile `w2mws-local-macos-release-v5`.
-The approved validator content is SHA256 `8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad`.
-Install the complete separate Native-validator-v5 directory; retain v4 unchanged
-for historical `.26` development-tag evidence. The profile cannot be selected by
-renaming an old manifest. Historical examples below remain historical instructions.
+The reviewed profile is exactly `v3.0.1-W2MWS.28`, application
+`3.0.1-W2MWS.28`, macOS build `3.0.28` / short version `3.0.1`, and Windows
+numeric version `3.0.1.0`. Product, installer, bundle (`org.freedv.w2mws`) and
+configuration identities are unchanged. No unofficial-build expiration is enabled.
 
-Both source and release tag must identify the exact candidate. Backend base
-`43761e38920012c790c4941e39e1b0b2a2cefd59`, approved EOO patch
-`37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a`,
-and both RADE source checkouts at `9d7a950dd6139d3a054a57a98aa19fae52471f6c`
-are mandatory. Patched backend provenance is explicit; no general source exclusion
-or claim of pristine backend state is permitted. Fresh mode-bound CI references
-must use this production profile. Historical artifacts are never relabeled.
+Use the complete separate **Native-validator-v6** distribution. Approved script
+SHA256: `055d84a691b2a205cb1ab61cc1f7f474126cc8ea9c3b980b197aa85cd737effa`.
+The local manifest schema is 6 and its profile is
+`w2mws-local-macos-release-v6`. Assembly/revalidation provenance uses schema 6
+for .28; historical envelope/schema and acceptance rules remain unchanged.
+The corrected v5 script (`8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad`)
+remains the .27 authority; unchanged v4
+(`daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01`)
+remains the .26 authority. Keep both historical distributions. Never relabel an
+old build, manifest, reference artifact or runtime report.
 
-Use the existing commands/approval boundaries with `--release-number 27` and
-`--validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v5"`.
-Select a reviewed committed automation revision containing this profile and exact
-checksum. Xcode 16.4, explicit SDK 15.5 and deployment target 11.0 remain mandatory.
-The orchestrator automatically derives the production tag/version and schema.
-Canonical five installer names, full payload verification, metadata-only historical
-inspection, bounded GET retries, manual attestation, resume/reconciliation and
-draft-only assembly are unchanged. Never dispatch against unreviewed automation.
+The v6 backend base is `01468cc4dc58e8a07af1451ae51c0504f085f27b` with EOO patch
+SHA256 `37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a`.
+The exact two reviewed postimages and complete selected-backend record are
+verified on initial collection and final revalidation. Other pinned checkouts
+remain pristine. Both RADE populations retain
+`9d7a950dd6139d3a054a57a98aa19fae52471f6c`; RNNoise and archive identities are
+unchanged. Do not reset an existing build cache: use a dedicated fresh .28 workspace.
 
-This is source preparation, not native integration evidence. Phase 27F reconciles
-documentation and executes lightweight regressions; consult its review results
-for any failures. Application compilation, both-mode runtime testing, complete CI
-and fresh native validation remain delivery gates.
+Reporter test-server provenance binds
+`d4f77fb0a125425d7fcd8d592ac2c4764e87f511` and the candidate's exact test recipe.
+This is test-protocol provenance, not a claim that the native build populated or
+ran that server. Full Linux verification additionally requires
+`check-appimage-gtk (ubuntu-24.04)` and `(ubuntu-24.04-arm)`, each passing:
+
+- System with GTK, chosen automatically.
+- System with GTK, bundled GTK chosen with FREEDV_APPIMAGE_GTK.
+- System without GTK, chosen automatically.
+
+Both waveform matrices, candidate-bound mode references, artifact digests,
+applicable PGO/sanitizer gates, and immutable tag/draft/asset protections remain.
+Historical metadata inspection still downloads no payloads and establishes no
+production eligibility. Production preflight and assembly verify payloads fully.
+The candidate, tag, CI sources and native build must identify the same exact commit;
+trusted automation and explicitly reviewed assembler revisions are recorded separately.
+
+Use `--release-number 28` and
+`--validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v6"` with
+reviewed committed automation containing this exact checksum. Keep Xcode 16.4,
+explicit SDKROOT/CMAKE_OSX_SYSROOT for SDK 15.5, deployment target 11.0,
+universal x86_64/arm64 Release, native audio, ad hoc signing and disabled
+PGO/LTO/sanitizers/ccache. Preserve the build/package log, manually perform all
+12 runtime checks for both modes, then run fresh validation. Nothing here
+asserts a successful build, regression run or native validation of .28.
+
+Phase 28F owns release notes and Markdown/HTML/PDF reconciliation and authorized
+lightweight regression execution. Full application CI and native validation
+remain later gates. No release delivery is authorized by this source preparation.
 
 
 Build/resume stops at human runtime testing. Separate explicit commands record
 human attestation, execute the selected approved external native validator, stage an
 unpublished draft and request assembler dispatch. It never publishes a release.
-The external v5 validator is authoritative for .27; unchanged v4 remains
-authoritative for historical .26. Mocked tests are not
+The external v6 validator is authoritative for .28; unchanged v5 and v4 remain
+authoritative for historical .27 and .26 respectively. Mocked tests are not
 native validation or runtime testing.
 
 ## Prerequisites
@@ -126,14 +151,14 @@ Example for a future reviewed release; substitute actual values and paths:
 
 ```bash
 python3 -B scripts/release/native_macos_release.py prepare \
-  --release-number 27 --candidate FULL_CANDIDATE_COMMIT \
+  --release-number 28 --candidate FULL_CANDIDATE_COMMIT \
   --windows-run-id WINDOWS_RUN --linux-run-id LINUX_RUN \
   --automation-revision FULL_REVIEWED_AUTOMATION_COMMIT \
   --source "$HOME/Dev/FreeDV-W2MWS" \
-  --workspace "$HOME/Dev/FreeDV-Release-Artifacts/W2MWS.27-build" \
+  --workspace "$HOME/Dev/FreeDV-Release-Artifacts/W2MWS.28-build" \
   --packaging-env "$HOME/Dev/release-packaging-venv" \
   --dylibbundler "$HOME/Dev/FreeDV-W2MWS/macdylibbundler/dylibbundler" \
-  --validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v5"
+  --validator-dir "$HOME/Dev/FreeDV-Release-Artifacts/Native-validator-v6"
 
 python3 -B scripts/release/native_macos_release.py status --workspace /absolute/workspace
 python3 -B scripts/release/native_macos_release.py resume --workspace /absolute/workspace
@@ -227,8 +252,8 @@ success never implies runtime success. A changed DMG invalidates attestation
 and every dependent stage, and also fails the retained packaging checkpoint.
 Preserve and investigate that workspace rather than replacing its artifacts.
 
-Validation for production .27 requires the exact external v5 `validate_local_macos.py` SHA256:
-`8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad`. Historical .26 uses unchanged v4; its checksum is
+Validation for production .28 requires the exact external v6 `validate_local_macos.py` SHA256:
+`055d84a691b2a205cb1ab61cc1f7f474126cc8ea9c3b980b197aa85cd737effa`. Historical .26 uses unchanged v4; its checksum is
 `daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01`.
 The tool supplies release, checkout, build, sealed log, DMG, runtime report,
 verified CI references and Xcode arguments. Each attempt gets a new output

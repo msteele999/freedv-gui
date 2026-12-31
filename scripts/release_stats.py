@@ -125,7 +125,7 @@ def paginate(endpoint, token):
 
 
 def classification(tag):
-    if re.fullmatch(r"v3\.0(?:-dev|\.0)-W2MWS\.[0-9]+", tag):
+    if re.fullmatch(r"v3\.0(?:-dev|\.[0-9]+)-W2MWS\.[0-9]+", tag):
         return "stable"
     if re.fullmatch(r"v3\.0-dev-W2MWS-radev2\.[0-9]+", tag):
         return "experimental"

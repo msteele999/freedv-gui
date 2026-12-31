@@ -544,6 +544,7 @@ class ReleaseProfileAutomation(unittest.TestCase):
              patch.object(native.subprocess,"check_output",side_effect=response):
             self.assertEqual(native.automation_identity(revision,26)["validator_sha256"],native.VALIDATOR_SHA256)
             self.assertEqual(native.automation_identity(revision,27)["validator_sha256"],native.VALIDATOR_V5_SHA256)
+            self.assertEqual(native.automation_identity(revision,28)["validator_sha256"],native.VALIDATOR_V6_SHA256)
             workflow = workflow.replace(native.VALIDATOR_V5_SHA256.encode(),b"0"*64)
             with self.assertRaises(RuntimeError): native.automation_identity(revision,27)
             source = b"unreviewed orchestrator"

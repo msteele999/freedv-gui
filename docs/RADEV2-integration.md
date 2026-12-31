@@ -2,8 +2,8 @@
 
 The original experimental integration introduced `FreeDV 3.0.0-dev-W2MWS-radev2.1`.
 These notes describe the unified implementation and Phase 28 backend/Reporter
-source integration on `w2mws`. The application identity remains
-`3.0.0-W2MWS.27` until the separately approved versioning phase. Both waveforms use the stable product identity;
+source integration on `w2mws`. The prepared application identity is
+`3.0.1-W2MWS.28` under the distinct v6 release contract. Both waveforms use the stable product identity;
 the dedicated experimental release stream is retired. The single release counter
 is in the root `CMakeLists.txt`, with display identity derived in
 `cmake/BuildIdentity.cmake`. This document is source guidance, not evidence of
@@ -48,7 +48,7 @@ not the backend recipe's mutable tag or an archive missing required WAV fixtures
 
 The published .27 identity and its v5 release contract remain unchanged. That
 contract intentionally does not accept the Phase 28 backend revision; the approved
-v6/schema 6 coordination belongs to Phase 28E. This intermediate source state is
+v6/schema 6 coordination is prepared in Phase 28E; execution remains pending. This intermediate source state is
 **not release eligible**. See the current [Phase 28 backend/Reporter record](integration/W2MWS28-backend-reporter.md)
 and the historical [Phase 27C record](integration/W2MWS27-backend-compatibility.md).
 Source inspection is not evidence of completed build or runtime validation.

@@ -82,6 +82,29 @@ def validate_dual_mode_jobs(platform, jobs):
         raise RuntimeError("Unsupported dual-mode CI platform")
     return records
 
+def validate_profile_jobs(platform, jobs, profile="historical"):
+    """Extend, never replace, the frozen dual-waveform verification matrix."""
+    reference_revision(profile)
+    records = validate_dual_mode_jobs(platform, jobs)
+    if platform == "linux" and profile == "production-v6":
+        steps = ("System with GTK, chosen automatically",
+                 "System with GTK, bundled GTK chosen with FREEDV_APPIMAGE_GTK",
+                 "System without GTK, chosen automatically")
+        for os_name in ("ubuntu-24.04", "ubuntu-24.04-arm"):
+            name = f"check-appimage-gtk ({os_name})"
+            matches = [job for job in jobs if job["name"] == name]
+            require(len(matches) == 1, f"Missing/ambiguous required verification job: {name}")
+            job = matches[0]
+            require(job["status"] == "completed" and job["conclusion"] == "success",
+                    f"Required verification failed/skipped: {name}")
+            for step in steps:
+                require(any(s["name"] == step and s["status"] == "completed" and s["conclusion"] == "success"
+                            for s in job["steps"]), f"Required verification step failed/skipped: {step}")
+            records.append({key: job[key] for key in ("id", "name", "status", "conclusion")})
+            records[-1]["run_attempt"] = job.get("run_attempt")
+    return records
+
+
 def validate_artifact(artifact, run):
     require(artifact.get("expired") is False, f"Expired artifact {artifact['id']}")
     expiry = datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00"))
@@ -160,13 +183,13 @@ def validate_run_identity(run, platform, run_id, workflow, candidate, api):
             f"Wrong workflow for {platform} run {run_id}")
     require(run["status"] == "completed", f"{platform} run is not complete")
 
-def validate_ci_run(platform, run_id, workflow, candidate, api, list_all):
+def validate_ci_run(platform, run_id, workflow, candidate, api, list_all, profile="historical"):
     require(platform in ("windows", "linux"), "Unsupported dual-mode CI platform")
     run = api(f"actions/runs/{run_id}")
     validate_run_identity(run, platform, run_id, workflow, candidate, api)
     require(run["conclusion"] == "success", f"{platform} run did not succeed")
     jobs = list_all(f"actions/runs/{run_id}/jobs?filter=latest", "jobs")
-    return run, validate_dual_mode_jobs(platform, jobs)
+    return run, validate_profile_jobs(platform, jobs, profile)
 
 
 def collect(artifact, run, slot, downloads, assets, payload_name=None, *, api, download_payload=None):
@@ -229,15 +252,40 @@ def collect(artifact, run, slot, downloads, assets, payload_name=None, *, api, d
 
 def release_profile(tag):
     old = re.fullmatch(r"v3\.0-dev-W2MWS\.([0-9]+)", tag)
-    new = re.fullmatch(r"v3\.0\.0-W2MWS\.([0-9]+)", tag)
-    require((old and int(old[1]) <= 26) or (new and int(new[1]) >= 27), "Unsupported release identity/profile")
-    return "historical" if old else "production"
+    if old and int(old[1]) <= 26:
+        return "historical"
+    if tag == "v3.0.0-W2MWS.27":
+        return "production"
+    if tag == "v3.0.1-W2MWS.28":
+        return "production-v6"
+    raise RuntimeError("Unsupported release identity/profile")
 
 
 def reference_revision(profile):
-    require(profile in ("historical", "production"), "Unknown dependency profile")
-    return {"historical": "28d4483acf7e4926a198b55d4efe1727d1b8dec5",
-            "production": "9d7a950dd6139d3a054a57a98aa19fae52471f6c"}[profile]
+    require(profile in ("historical", "production", "production-v6"), "Unknown dependency profile")
+    return ("28d4483acf7e4926a198b55d4efe1727d1b8dec5" if profile == "historical"
+            else "9d7a950dd6139d3a054a57a98aa19fae52471f6c")
+
+
+def reporter_recipe(candidate, api):
+    """Bind test-server declarations, without claiming a populated native server."""
+    import base64
+    path = "test/gui/freedvtest/reporter.py"
+    data = api(f"contents/{path}?ref={candidate}")
+    require(data.get("encoding") == "base64", "Missing Reporter test-server recipe")
+    raw = base64.b64decode("".join(data["content"].split()), validate=True)
+    require(re.search(r'^SERVER_COMMIT = "d4f77fb0a125425d7fcd8d592ac2c4764e87f511"$',
+                      raw.decode("utf-8"), re.MULTILINE) and
+            re.search(r'^SERVER_REPOSITORY = "https://bitbucket\.org/tmiw/freedv-reporter\.git"$',
+                      raw.decode("utf-8"), re.MULTILINE) and
+            re.search(r'^PROTOCOL_VERSION = 2$', raw.decode("utf-8"), re.MULTILINE),
+            "Wrong Reporter test-server pin/repository/protocol")
+    require(data.get("sha") == hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest(),
+            "Reporter test-server recipe blob mismatch")
+    return {"repository": "https://bitbucket.org/tmiw/freedv-reporter.git",
+            "commit": "d4f77fb0a125425d7fcd8d592ac2c4764e87f511",
+            "scope": "test-only recipe declaration; not a native build dependency",
+            "path": path, "git_blob": data["sha"], "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def validate_reference(record, mode, candidate, profile="historical"):
@@ -293,15 +341,16 @@ def historical_metadata(candidate, windows_run_id, linux_run_id, *, api, list_al
              ("linux", str(linux_run_id), "cmake-linux.yml"))
     require(all(re.fullmatch(r"[1-9][0-9]*", value) for _, value, _ in specs), "Run IDs must be positive decimal integers")
     require(len({value for _, value, _ in specs}) == 2, "Duplicate workflow run IDs")
+    reporter = reporter_recipe(candidate, api) if profile == "production-v6" else None
     runs, verification, chosen, references = {}, {}, {}, {}
     for platform, run_id, workflow in specs:
-        runs[platform], verification[platform] = validate_ci_run(platform, run_id, workflow, candidate, api, list_all)
+        runs[platform], verification[platform] = validate_ci_run(platform, run_id, workflow, candidate, api, list_all, profile=profile)
         artifacts = list_all(f"actions/runs/{run_id}/artifacts", "artifacts")
         chosen.update(select_installers(platform, artifacts, runs[platform]))
         references[platform] = {mode: reference_artifact(artifacts, mode) for mode in ("RADEV1", "RADEV2")}
     require_inventory(chosen, {"windows-x86_64", "windows-arm64", "linux-x86_64", "linux-arm64"})
     for platform, run_id, workflow in specs:
-        current, _ = validate_ci_run(platform, run_id, workflow, candidate, api, list_all)
+        current, _ = validate_ci_run(platform, run_id, workflow, candidate, api, list_all, profile=profile)
         require(all(current[k] == runs[platform][k] for k in ("id", "head_sha", "run_attempt", "workflow_id", "path")), "CI run changed during inspection")
     for artifact in list(chosen.values()) + [a for modes in references.values() for a in modes.values()]:
         run = next(run for run in runs.values() if run["id"] == artifact["workflow_run"]["id"])
@@ -310,6 +359,7 @@ def historical_metadata(candidate, windows_run_id, linux_run_id, *, api, list_al
         validate_artifact(current, run)
         require(all(current[k] == artifact[k] for k in ("name", "digest", "size_in_bytes")), "Artifact changed during inspection")
     return {"schema": "w2mws-historical-ci-metadata", "schema_version": 1,
+            **({"reporter_test_server": reporter} if reporter else {}),
             "mode": "historical_metadata", "status": "passed", "payload_verification": "not_performed",
             "production_eligible": False, "repository": REPO, "candidate_commit": candidate,
             "ci_runs": {p: {k: run[k] for k in ("id", "head_sha", "run_attempt", "workflow_id", "path")} for p, run in runs.items()},
@@ -330,9 +380,10 @@ def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, downloa
     require(all(re.fullmatch(r"[1-9][0-9]*", run_id) for _, run_id, _ in specs),
             "Run IDs must be positive decimal integers")
     require(len({run_id for _, run_id, _ in specs}) == 2, "Duplicate workflow run IDs")
+    reporter = reporter_recipe(candidate, api) if profile == "production-v6" else None
     runs, verification, chosen, references = {}, {}, {}, {}
     for platform, run_id, workflow in specs:
-        runs[platform], verification[platform] = validate_ci_run(platform, run_id, workflow, candidate, api, list_all)
+        runs[platform], verification[platform] = validate_ci_run(platform, run_id, workflow, candidate, api, list_all, profile=profile)
         artifacts = list_all(f"actions/runs/{run_id}/artifacts", "artifacts")
         chosen.update(select_installers(platform, artifacts, runs[platform]))
         references[platform] = {mode: reference_artifact(artifacts, mode) for mode in ("RADEV1", "RADEV2")}
@@ -364,7 +415,7 @@ def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, downloa
                                             "payload_sha256": sha256(path), "evidence": record}
         # Retain the assembler's after-download run/attempt and artifact rechecks.
         for platform, run_id, workflow in specs:
-            current, _ = validate_ci_run(platform, run_id, workflow, candidate, api, list_all)
+            current, _ = validate_ci_run(platform, run_id, workflow, candidate, api, list_all, profile=profile)
             require(all(current[k] == runs[platform][k] for k in ("id", "head_sha", "run_attempt", "workflow_id", "path")),
                     "CI run changed after validation")
         for artifact in list(chosen.values()) + [a for modes in references.values() for a in modes.values()]:
@@ -374,6 +425,7 @@ def preflight(candidate, windows_run_id, linux_run_id, *, api, list_all, downloa
             require(all(current[k] == artifact[k] for k in ("name", "digest", "size_in_bytes")),
                     "Artifact changed after validation")
     return {"schema": "w2mws-ci-release-preflight", "schema_version": 1, "status": "passed",
+            **({"reporter_test_server": reporter} if reporter else {}),
             "repository": REPO, "candidate_commit": candidate,
             "scope": "Windows/Linux CI only; release tag and native macOS validation remain required",
             "ci_artifact_references": {platform: {"run_id": run_id,
@@ -398,6 +450,7 @@ def trusted_local_contract(revision):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", required=True, help="Full application candidate commit")
+    parser.add_argument("--tag", required=True, help="Reviewed release tag selecting the exact historical/production contract")
     parser.add_argument("--windows-run-id", required=True)
     parser.add_argument("--linux-run-id", required=True)
     parser.add_argument("--automation-revision", required=True, help="Full reviewed automation commit; separate from candidate")
@@ -420,7 +473,17 @@ def main(argv=None):
                 return result
             page += 1
 
-    report = preflight(args.candidate, args.windows_run_id, args.linux_run_id, api=api, list_all=list_all)
+    profile = release_profile(args.tag)
+    import base64
+    source = api(f"contents/CMakeLists.txt?ref={args.candidate}")
+    require(source.get("encoding") == "base64", "Missing candidate source identity")
+    text = base64.b64decode("".join(source["content"].split()), validate=True).decode("utf-8")
+    number = args.tag.rsplit(".", 1)[1]
+    version = "3.0.1" if profile == "production-v6" else "3.0.0"
+    require(re.search(r"set\(W2MWS_RELEASE_NUMBER " + number + r"\)", text) and
+            re.search(r"set\(PROJECT_VERSION " + re.escape(version) + r"\)", text),
+            "Candidate source identity differs from the selected release profile")
+    report = preflight(args.candidate, args.windows_run_id, args.linux_run_id, api=api, list_all=list_all, profile=profile)
     report["verification_contract"] = identity
     text = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.output:

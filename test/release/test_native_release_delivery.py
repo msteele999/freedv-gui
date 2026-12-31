@@ -586,7 +586,7 @@ class DeliveryTests(unittest.TestCase):
         ns.update(CANDIDATE=self.release.state["inputs"]["candidate"], TAG=self.release.tag, contract=native.contract)
         def api(path):
             if path.startswith("contents/CMakeLists.txt?"):
-                value = (root / "CMakeLists.txt").read_text().replace("set(W2MWS_RELEASE_NUMBER 26)", "set(W2MWS_RELEASE_NUMBER 27)")
+                value = (root / "CMakeLists.txt").read_text().replace("set(W2MWS_RELEASE_NUMBER 28)", "set(W2MWS_RELEASE_NUMBER 27)").replace("set(PROJECT_VERSION 3.0.1)", "set(PROJECT_VERSION 3.0.0)")
             elif path.startswith("contents/cmake/wxWidgets-Direct2D-color-font.patch?"):
                 value = (root / "cmake/wxWidgets-Direct2D-color-font.patch").read_text()
             else: raise AssertionError(path)

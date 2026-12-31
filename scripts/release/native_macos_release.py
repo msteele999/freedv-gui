@@ -31,10 +31,12 @@ import verification as contract
 VALIDATOR_SHA256 = "daefea43e55261b85041d4587e5cf6714c1674b4f307ae7b5e6b64f3b8bdae01"
 VALIDATOR_V5_SHA256 = "8333e7ce914c094f4b56fa88d454ec21aadf6d3c9fdd0708df911341ae9f71ad"
 
+VALIDATOR_V6_SHA256 = "055d84a691b2a205cb1ab61cc1f7f474126cc8ea9c3b980b197aa85cd737effa"
+
 def validator_contract(number):
-    if type(number) is not int or number < 26:
+    if type(number) is not int or number not in (26, 27, 28):
         raise RuntimeError("Unsupported unified release number")
-    return (4, VALIDATOR_SHA256) if number == 26 else (5, VALIDATOR_V5_SHA256)
+    return {26: (4, VALIDATOR_SHA256), 27: (5, VALIDATOR_V5_SHA256), 28: (6, VALIDATOR_V6_SHA256)}[number]
 
 DISPATCH_API_VERSION = "2026-03-10"
 DELIVERY_STAGES = ("attest", "validate", "stage", "dispatch")
@@ -392,7 +394,7 @@ class Release:
         return result
 
     def tag_identity(self):
-        tag = f"{'v3.0-dev' if self.state['inputs']['release_number'] == 26 else 'v3.0.0'}-W2MWS.{self.state['inputs']['release_number']}"
+        tag = f"{'v3.0-dev' if self.state['inputs']['release_number'] == 26 else 'v3.0.1' if self.state['inputs']['release_number'] == 28 else 'v3.0.0'}-W2MWS.{self.state['inputs']['release_number']}"
         source, candidate = self.state["inputs"]["source"], self.state["inputs"]["candidate"]
         require(self.command("git", "-C", source, "rev-parse", tag + "^{commit}", capture=True) == candidate, "Existing local release tag differs from candidate")
         obj = self.api("git/ref/tags/" + tag)["object"]
@@ -416,6 +418,8 @@ class Release:
         require(origin in ("https://github.com/msteele999/freedv-gui.git", "https://github.com/msteele999/freedv-gui", "git@github.com:msteele999/freedv-gui.git"), "Source origin must be the canonical repository")
         cmake = self.command("git", "-C", source, "show", candidate + ":CMakeLists.txt", capture=True)
         require(re.search(r"set\(W2MWS_RELEASE_NUMBER " + str(self.state["inputs"]["release_number"]) + r"\)", cmake), "Candidate release counter differs from requested release")
+        if self.state["inputs"]["release_number"] == 28:
+            require(re.search(r"set\(PROJECT_VERSION 3\.0\.1\)", cmake), "Candidate project version differs from v6 profile")
         minimum = re.search(r"cmake_minimum_required\(VERSION ([0-9]+(?:\.[0-9]+)+)", cmake)
         observed = re.search(r"cmake version ([0-9]+(?:\.[0-9]+)+)", self.state["toolchain"]["commands"]["cmake"]["version"])
         require(minimum and observed and tuple(map(int, observed[1].split("."))) >= tuple(map(int, minimum[1].split("."))),
@@ -560,7 +564,7 @@ class Release:
         report = contract.read_json(self.ci_files()[0])
         for platform in ("windows", "linux"):
             run, _ = contract.validate_ci_run(platform, str(report["ci_runs"][platform]["id"]), f"cmake-{platform}.yml",
-                                              self.state["inputs"]["candidate"], self.api, self.list_all)
+                                              self.state["inputs"]["candidate"], self.api, self.list_all, profile=contract.release_profile(self.tag))
             require(all(run[k] == report["ci_runs"][platform][k] for k in report["ci_runs"][platform]), "CI run changed since preflight")
             records = [v for k, v in report["installers"].items() if k.startswith(platform + "-")]
             records += list(report["reference_evidence"][platform].values())
@@ -571,7 +575,7 @@ class Release:
 
     @property
     def tag(self):
-        return f"{'v3.0-dev' if self.state['inputs']['release_number'] == 26 else 'v3.0.0'}-W2MWS.{self.state['inputs']['release_number']}"
+        return f"{'v3.0-dev' if self.state['inputs']['release_number'] == 26 else 'v3.0.1' if self.state['inputs']['release_number'] == 28 else 'v3.0.0'}-W2MWS.{self.state['inputs']['release_number']}"
 
     @property
     def dmg(self):
@@ -603,7 +607,7 @@ class Release:
         return tuple(paths)
 
     def runtime_base(self):
-        return {"application_version": f"{'3.0.0-dev' if self.state['inputs']['release_number'] == 26 else '3.0.0'}-W2MWS.{self.state['inputs']['release_number']}",
+        return {"application_version": f"{'3.0.0-dev' if self.state['inputs']['release_number'] == 26 else '3.0.1' if self.state['inputs']['release_number'] == 28 else '3.0.0'}-W2MWS.{self.state['inputs']['release_number']}",
                 "build_commit": self.state["inputs"]["candidate"], "dmg_sha256": contract.sha256(self.dmg),
                 "architecture": "arm64"}
 
@@ -716,6 +720,14 @@ class Release:
                 manifest["complete_application_inventories_equal"] is True and
                 manifest["built_packaged_binary_hashes_equal"] is True and
                 manifest["ci_artifact_references"]["artifacts"] == contract.read_json(refs), "Native manifest identity/integrity mismatch")
+        if manifest["schema_version"] == 6:
+            dep = manifest["dependencies"]
+            require(dep["expected_git_commits"]["backend"] == "01468cc4dc58e8a07af1451ae51c0504f085f27b" and
+                    dep["backend_patch"]["base_commit"] == dep["expected_git_commits"]["backend"] and
+                    dep["backend_patch"]["sha256"] == "37974508fdd5cff011230fb69a36160f075e2dbd5600ecf68063f9188aec037a" and
+                    dep["reporter_test_server"]["commit"] == "d4f77fb0a125425d7fcd8d592ac2c4764e87f511" and
+                    dep["reporter_test_server"]["declaration"]["sha256"] == contract.sha256(self.checkout / "test/gui/freedvtest/reporter.py"),
+                    "Native v6 dependency/protocol provenance mismatch")
         native_runtime = manifest["runtime_testing"]
         require(native_runtime["evidence_input"]["sha256"] == contract.sha256(runtime_path) and
                 all(native_runtime[key] == report[key] for key in ("architecture", "build_commit", "dmg_sha256", "application_version",

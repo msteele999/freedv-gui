@@ -16,6 +16,7 @@ on:
     - 'scripts/release/NATIVE_MACOS.md'
     - 'docs/RELEASING.md'
     - 'test/release/test_verification_contract.py'
+    - 'test/release/test_release_v6.py'
     - 'test/release/fixtures/original_verification.py'
     - 'test/release/fixtures/native_v4_manifest.json'
   pull_request:
@@ -33,6 +34,7 @@ on:
     - 'scripts/release/NATIVE_MACOS.md'
     - 'docs/RELEASING.md'
     - 'test/release/test_verification_contract.py'
+    - 'test/release/test_release_v6.py'
     - 'test/release/fixtures/original_verification.py'
     - 'test/release/fixtures/native_v4_manifest.json'
   workflow_dispatch:

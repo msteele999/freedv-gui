@@ -2,9 +2,10 @@
 
 This is the source integration record following Phase 28B at `8b1fb553`.
 No application builds or regression tests were executed during this phase.
-The application version, external validators and release contracts are unchanged.
-This intermediate tree is **not release eligible**; Phase 28E must introduce the
-approved next dependency/profile contract without changing historical acceptance.
+Phase 28C left version and release contracts unchanged. Phase 28E now prepares
+3.0.1-W2MWS.28 and a separate v6 contract, preserving historical acceptance.
+This intermediate tree remains **not release eligible** pending the approved
+documentation, regression, application CI and native validation phases.
 
 ## Immutable source and patch provenance
 
@@ -139,5 +140,5 @@ exercise fresh/repeated/stale/partial dependency states and sanitizers. Static
 source and patch checks in Phase 28C are not regression execution or runtime proof.
 
 Historical .27 provenance, validator v5, v4 compatibility and release fixtures are
-not relabeled. Phase 28E owns new profile/trust pin/schema changes; a new candidate
+not relabeled. Phase 28E introduces new profile/trust pin/schema changes; a new candidate
 requires newly built and validated artifacts, not renamed .27 evidence.

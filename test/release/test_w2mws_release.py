@@ -232,11 +232,12 @@ class ProductionApplicationIdentity(unittest.TestCase):
             script.write_text('include("' + (REPO / "cmake/BuildIdentity.cmake").as_posix() + '")\n'
                               'file(WRITE "${OUTPUT}" "${FREEDV_DISPLAY_VERSION}\\n${FREEDV_RELEASE_TAG}\\n")\n',
                               encoding="utf-8")
-            for suffix, number, expected in [("", 27, "3.0.0-W2MWS.27"),
-                                              ("dev", 27, "3.0.0-dev-W2MWS.27"),
-                                              ("dev", 26, "3.0.0-dev-W2MWS.26")]:
+            for version, suffix, number, expected in [("3.0.1", "", 28, "3.0.1-W2MWS.28"),
+                                                       ("3.0.0", "", 27, "3.0.0-W2MWS.27"),
+                                                       ("3.0.0", "dev", 27, "3.0.0-dev-W2MWS.27"),
+                                                       ("3.0.0", "dev", 26, "3.0.0-dev-W2MWS.26")]:
                 output = Path(directory) / "identity.txt"
-                subprocess.run([cmake, "-DFreeDV_VERSION=3.0.0", f"-DFREEDV_VERSION_TAG={suffix}",
+                subprocess.run([cmake, f"-DFreeDV_VERSION={version}", f"-DFREEDV_VERSION_TAG={suffix}",
                                 f"-DW2MWS_RELEASE_NUMBER={number}", f"-DOUTPUT={output}", "-P", str(script)],
                                check=True, capture_output=True, text=True)
                 self.assertEqual(output.read_text().splitlines(), [expected, "v" + expected])
@@ -244,8 +245,8 @@ class ProductionApplicationIdentity(unittest.TestCase):
 
     def test_current_production_profile_has_no_implicit_expiration(self):
         source = (REPO / "CMakeLists.txt").read_text()
-        self.assertIn('set(PROJECT_VERSION 3.0.0)', source)
-        self.assertIn('set(W2MWS_RELEASE_NUMBER 27)', source)
+        self.assertIn('set(PROJECT_VERSION 3.0.1)', source)
+        self.assertIn('set(W2MWS_RELEASE_NUMBER 28)', source)
         self.assertIn('set(FREEDV_VERSION_TAG "")', source)
         self.assertNotIn('add_definitions(-DUNOFFICIAL_RELEASE)', source)
         bundle = (REPO / "src/CMakeLists.txt").read_text()
@@ -260,7 +261,7 @@ class ReleaseStatisticsTagCompatibility(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("release_stats_identity_test", REPO / "scripts/release_stats.py")
         stats = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(stats)
-        for tag, expected in [("v3.0.0-W2MWS.27", "stable"),
+        for tag, expected in [("v3.0.1-W2MWS.28", "stable"), ("v3.0.0-W2MWS.27", "stable"),
                               ("v3.0-dev-W2MWS.26", "stable"),
                               ("v3.0-dev-W2MWS.21", "stable"),
                               ("v3.0-dev-W2MWS-radev2.15", "experimental"),
@@ -340,7 +341,11 @@ class ProductionDependencyManifest(unittest.TestCase):
                 "contents/cmake/wxWidgets-Direct2D-color-font.patch": REPO / "cmake/wxWidgets-Direct2D-color-font.patch",
             }
             self.assertIn(prefix, sources, "Unexpected source request")
-            return {"encoding":"base64", "content":base64.b64encode(sources[prefix].read_bytes()).decode()}
+            raw = sources[prefix].read_bytes()
+            if prefix == "contents/CMakeLists.txt":
+                raw = raw.replace(b"set(PROJECT_VERSION 3.0.1)", b"set(PROJECT_VERSION 3.0.0)").replace(
+                    b"set(W2MWS_RELEASE_NUMBER 28)", b"set(W2MWS_RELEASE_NUMBER 27)")
+            return {"encoding":"base64", "content":base64.b64encode(raw).decode()}
         with patch.dict(ns, api=source_api):
             ns["validate_local_v4"](manifest,spec)  # Same substantive validator, explicit v5 delta.
             with self.assertRaises(RuntimeError):
