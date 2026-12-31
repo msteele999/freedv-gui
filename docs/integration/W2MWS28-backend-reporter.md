@@ -20,7 +20,7 @@ approved next dependency/profile contract without changing historical acceptance
 | RADEReceiveStep.h patched LF SHA256 | `68ec989cf1a828047a24e5d960fda3bc62381c369f028071ee2876c7d0522440` |
 | RADEReceiveStep.cpp original LF SHA256 | `ef5d3a8f2f15b99a58ab03a79dc7a243d71c0dd98c4e96b15a9223df9e9afe4c` |
 | RADEReceiveStep.cpp patched LF SHA256 | `bfb4c3c13c80320bf7caf167d7184aa6885b6ecd4a66f548501adaacb4614367` |
-| GUI Reporter test server | `0eeae81543087b135435117e21f3e64e7727a950` |
+| GUI Reporter test server | `d4f77fb0a125425d7fcd8d592ac2c4764e87f511` |
 | Test server repository | https://bitbucket.org/tmiw/freedv-reporter.git |
 | Test protocol version | `2` |
 
@@ -96,28 +96,36 @@ invalidate the cell, reorder the rows, and re-evaluate hidden/visible matches.
 Filtering a row never removes its Watchlist session. Neither wrapper labels nor
 filters change modem selection, outgoing waveform identity or saved settings.
 
-## Approved server limitation requiring follow-up approval
+## Carrier-only broadcasts: upstream correction adopted
 
-At server revision 0eeae815, `freedv-reporter.py` tx_report updates the stored
-containing mode but its broadcast condition considers only waveform and TX/RX
-state. A carrier-only change is therefore replayed on a later connection but is
-not immediately broadcast to current clients. GUI scenarios use explicit TX
-state transitions to exercise actual server broadcasts; they do not patch the
-server, force a different pin or pretend to cover this unsupported live path.
-Complete carrier-only end-to-end coverage is blocked until a narrowly scoped
-server correction/revision is approved. This also limits real clients that change
-only their containing mode while keeping waveform and TX/RX state unchanged.
+The current immutable test-server pin is
+`d4f77fb0a125425d7fcd8d592ac2c4764e87f511`, incorporating the submitted
+carrier-only change-detection correction and regression tests. Its parent,
+`0eeae81543087b135435117e21f3e64e7727a950`, stored carrier changes but did not
+broadcast them unless waveform or TX state also changed. The new comparison
+includes old/new containing_mode before assignment, including omission for
+clearing, while retaining duplicate suppression and hidden-station guards.
+
+The two changed upstream files, `freedv-reporter.py` and
+`tests/test_containing_mode.py`, match the Phase 28C.2 submission byte-for-byte.
+No temporary server patch or synthetic event injection is used. Mooneer's
+production deployment confirmation is user-supplied; this source coordination
+performs no production connection, regression run or deployment verification.
+Existing cached test checkouts still must match the exact new pin with clean
+tracked files; they are never reset automatically.
 
 ## Regression sources and remaining execution
 
 The already registered `containing_mode` GUI scenario now runs with both selected
-modes. It covers initial replay, absent metadata, live arrival, mode-column sort
-updates, duplicate reports, clearing, equal-mode filtering with hidden-row updates,
-Watchlist listed/history persistence, transport replacement and server restart with
+modes. It covers initial replay, absent metadata, genuine carrier-only arrival,
+replacement and clearing without changing waveform or TX state; mode-column
+reordering and equal-mode filtering of hidden/visible rows; original TX-edge and
+duplicate-report coverage; Watchlist listed/history persistence, transport replacement and server restart with
 fresh station SIDs. A test-only relay generation counter observes replacement TCP
 connections without depending on briefly seeing zero live connections. It is not
 by itself evidence of successful Socket.IO/application recovery: the scenario also
-requires fresh GUI data and post-reconnect updates.
+requires fresh GUI data and post-reconnect carrier-only replacement/clearing.
+Watchlist membership remains Listed when a carrier filter hides the row.
 
 `mode_specific_servers` additionally sends containing metadata before/after server
 replacement and checks that old-server suffixes never enter the selected server's

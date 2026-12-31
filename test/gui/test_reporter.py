@@ -387,6 +387,48 @@ def test_containing_mode():
                 app.wait_until(watchlist_listed, description="K1ABC listed in Watchlist")
                 app.activate("reporter")
 
+                # Genuine carrier-only broadcasts: waveform and TX state
+                # stay unchanged throughout arrival, replacement and clearing.
+                app.click_column(LIST, TX_MODE)
+                check_equal(sort_order(app), (TX_MODE, True), "Carrier-only mode sort")
+                wait_for_callsigns(app, ["VK5DGR", "K1ABC"])
+                vk5dgr.transmit(mode, True, containing_mode="Zulu")
+                wait_for_cell(app, "VK5DGR", TX_MODE, mode + " (Zulu)")
+                wait_for_cell(app, "VK5DGR", STATUS, "TX")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                k1abc.transmit(mode, True, containing_mode="Zzz")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (Zzz)")
+                wait_for_callsigns(app, ["VK5DGR", "K1ABC"])
+
+                app.column_context_menu(LIST, TX_MODE, choose="=  (Equal to)")
+                app.wait_for_window("@Set Column Filter")
+                app.set_value("@Set Column Filter/wxTextCtrl", mode + " (Alpha)")
+                app.click("@Set Column Filter/OK")
+                app.wait_for_window_closed("@Set Column Filter")
+                app.activate("reporter")
+                wait_for_callsigns(app, [])
+                k1abc.transmit(mode, True, containing_mode="Alpha")
+                wait_for_callsigns(app, ["K1ABC"])
+                vk5dgr.transmit(mode, True, containing_mode="Alpha")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                k1abc.transmit(mode, True)
+                wait_for_callsigns(app, ["VK5DGR"])
+                check(watchlist_listed(), "Carrier-only filtering disconnected Watchlist station")
+                vk5dgr.transmit(mode, True)
+                wait_for_callsigns(app, [])
+                app.column_context_menu(LIST, TX_MODE, choose="Clear Column Filter")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                for callsign in ("K1ABC", "VK5DGR"):
+                    wait_for_cell(app, callsign, TX_MODE, mode)
+                    wait_for_cell(app, callsign, STATUS, "TX")
+                # Restore the original preconditions and retain all TX-edge
+                # assertions below; neither path substitutes for the other.
+                k1abc.transmit(mode, True, containing_mode="NBeeTV")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (NBeeTV)")
+                app.click_column(LIST, FREQUENCY)
+                check_equal(sort_order(app), (FREQUENCY, True), "Restored frequency sort")
+                wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+
                 # Metadata arriving after connection changes an existing row.
                 vk5dgr.transmit(mode, False, containing_mode="Zulu")
                 wait_for_cell(app, "VK5DGR", TX_MODE, mode + " (Zulu)")
@@ -394,9 +436,7 @@ def test_containing_mode():
                 check_equal(sort_order(app), (TX_MODE, True), "Mode sort order")
                 wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
 
-                # The approved server broadcasts only when TX state or mode
-                # changes, so use TX edges for real wire updates. Carrier-only
-                # broadcasts need a separately approved server correction.
+                # Preserve the original TX-edge update coverage as well.
                 k1abc.transmit(mode, False, containing_mode="Zulu")
                 vk5dgr.transmit(mode, True, containing_mode="Alpha")
                 wait_for_cell(app, "K1ABC", TX_MODE, mode + " (Zulu)")
@@ -447,6 +487,13 @@ def test_containing_mode():
                                server.freedv_connection_count == 1, timeout=30,
                                description="one replacement Reporter connection")
                 wait_for_callsigns(app, ["K1ABC", "VK5DGR"])
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (NBeeTV)")
+                k1abc.transmit(mode, True, containing_mode="After reconnect")
+                wait_for_cell(app, "K1ABC", TX_MODE, mode + " (After reconnect)")
+                k1abc.transmit(mode, True)
+                wait_for_cell(app, "K1ABC", TX_MODE, mode)
+                wait_for_cell(app, "K1ABC", STATUS, "TX")
+                k1abc.transmit(mode, True, containing_mode="NBeeTV")
                 wait_for_cell(app, "K1ABC", TX_MODE, mode + " (NBeeTV)")
                 k1abc.transmit(mode, False)
                 wait_for_cell(app, "K1ABC", STATUS, "RX")

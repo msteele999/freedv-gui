@@ -32,7 +32,7 @@ import time
 
 SERVER_REPOSITORY = "https://bitbucket.org/tmiw/freedv-reporter.git"
 # Test-only protocol fixture: both RADE modes, sideband, QSY and containing_mode.
-SERVER_COMMIT = "0eeae81543087b135435117e21f3e64e7727a950"
+SERVER_COMMIT = "d4f77fb0a125425d7fcd8d592ac2c4764e87f511"
 PROTOCOL_VERSION = 2
 
 
