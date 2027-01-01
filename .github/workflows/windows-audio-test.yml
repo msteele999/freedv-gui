@@ -328,7 +328,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: ${{ !cancelled() }}
       with:
-        name: ${{ inputs['mode-to-test'] }}-${{ failure() && 'audio-failure' || 'audio-diagnostics' }}-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
+        name: ${{ inputs['mode-to-test'] }}-${{ job.status == 'failure' && 'audio-failure' || 'audio-diagnostics' }}-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
         path: |
           ${{github.workspace}}/audio-failure/
           ${{github.workspace}}/FreeDV-Install-Location/bin/*.log
