@@ -1753,7 +1753,11 @@ void TestAgent::commandActivate_(yyjson_val* id, yyjson_val* request)
     TestAgentActivateApp();
 #endif // defined(__APPLE__)
     window->Raise();
+#ifndef __WXGTK__
+    // On GTK, Raise() already presents the top-level. Explicit SetFocus()
+    // can traverse into a single-selection list and select its first row.
     window->SetFocus();
+#endif
 }
 
 void TestAgent::commandMenu_(yyjson_val* id, yyjson_val* request)
