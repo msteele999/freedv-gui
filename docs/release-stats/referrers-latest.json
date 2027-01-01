@@ -62,8 +62,8 @@
     }
   ],
   "error": null,
-  "last_attempt_at": "2027-01-01T15:07:39Z",
-  "observed_at": "2027-01-01T15:07:39Z",
+  "last_attempt_at": "2027-01-01T21:12:58Z",
+  "observed_at": "2027-01-01T21:12:58Z",
   "repository": "msteele999/freedv-gui",
   "schema_version": 1,
   "status": "fresh",

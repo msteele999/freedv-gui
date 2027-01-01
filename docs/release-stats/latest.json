@@ -1,11 +1,11 @@
 {
-  "last_attempt_at": "2027-01-01T15:07:39Z",
-  "last_successful_collection_at": "2027-01-01T15:07:39Z",
-  "observed_at": "2027-01-01T15:07:39Z",
+  "last_attempt_at": "2027-01-01T21:12:58Z",
+  "last_successful_collection_at": "2027-01-01T21:12:58Z",
+  "observed_at": "2027-01-01T21:12:58Z",
   "release_collection": {
     "error": null,
-    "last_attempt_at": "2027-01-01T15:07:39Z",
-    "observed_at": "2027-01-01T15:07:39Z",
+    "last_attempt_at": "2027-01-01T21:12:58Z",
+    "observed_at": "2027-01-01T21:12:58Z",
     "status": "fresh"
   },
   "releases": [
@@ -2025,7 +2025,7 @@
         },
         {
           "asset_type": "installer",
-          "download_count": 339,
+          "download_count": 341,
           "filename": "FreeDV-W2MWS.27-windows-x86_64.exe",
           "id": 928561672,
           "is_zip": false,
@@ -2057,13 +2057,89 @@
         }
       ],
       "classification": "stable",
-      "download_count": 460,
+      "download_count": 462,
       "id": 494725136,
       "is_w2mws": true,
       "name": "FreeDV 3.0.0-W2MWS.27 — RADEV1 & RADEV2",
       "prerelease": false,
       "published_at": "2026-12-23T14:54:02Z",
       "tag": "v3.0.0-W2MWS.27"
+    },
+    {
+      "assets": [
+        {
+          "asset_type": "installer",
+          "download_count": 0,
+          "filename": "FreeDV-W2MWS.28-linux-arm64.AppImage",
+          "id": 985884515,
+          "is_zip": false,
+          "platform": "Linux ARM64"
+        },
+        {
+          "asset_type": "installer",
+          "download_count": 0,
+          "filename": "FreeDV-W2MWS.28-linux-x86_64.AppImage",
+          "id": 985884994,
+          "is_zip": false,
+          "platform": "Linux x64"
+        },
+        {
+          "asset_type": "installer",
+          "download_count": 6,
+          "filename": "FreeDV-W2MWS.28-macos.dmg",
+          "id": 985862429,
+          "is_zip": false,
+          "platform": "macOS"
+        },
+        {
+          "asset_type": "installer",
+          "download_count": 0,
+          "filename": "FreeDV-W2MWS.28-windows-arm64.exe",
+          "id": 985885434,
+          "is_zip": false,
+          "platform": "Windows ARM64"
+        },
+        {
+          "asset_type": "installer",
+          "download_count": 0,
+          "filename": "FreeDV-W2MWS.28-windows-x86_64.exe",
+          "id": 985885738,
+          "is_zip": false,
+          "platform": "Windows x64"
+        },
+        {
+          "asset_type": "other",
+          "download_count": 0,
+          "filename": "PROVENANCE.json",
+          "id": 985886081,
+          "is_zip": false,
+          "platform": "Other / Unknown"
+        },
+        {
+          "asset_type": "other",
+          "download_count": 0,
+          "filename": "SHA256SUMS.txt",
+          "id": 985886257,
+          "is_zip": false,
+          "platform": "Other / Unknown"
+        },
+        {
+          "asset_type": "other",
+          "download_count": 4,
+          "filename": "stable28-local-validation-e97eb3c9fa316343a42a7f567117480e7a494fe4a4e4e4ff9c6f0cd4b9438df6.json",
+          "id": 985863603,
+          "is_zip": false,
+          "platform": "Other / Unknown"
+        }
+      ],
+      "classification": "stable",
+      "download_count": 10,
+      "id": 506894806,
+      "is_w2mws": true,
+      "name": "FreeDV 3.0.1-W2MWS.28 — RADEV1 & RADEV2",
+      "prerelease": false,
+      "published_at": "2027-01-01T21:07:33Z",
+      "tag": "v3.0.1-W2MWS.28"
     }
   ],
   "repository": "msteele999/freedv-gui",
@@ -2074,34 +2150,34 @@
       "subscribers": 0
     },
     "error": null,
-    "last_attempt_at": "2027-01-01T15:07:39Z",
-    "observed_at": "2027-01-01T15:07:39Z",
+    "last_attempt_at": "2027-01-01T21:12:58Z",
+    "observed_at": "2027-01-01T21:12:58Z",
     "status": "fresh"
   },
   "schema_version": 2,
   "status": "collected",
   "totals": {
-    "assets": 197,
+    "assets": 205,
     "by_asset_type": {
       "archive": 285,
-      "installer": 3782,
-      "other": 47
+      "installer": 3790,
+      "other": 51
     },
     "by_classification": {
       "experimental": 2314,
       "other": 0,
-      "stable": 1800
+      "stable": 1812
     },
     "by_platform": {
       "Linux ARM64": 152,
       "Linux x64": 565,
-      "Other / Unknown": 81,
+      "Other / Unknown": 85,
       "Windows ARM64": 223,
-      "Windows x64": 2855,
-      "macOS": 238
+      "Windows x64": 2857,
+      "macOS": 244
     },
-    "downloads": 4114,
-    "releases": 40,
+    "downloads": 4126,
+    "releases": 41,
     "zip_downloads": 285
   },
   "traffic": {
@@ -2385,8 +2461,8 @@
       "window_days": 14
     },
     "error": null,
-    "last_attempt_at": "2027-01-01T15:07:39Z",
-    "observed_at": "2027-01-01T15:07:39Z",
+    "last_attempt_at": "2027-01-01T21:12:58Z",
+    "observed_at": "2027-01-01T21:12:58Z",
     "status": "fresh"
   }
 }
