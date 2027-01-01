@@ -115,13 +115,17 @@ private:
         struct Packet
         {
             UINT64 sequence, devicePosition, qpcHns;
-            UINT32 frames;
+            UINT64 previousPosition, expectedPosition, previousQpc, hostUs, previousHostUs;
+            int64_t frameDelta;
+            bool previousValid, deltaValid;
+            UINT32 frames, previousFrames;
             DWORD flags;
         };
         std::array<Packet, 64> samples{};
         unsigned int sampleCount = 0;
         UINT64 packets = 0, frames = 0, discontinuities = 0, timestampErrors = 0;
         UINT64 positionGaps = 0, previousPosition = 0, previousQpc = 0, maxQpcDeltaHns = 0;
+        UINT64 previousHostUs = 0, maxHostGapUs = 0, maxCallbackUs = 0;
         UINT32 previousFrames = 0;
         bool previousValid = false;
     };

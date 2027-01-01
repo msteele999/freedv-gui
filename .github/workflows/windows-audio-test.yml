@@ -166,6 +166,7 @@ jobs:
       if: ${{ !cancelled() }}
       timeout-minutes: ${{ inputs['sanitizer-mode'] && 15 || 10 }}
       env:
+        FREEDV_DIAG_RX_CAPTURE: "1"
         LOSS_BASELINE: ${{ inputs['loss-baseline'] }}
         LOSS_THRESHOLD: ${{ inputs['loss-threshold'] }}
         RADE_RADAE_COMMIT: ${{ inputs['radae-commit'] }}
@@ -186,7 +187,7 @@ jobs:
           .\TestFreeDVRadeLoss.ps1 -RadioToComputerDevice "${{env.RADIO_TO_COMPUTER_DEVICE}}" -ComputerToRadioDevice "${{env.COMPUTER_TO_RADIO_DEVICE}}" -MicrophoneToComputerDevice "${{env.MICROPHONE_TO_COMPUTER_DEVICE}}" -ComputerToSpeakerDevice "${{env.COMPUTER_TO_SPEAKER_DEVICE}}" -ModeToTest $env:RADE_TEST_MODE @thresholdArgs *>&1 | Tee-Object -FilePath rade_loss.log
 
     # Reporting reuses test.wav: preserve the loss recording first. This local
-    # copy creates no artifact on a successful job, including sanitizer jobs.
+    # copy is retained on both passing and failing jobs for diagnostic comparison.
     - name: Preserve loss-test evidence before reporting
       continue-on-error: true # Diagnostics cannot replace the functional verdict.
       if: ${{ !cancelled() }}
@@ -196,7 +197,7 @@ jobs:
           $destination = Join-Path $env:GITHUB_WORKSPACE 'audio-failure\loss'
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           Get-ChildItem -LiteralPath $source -File | Where-Object {
-              $_.Extension -in '.wav', '.f32', '.log' -or $_.Name -like 'sox-*.json'
+              $_.Extension -in '.wav', '.f32', '.log' -or $_.Name -like 'sox-*.json' -or $_.Name -like 'rx-input-*.wav.json'
           } | Copy-Item -Destination $destination
 
     # Supplemental human-readable report for standard x64. Its advisory
@@ -290,9 +291,9 @@ jobs:
         path: ${{github.workspace}}\CrashDumps\*.dmp
         if-no-files-found: ignore
 
-    - name: Record failed audio-test identities
+    - name: Record audio-test diagnostic identities
       continue-on-error: true # Diagnostics cannot replace the functional verdict.
-      if: ${{ failure() && !cancelled() }}
+      if: ${{ !cancelled() }}
       shell: pwsh
       env:
         TEST_VARIANT: ${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}
@@ -311,6 +312,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not identify checked-out workflow source' }
           $cmake = Get-Content (Join-Path $env:GITHUB_WORKSPACE 'cmake/BuildFreeDVBackend.cmake') -Raw
           @{ schema = 'freedv-audio-failure-diagnostics'; schema_version = 1;
+             test_rade = '${{ steps.test-rade.outcome }}'; test_loss = '${{ steps.test-rade-loss.outcome }}'; test_reporting = '${{ steps.test-rade-reporting.outcome }}';
              checkout_commit = $sourceCommit; workflow_sha = $env:GITHUB_SHA;
              run_id = $env:GITHUB_RUN_ID; run_attempt = $env:GITHUB_RUN_ATTEMPT;
              workflow_ref = $env:GITHUB_WORKFLOW_REF; variant = $env:TEST_VARIANT;
@@ -321,12 +323,12 @@ jobs:
           } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $destination 'identities.json')
           & sox.exe --version *>&1 | Set-Content (Join-Path $destination 'sox-version.log')
 
-    - name: Upload failed audio-test diagnostics
+    - name: Upload audio-test diagnostics (passing and failing)
       continue-on-error: true # Diagnostics cannot replace the functional verdict.
       uses: actions/upload-artifact@v7
-      if: ${{ failure() && !cancelled() }}
+      if: ${{ !cancelled() }}
       with:
-        name: ${{ inputs['mode-to-test'] }}-audio-failure-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
+        name: ${{ inputs['mode-to-test'] }}-${{ failure() && 'audio-failure' || 'audio-diagnostics' }}-${{ inputs['sanitizer-mode'] && matrix.sanitizer_name || 'standard' }}-${{ matrix.arch }}-${{ github.run_attempt }}
         path: |
           ${{github.workspace}}/audio-failure/
           ${{github.workspace}}/FreeDV-Install-Location/bin/*.log

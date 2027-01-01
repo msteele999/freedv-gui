@@ -685,6 +685,7 @@ void MainApp::UnitTest_()
             g_playFileFromRadio.store(true, std::memory_order_release);
 
             auto sync = 0;
+            unsigned int syncDiagnostics = 0;
             auto giveUpAt = std::chrono::steady_clock::now() + MAX_TIME;
             while (g_playFileFromRadio.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < giveUpAt)
             {
@@ -693,6 +694,15 @@ void MainApp::UnitTest_()
                 if (newSync != sync)
                 {
                     log_info("Sync changed from %d to %d", sync, newSync);
+                    if (syncDiagnostics < 128)
+                    {
+                        ++syncDiagnostics;
+                        log_info("AUDIO_DIAG sync host_us=%llu old=%d new=%d radio_in_empty=%d radio_in_full=%d radio_tx_out_empty=%d speaker_out_empty=%d",
+                            static_cast<unsigned long long>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch()).count()), sync, newSync,
+                            g_infifo1_empty.load(std::memory_order_relaxed), g_infifo1_full.load(std::memory_order_relaxed),
+                            g_outfifo1_emptyWhileTransmitting.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed));
+                    }
                     sync = newSync;
                 }
             }
@@ -701,6 +711,7 @@ void MainApp::UnitTest_()
         {
             // Receive for txtime seconds
             auto sync = 0;
+            unsigned int syncDiagnostics = 0;
             auto stopAt = std::chrono::steady_clock::now() + std::chrono::seconds(utTxTimeSeconds);
             while (std::chrono::steady_clock::now() < stopAt)
             {
@@ -709,6 +720,15 @@ void MainApp::UnitTest_()
                 if (newSync != sync)
                 {
                     log_info("Sync changed from %d to %d", sync, newSync);
+                    if (syncDiagnostics < 128)
+                    {
+                        ++syncDiagnostics;
+                        log_info("AUDIO_DIAG sync host_us=%llu old=%d new=%d radio_in_empty=%d radio_in_full=%d radio_tx_out_empty=%d speaker_out_empty=%d",
+                            static_cast<unsigned long long>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch()).count()), sync, newSync,
+                            g_infifo1_empty.load(std::memory_order_relaxed), g_infifo1_full.load(std::memory_order_relaxed),
+                            g_outfifo1_emptyWhileTransmitting.load(std::memory_order_relaxed), g_outfifo2_empty.load(std::memory_order_relaxed));
+                    }
                     sync = newSync;
                 }
             }

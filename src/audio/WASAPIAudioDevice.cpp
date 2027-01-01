@@ -611,17 +611,24 @@ void WASAPIAudioDevice::stop()
         const auto& diag = captureDiagnostics_;
         if (diag.packets != 0)
         {
-            log_info("AUDIO_DIAG capture stream=%p direction=%d rate=%d channels=%d buffer_frames=%u packets=%llu frames=%llu discontinuities=%llu timestamp_errors=%llu position_gaps=%llu max_qpc_delta_hns=%llu retained=%u limit=64",
+            log_info("AUDIO_DIAG capture stream=%p direction=%d rate=%d channels=%d buffer_frames=%u packets=%llu frames=%llu discontinuities=%llu timestamp_errors=%llu position_gaps=%llu max_qpc_delta_hns=%llu max_host_gap_us=%llu max_callback_us=%llu retained=%u limit=64",
                 static_cast<void*>(this), static_cast<int>(direction_), sampleRate_, numChannels_, bufferFrameCount_,
                 static_cast<unsigned long long>(diag.packets), static_cast<unsigned long long>(diag.frames),
                 static_cast<unsigned long long>(diag.discontinuities), static_cast<unsigned long long>(diag.timestampErrors),
-                static_cast<unsigned long long>(diag.positionGaps), static_cast<unsigned long long>(diag.maxQpcDeltaHns), diag.sampleCount);
+                static_cast<unsigned long long>(diag.positionGaps), static_cast<unsigned long long>(diag.maxQpcDeltaHns),
+                static_cast<unsigned long long>(diag.maxHostGapUs), static_cast<unsigned long long>(diag.maxCallbackUs), diag.sampleCount);
             for (unsigned int i = 0; i < diag.sampleCount; ++i)
             {
                 const auto& packet = diag.samples[i];
                 log_info("AUDIO_DIAG packet stream=%p sequence=%llu device_frame=%llu qpc_hns=%llu frames=%u flags=0x%lx",
                     static_cast<void*>(this), static_cast<unsigned long long>(packet.sequence), static_cast<unsigned long long>(packet.devicePosition),
                     static_cast<unsigned long long>(packet.qpcHns), packet.frames, static_cast<unsigned long>(packet.flags));
+                log_info("AUDIO_DIAG packet_context stream=%p sequence=%llu previous_valid=%d previous_frame=%llu previous_frames=%u expected_frame=%llu delta_valid=%d frame_delta=%lld previous_qpc_hns=%llu host_us=%llu previous_host_us=%llu",
+                    static_cast<void*>(this), static_cast<unsigned long long>(packet.sequence), static_cast<int>(packet.previousValid),
+                    static_cast<unsigned long long>(packet.previousPosition), packet.previousFrames,
+                    static_cast<unsigned long long>(packet.expectedPosition), static_cast<int>(packet.deltaValid),
+                    static_cast<long long>(packet.frameDelta), static_cast<unsigned long long>(packet.previousQpc),
+                    static_cast<unsigned long long>(packet.hostUs), static_cast<unsigned long long>(packet.previousHostUs));
             }
             captureDiagnostics_ = {}; // Destructor stop() must not emit the same stream twice.
         }
@@ -868,7 +875,9 @@ void WASAPIAudioDevice::captureAudio_(ComPtr<IAudioCaptureClient> captureClient)
             return;
         }
 
-        // Fixed-size observations only; WASAPI supplies positions without another clock call.
+        // Fixed storage and monotonic clock reads only: no callback logging or I/O.
+        const auto hostUs = static_cast<UINT64>(std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
         auto& diag = captureDiagnostics_;
         ++diag.packets;
         diag.frames += numFramesAvailable;
@@ -876,18 +885,33 @@ void WASAPIAudioDevice::captureAudio_(ComPtr<IAudioCaptureClient> captureClient)
         const bool discontinuity = (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) != 0;
         const bool positionGap = !timestampError && diag.previousValid &&
             (devicePosition < diag.previousPosition || devicePosition - diag.previousPosition != diag.previousFrames);
+        const bool expectedValid = diag.previousValid &&
+            diag.previousPosition <= (std::numeric_limits<UINT64>::max)() - diag.previousFrames;
+        const UINT64 expectedPosition = expectedValid ? diag.previousPosition + diag.previousFrames : 0;
+        const UINT64 magnitude = devicePosition >= expectedPosition ? devicePosition - expectedPosition : expectedPosition - devicePosition;
+        const bool deltaValid = expectedValid && !timestampError &&
+            magnitude <= static_cast<UINT64>((std::numeric_limits<int64_t>::max)());
+        const int64_t frameDelta = deltaValid ? (devicePosition >= expectedPosition ?
+            static_cast<int64_t>(magnitude) : -static_cast<int64_t>(magnitude)) : 0;
+        const UINT64 hostGapUs = diag.packets > 1 && hostUs >= diag.previousHostUs ? hostUs - diag.previousHostUs : 0;
+        // Sampling criterion only, never an acceptance threshold or stream action.
+        const bool hostGap = sampleRate_ > 0 && hostGapUs > static_cast<UINT64>(bufferFrameCount_) * 1000000 / sampleRate_;
+        diag.maxHostGapUs = std::max(diag.maxHostGapUs, hostGapUs);
         if (discontinuity) ++diag.discontinuities;
         if (timestampError) ++diag.timestampErrors;
         if (positionGap) ++diag.positionGaps;
         if (!timestampError && diag.previousValid && qpcHns >= diag.previousQpc)
             diag.maxQpcDeltaHns = std::max(diag.maxQpcDeltaHns, qpcHns - diag.previousQpc);
         if (diag.sampleCount < diag.samples.size() &&
-            (diag.packets == 1 || discontinuity || timestampError || positionGap))
-            diag.samples[diag.sampleCount++] = {diag.packets, devicePosition, qpcHns, numFramesAvailable, flags};
+            (diag.packets == 1 || discontinuity || timestampError || positionGap || hostGap))
+            diag.samples[diag.sampleCount++] = {diag.packets, devicePosition, qpcHns,
+                diag.previousPosition, expectedPosition, diag.previousQpc, hostUs, diag.previousHostUs,
+                frameDelta, diag.previousValid, deltaValid, numFramesAvailable, diag.previousFrames, flags};
         diag.previousValid = !timestampError;
         diag.previousPosition = devicePosition;
         diag.previousQpc = qpcHns;
         diag.previousFrames = numFramesAvailable;
+        diag.previousHostUs = hostUs;
 
         if (numFramesAvailable > 0 && data != nullptr)
         {
@@ -902,7 +926,11 @@ void WASAPIAudioDevice::captureAudio_(ComPtr<IAudioCaptureClient> captureClient)
 
             if (onAudioDataFunction)
             {
+                const auto callbackStart = std::chrono::steady_clock::now();
                 onAudioDataFunction(*this, tmpBuf_, numFramesAvailable, onAudioDataState);
+                const auto callbackUs = static_cast<UINT64>(std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - callbackStart).count());
+                diag.maxCallbackUs = std::max(diag.maxCallbackUs, callbackUs);
             }
         }
 

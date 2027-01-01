@@ -279,11 +279,70 @@ function Get-RadeBaselineLoss {
     $true/$false depending on whether the loss is within the given bounds (loss.py's own --loss_test only
     has an upper one).
 #>
+# Optional independent endpoint observation, never substituted for FreeDV input.
+# No extra client is opened for ordinary local tests unless explicitly requested.
+function Start-RxDiagnosticCapture($directory, $device, $mode) {
+    if ($env:FREEDV_DIAG_RX_CAPTURE -ne '1') { return $null }
+    $capture = $null
+    $path = $null
+    try {
+        $path = Join-Path $directory ("rx-input-$mode-" + [guid]::NewGuid().ToString('N') + '.wav')
+        $info = New-Object System.Diagnostics.ProcessStartInfo
+        $info.FileName = 'sox.exe'
+        $info.WorkingDirectory = $directory
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        # 70 seconds, mono PCM16/48k: about 6.72 MB, separate from test.wav.
+        $info.Arguments = "-q --buffer 128000 -t waveaudio `"$device`" -c 1 -r 48000 -b 16 -e signed-integer -t wav `"$path`" trim 0 70"
+        $capture = New-Object System.Diagnostics.Process
+        $capture.StartInfo = $info
+        Start-DiagnosticSoxProcess $capture 'rx-independent'
+        try { $capture.PriorityClass = [Diagnostics.ProcessPriorityClass]::BelowNormal } catch {}
+        return @{ Process = $capture; Path = $path; Clock = [Diagnostics.Stopwatch]::StartNew();
+                  StartedUtc = [DateTime]::UtcNow.ToString('o'); Device = $device }
+    } catch {
+        Write-SoxDiagnosticNote "Independent RX capture unavailable (functional verdict unchanged): $_"
+        if ($path) {
+            Write-SoxDiagnosticFile ($path + '.json') (@{ schema = 'freedv-independent-rx-capture';
+                status = 'unavailable'; device = $device; error = [string]$_ } | ConvertTo-Json)
+        }
+        if ($null -ne $capture) {
+            try { if (-not $capture.HasExited) { $capture.Kill() }; [void]$capture.WaitForExit(1000) } catch {}
+        }
+        return $null
+    }
+}
+
+function Stop-RxDiagnosticCapture($record) {
+    if ($null -eq $record) { return }
+    try {
+        $child = $record.Process
+        $naturalExit = $child.HasExited
+        if (-not $naturalExit) {
+            # No unbounded wait; record interruption rather than masking it.
+            if (-not $child.WaitForExit(1000)) { $child.Kill(); [void]$child.WaitForExit(1000) }
+        }
+        $exited = $child.HasExited
+        $cpu = if ($exited) { $child.TotalProcessorTime.TotalMilliseconds } else { $null }
+        $file = Get-Item -LiteralPath $record.Path -ErrorAction SilentlyContinue
+        @{ schema = 'freedv-independent-rx-capture'; status = $(if ($exited -and $child.ExitCode -eq 0 -and $file -and $file.Length -ge 44 -and $file.Length -le 6724096) { 'completed' } else { 'incomplete' });
+           device = $record.Device; file = $record.Path; started_utc = $record.StartedUtc;
+           duration_limit_seconds = 70; expected_max_bytes = 6724096; elapsed_ms = $record.Clock.ElapsedMilliseconds;
+           cpu_ms = $cpu; size = $(if ($file) { $file.Length } else { 0 });
+           sha256 = $(if ($file) { (Get-FileHash -LiteralPath $record.Path -Algorithm SHA256).Hash.ToLowerInvariant() } else { $null });
+           naturally_exited_before_cleanup = $naturalExit; process_exited = $exited;
+           exit_code = $(if ($exited) { $child.ExitCode } else { $null });
+           scope = 'Additional shared endpoint observer; runtime non-interference not established by static review' }
+        | ConvertTo-Json | ForEach-Object { Write-SoxDiagnosticFile ($record.Path + '.json') $_ }
+    } catch { Write-SoxDiagnosticNote "Independent RX capture cleanup/metadata failed (functional verdict unchanged): $_" }
+}
+
 function Invoke-RadeLossAttempt {
     param (
         $current_loc,
         $psi,
         $ComputerToRadioDevice,
+        $RadioToComputerDevice,
         $PlaybackFile,
         $PythonBinary,
         $LossMin,
@@ -297,6 +356,8 @@ function Invoke-RadeLossAttempt {
     [void]$process.Start()
     $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::AboveNormal
 
+    $rxCapture = Start-RxDiagnosticCapture $current_loc $RadioToComputerDevice $ModeToTest
+    try {
     Start-Sleep -Milliseconds 4995
 
     # Play the recorded TX audio back into FreeDV's RX input
@@ -409,6 +470,9 @@ function Invoke-RadeLossAttempt {
     Write-Host "Loss $lossText is outside $boundsText"
     Write-Host "FAIL"
     return $false
+    } finally {
+        Stop-RxDiagnosticCapture $rxCapture
+    }
 }
 
 <#
@@ -600,7 +664,7 @@ function Test-RadeLoss {
     # real audio path get captured in the RX feature file (mirrors test/test_rade_loss.sh).
     $psi.Arguments = @("/f $quoted_tmp_filename /ut rx /utmode $ModeToTest /txtime 70 /rxfeaturefile `"$current_loc\rxfeatures.f32`"")
 
-    $passed = Invoke-RadeLossAttempt -current_loc $current_loc -psi $psi -ComputerToRadioDevice $ComputerToRadioDevice -PlaybackFile "$current_loc\test.wav" -PythonBinary $PythonBinary -LossMin $LossMin -LossMax $LossMax -ModeToTest $ModeToTest
+    $passed = Invoke-RadeLossAttempt -current_loc $current_loc -psi $psi -ComputerToRadioDevice $ComputerToRadioDevice -RadioToComputerDevice $RadioToComputerDevice -PlaybackFile "$current_loc\test.wav" -PythonBinary $PythonBinary -LossMin $LossMin -LossMax $LossMax -ModeToTest $ModeToTest
 
     return $passed
 }
